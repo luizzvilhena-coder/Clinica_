@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict'),load=require('./helpers/carregar-ts.cjs')(),{podeComplementarIdentificacao,identificacaoDivergente}=load('lib/identidade-prontuario');
+const atual={nomeCompleto:'JOÃO DA SILVA',dataNascimento:'1980-01-01',idade:'46',prontuario:'123456'};
+const recebido={...atual,nomeCompleto:'Joao da Silva',dataNascimento:'01/01/1980',prontuario:'123456.12'};
+assert.ok(identificacaoDivergente(atual,recebido));assert.ok(podeComplementarIdentificacao(atual,recebido));
+assert.ok(podeComplementarIdentificacao({...atual,dataNascimento:''},{...recebido,dataNascimento:''}));
+assert.ok(!podeComplementarIdentificacao(atual,{...recebido,dataNascimento:'1980-02-01'}));
+assert.ok(!podeComplementarIdentificacao(atual,{...recebido,nomeCompleto:'JOSÉ DA SILVA'}));
+assert.ok(!podeComplementarIdentificacao({...atual,dataNascimento:''},{...recebido,dataNascimento:'',idade:'47'}));
+assert.ok(!podeComplementarIdentificacao({...atual,dataNascimento:'',idade:''},{...recebido,dataNascimento:'',idade:''}));
+console.log('OK: mesmo nome+nascimento ou nome+idade permite complementar; paciente divergente continua bloqueado.');

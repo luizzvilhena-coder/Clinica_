@@ -1,0 +1,21 @@
+const fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript'),assert=require('node:assert/strict'),load=require('./helpers/carregar-ts.cjs')(process.cwd())
+const source=fs.readFileSync('components/uti/evolucao-completa-resumo.tsx','utf8'),leitor=load('lib/leitor-topicos-evolucao.ts'),state=load('lib/uti.ts').createLeito()
+const bloco=source.slice(source.indexOf(' const fecharVinculo='),source.indexOf(' enterNativo.current=tratarEnter'))
+const campo={value:'',selectionStart:0,selectionEnd:0,setSelectionRange(a,b){this.selectionStart=a;this.selectionEnd=b},focus(){this.focado=true}}
+let aplicadas=[],previa,leitura
+const ctx={...leitor,setor:'UTI',numero:1,identidade:'teste',somenteLeitura:false,sugestoes:[],indiceSugestao:0,vinculo:{current:null},cancelado:{current:null},cursorDigitado:{current:-1},ref:{current:campo},leitorTimer:{current:null},sugestaoAlias:{current:null},enterLivre:{current:false},confirmadas:{current:new Set()},dicionario:{aliases:[],consultar:async()=>null},aplicarAliasDicionarioP6:(_,s)=>s,dadosRecentes:()=>state,plantaoAtual:()=>({data:'2026-12-01'}),editarTexto:()=>{},flush:()=>{},setPreviaLinha:v=>previa=v,setLeituraLinha:v=>leitura=v,setSugestoes:v=>ctx.sugestoes=v,setIndiceSugestao:v=>ctx.indiceSugestao=typeof v==='function'?v(ctx.indiceSugestao):v,clearTimeout(){},setTimeout:()=>1,CustomEvent:class{constructor(type,{detail}){this.type=type;this.detail=detail}},window:{dispatchEvent(e){if(e.type==='uti:confirmar-linha-evolucao'){aplicadas.push(e.detail.linha);e.detail.concluir(true,'Aplicado')}}}}
+vm.createContext(ctx);vm.runInContext(ts.transpileModule(bloco+';globalThis.api={atualizarLeitor,tratarEnter,confirmarLinha,fecharVinculo}',{compilerOptions:{target:99}}).outputText,ctx)
+const ast=ts.createSourceFile('editor.tsx',source,99,true,4);let textarea,cancelar,output
+function walk(n){if(ts.isJsxSelfClosingElement(n)&&n.tagName.getText(ast)==='textarea'&&n.attributes.getText(ast).includes('data-p6-digitacao-evolucao'))textarea=n;if(ts.isJsxElement(n)&&n.openingElement.tagName.getText(ast)==='button'&&n.openingElement.attributes.getText(ast).includes('aria-label="Cancelar vínculo"'))cancelar=n.openingElement;if(ts.isJsxElement(n)&&n.openingElement.tagName.getText(ast)==='output'&&n.openingElement.attributes.getText(ast).includes('Prévia do texto no card'))output=n;ts.forEachChild(n,walk)}walk(ast)
+const prop=(n,key)=>n.attributes.properties.find(a=>a.name?.getText(ast)===key).initializer.expression.getText(ast)
+vm.runInContext(ts.transpileModule('globalThis.keydown='+prop(textarea,'onKeyDown')+';globalThis.cancelar='+prop(cancelar,'onClick'),{compilerOptions:{target:99}}).outputText,ctx)
+const at=(texto,pos=texto.length)=>{campo.value=texto;campo.setSelectionRange(pos,pos)}
+const key=k=>ctx.keydown({key:k,nativeEvent:{isComposing:false},currentTarget:campo,preventDefault(){},stopPropagation(){}})
+at('# pend');ctx.api.atualizarLeitor(campo);assert.ok(ctx.sugestoes.length);key('Enter');assert.match(campo.value,/# PENDÊNCIAS\n- $/i);assert.equal(campo.focado,true,'escrita permanece na evolução')
+at(campo.value+'Aguardar cultura');ctx.api.atualizarLeitor(campo);assert.match(previa.linha,/Aguardar cultura/);assert.equal(aplicadas.length,0,'digitar não aplica item sem Enter');key('Enter');assert.equal(aplicadas.length,1);assert.match(campo.value,/Aguardar cultura\n- $/);key('Enter');assert.equal(ctx.vinculo.current,null);assert.ok(!campo.value.endsWith('- '))
+at('# PENDÊNCIAS\n- Item já existente',12);campo.setSelectionRange('# PENDÊNCIAS'.length,'# PENDÊNCIAS'.length);ctx.api.atualizarLeitor(campo,true);key('ArrowDown');assert.match(campo.value,/# PENDÊNCIAS\n- \n- Item já existente/)
+ctx.cancelar();assert.equal(ctx.vinculo.current,null);ctx.api.atualizarLeitor(campo,true);assert.equal(ctx.vinculo.current,null,'cancelamento não é desfeito por onSelect');assert.equal(previa,null)
+at('# PENDÊNCIAS');ctx.api.atualizarLeitor(campo,true);key('Escape');assert.equal(ctx.vinculo.current,null)
+assert.ok(output,'guia superior é saída de prévia, não campo de escrita')
+assert.ok(!source.includes('aria-label="Texto reconhecido do card"'),'campo superior editável foi removido')
+console.log('OK: # + Enter abre hífen na evolução; prévia acompanha; Enter aplica; Enter vazio, X e Escape encerram; seta abre item em tópico existente.')

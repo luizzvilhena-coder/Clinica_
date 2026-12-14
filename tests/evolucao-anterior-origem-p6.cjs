@@ -1,0 +1,41 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript'),React=require('react'),{renderToStaticMarkup}=require('react-dom/server')
+const load=require('./helpers/carregar-ts.cjs')()
+const {createLeito}=load('lib/uti'),{guardarTextoCadastro}=load('lib/arquivo-cadastro')
+const {textosComparativosP6,modoInicialComparativoP6}=load('lib/texto-comparativo-p6')
+const base=createLeito(),ficha='PACIENTE DE TESTE - IDADE: 50 ANOS\nPRONTUÁRIO: 123456.7\nENTRADA: 02/12/2026\nCARTÃO SUS: 123456789012345'
+const cadastro=guardarTextoCadastro(base,ficha,'cadastro')
+assert.equal(cadastro.importacoesOriginaisP6.length,1,'cadastro continua arquivado')
+assert.equal(cadastro.importacoesOriginaisP6[0].origem,'cadastro')
+assert.equal(textosComparativosP6(cadastro).length,0,'novo paciente não é uma admissão para comparação')
+assert.equal(textosComparativosP6({...base,importacoesOriginaisP6:[{id:'legado',texto:ficha,importadoEm:'2026-12-03'}]}).length,0,'ficha antiga de identificação também fica fora da lista')
+assert.equal(textosComparativosP6({...base,admissoesP6:[{id:'manual',texto:'Admissão manual',data:'2026-12-03',local:'UTI'}]}).length,0,'não usa admissão de outro fluxo como importação original')
+const evolucao={...cadastro,evolucoesComparativasP6:[{id:'e1',texto:'EVOLUÇÃO SALVA PARA COMPARAR',data:'2026-12-03',salvoEm:'2026-12-03T15:00:00Z',profissional:'MÉDICO TESTE'}]}
+const admissao={...base,importacoesOriginaisP6:[{id:'a1',origem:'admissao',texto:'ADMISSÃO IMPORTADA PARA COMPARAR',importadoEm:'2026-12-02T15:00:00Z'}]}
+assert.equal(modoInicialComparativoP6(base),'listar')
+assert.equal(modoInicialComparativoP6(evolucao),'listar')
+assert.equal(modoInicialComparativoP6(admissao),'admissoes')
+const ambos={...evolucao,importacoesOriginaisP6:[...evolucao.importacoesOriginaisP6,...admissao.importacoesOriginaisP6]}
+assert.equal(modoInicialComparativoP6(ambos),'escolher')
+const legado={...base,importacoesOriginaisP6:[{id:'a-antiga',texto:'# HDA\nPaciente admitido por dispneia e febre.',importadoEm:'2026-12-02T15:00:00Z'}]}
+assert.equal(textosComparativosP6(legado)[0].tipo,'admissao','admissão clínica antiga continua acessível')
+const original=fs.readFileSync('components/uti/importar-prontuario-p6.tsx','utf8'),ast=ts.createSourceFile('importar.tsx',original,99,true,ts.ScriptKind.TSX)
+let declaration
+function visit(n){if(ts.isFunctionDeclaration(n)&&n.name?.text==='guardarFonteImportada')declaration=n;ts.forEachChild(n,visit)}visit(ast)
+const guardar= new Function('texto','importacaoAtualRef',ts.transpileModule(declaration.getText(ast)+'\nreturn guardarFonteImportada',{compilerOptions:{target:99}}).outputText)(ficha,{current:'importada'})
+const importada=guardar(cadastro)
+assert.equal(importada.importacoesOriginaisP6.length,1,'importar uma ficha já arquivada não duplica o texto')
+assert.equal(importada.importacoesOriginaisP6[0].origem,'admissao','passa a ser admissão somente quando usada no fluxo Importar admissão')
+assert.equal(textosComparativosP6(importada).length,1)
+const code=ts.transpileModule(fs.readFileSync('components/uti/texto-comparativo-p6.tsx','utf8'),{compilerOptions:{module:1,jsx:4,target:99}}).outputText,m={exports:{}}
+new Function('require','module','exports',code)(p=>p==='./ajuste-fonte-evolucao'?{AjusteFonteEvolucao:()=>null}:p.startsWith('@/')?load(p.slice(2)):require(p),m,m.exports)
+const render=s=>renderToStaticMarkup(React.createElement(m.exports.EscolherTextoComparativoP6,{s,onEscolher:()=>{},onAdicionar:async()=>true}))
+const html=render(evolucao)
+assert.ok(html.includes('MÉDICO TESTE'))
+assert.ok(html.includes('Data das evoluções'))
+assert.ok(!html.includes('Usar admissão salva'))
+assert.ok(!html.includes('Replicar evolução da data'),'sem admissão já abre a lista da data')
+assert.ok(render(admissao).includes('Admissões salvas'))
+assert.ok(render(ambos).includes('Usar admissão salva'))
+assert.ok(render(ambos).includes('Replicar evolução da data'))
+assert.ok(html.includes('Adicionar nova evolução'),'adicionar continua acessível após abrir direto as evoluções')
+console.log('OK: novo paciente fora da comparação; importação de admissão identificada; escolha só com as duas origens; evoluções e datas abrem diretamente.')

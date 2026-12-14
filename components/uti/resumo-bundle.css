@@ -1,0 +1,385 @@
+.p6-atalhos-pareados.p6-atalhos-tres[data-p6-tres-atalhos]{grid-template-columns:minmax(0,1fr) minmax(12px,.35fr) minmax(0,1fr) minmax(12px,.35fr) minmax(0,1fr)!important;column-gap:0!important;padding-inline:12px!important}
+.p6-atalhos-pareados.p6-atalhos-tres[data-p6-tres-atalhos]>:nth-child(1){grid-column:1!important}
+.p6-atalhos-pareados.p6-atalhos-tres[data-p6-tres-atalhos]>:nth-child(2){grid-column:3!important}
+.p6-atalhos-pareados.p6-atalhos-tres[data-p6-tres-atalhos]>:nth-child(3){grid-column:5!important}
+.p6-bundle-resumo-fundo{position:fixed;inset:0;z-index:12100;background:rgb(0 0 0/.55);display:flex;justify-content:center;align-items:center;padding:12px}
+.p6-bundle-resumo-painel{width:min(1100px,100%);height:min(94dvh,1100px);display:flex;flex-direction:column;min-height:0;border-radius:12px;background:var(--card,#fff);color:var(--foreground,#172033);box-shadow:0 20px 60px #0005;overflow:hidden}
+.p6-bundle-resumo-cabecalho{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 8px;border-bottom:1px solid #94a3b850}
+.p6-bundle-resumo-cabecalho h2{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;font-size:13px}.p6-bundle-resumo-cabecalho p{font-size:12px;color:#64748b}
+.p6-bundle-resumo-cabecalho button{height:24px;width:28px;flex-shrink:0;border:1px solid #94a3b8;border-radius:4px;font-size:18px}
+.p6-bundle-resumo-barra{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:3px 8px;border-bottom:1px solid #94a3b850;font-size:12px}
+.p6-bundle-resumo-barra label{display:flex;align-items:center;gap:6px}.p6-bundle-resumo-barra select{max-width:150px;border:1px solid #94a3b8;border-radius:6px;padding:6px;background:var(--card,#fff)}
+.p6-bundle-resumo-barra>button{margin-left:auto;border:1px solid #94a3b8;border-radius:6px;padding:6px 12px}.p6-bundle-resumo-barra>button:disabled{opacity:.5}
+.p6-bundle-resumo-rolagem{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;background:#e9eef5;padding:14px}
+.p6-bundle-resumo-papel{max-width:1300px;margin:0 auto;background:white;color:#172033;padding:8px;font-size:14px;line-height:1.35;overflow-wrap:anywhere;box-shadow:0 2px 8px #0001}
+.p6-bundle-resumo-papel h3{font-size:1.18em;font-weight:800}.p6-bundle-resumo-papel h4{font-size:16px;font-weight:800;color:#1e3a8a;margin-bottom:.2em}
+.p6-bundle-resumo-papel section{border-top:1px solid #cbd5e1;padding-top:.65em;margin-top:.75em}.p6-bundle-resumo-papel p{white-space:pre-line;margin-top:.15em}
+.p6-bundle-resumo-nota,.p6-bundle-resumo-sem-registro{color:#64748b;font-size:.9em}
+@media(max-width:1023px){
+ nav.p6-atalhos-pareados.p6-atalhos-tres[data-p6-tres-atalhos]{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important;padding-inline:4px!important}
+ nav.p6-atalhos-pareados.p6-atalhos-tres[data-p6-tres-atalhos]>:nth-child(n){grid-column:auto!important}
+ nav.p6-atalhos-pareados.p6-atalhos-tres[data-p6-tres-atalhos] .p6-shortcut-nav-button{width:100%;font-size:clamp(10px,2.9vw,16px)!important}
+}
+@media(max-width:639px){.p6-bundle-resumo-fundo{padding:0}.p6-bundle-resumo-painel{height:100dvh;border-radius:0;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}.p6-bundle-resumo-barra{gap:6px;padding:3px 8px}.p6-bundle-resumo-rolagem{padding:7px}.p6-bundle-resumo-papel{padding:8px}}
+
+.p6-navegacao-resumos{flex-shrink:0;padding:4px 4px max(4px,env(safe-area-inset-bottom));background:var(--card,#fff);border-top:1px solid #94a3b850;display:flex;flex-direction:column;gap:6px;width:100%}
+.p6-resumos-acoes{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(8px,.35fr) minmax(0,1fr) minmax(8px,.35fr) minmax(0,1fr);gap:0;padding:0 8px}
+.p6-resumos-acoes>button:nth-child(1){grid-column:1}.p6-resumos-acoes>button:nth-child(2){grid-column:3}.p6-resumos-acoes>button:nth-child(3),.p6-resumos-acoes[data-quantidade="2"]>button:nth-child(2){grid-column:5}
+.p6-navegacao-resumos .p6-resumos-acoes>button{height:56px!important;min-height:56px!important;min-width:0;border:2px solid var(--primary,#2563eb);border-radius:999px;background:var(--primary,#2563eb);color:var(--primary-foreground,#fff);font-size:14px!important;font-weight:800;line-height:1.15;padding:4px!important;white-space:normal}
+.p6-resumos-leitos{display:grid;gap:3px}.p6-navegacao-resumos .p6-resumos-leitos>button{height:54px!important;min-height:54px!important;min-width:0;border:1px solid #94a3b8;border-radius:6px;font-size:20px!important;font-weight:700;background:var(--card,#fff);color:var(--primary,#2563eb);padding:2px!important}
+.p6-navegacao-resumos .p6-resumos-leitos>button[aria-pressed="true"]{background:var(--primary,#2563eb);color:var(--primary-foreground,#fff)}
+.p6-resumo-header.p6-resumo-header-compacto{padding:3px 6px!important;min-height:30px!important;font-size:13px!important}
+.p6-resumo-popup .p6-resumo-header.p6-resumo-header-compacto>button[aria-label="Fechar resumo do paciente"]{width:28px!important;height:24px!important;min-height:24px!important;border:1px solid #94a3b8;border-radius:4px;font-size:18px!important;padding:0!important}
+.p6-resumo-ferramentas{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 6px;font-size:11px}
+.p6-resumo-ferramentas>button{border:1px solid #94a3b8;border-radius:4px;padding:3px 6px}
+@media(max-width:1023px){.p6-resumos-acoes{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:0}.p6-resumos-acoes>button:nth-child(1){grid-column:1}.p6-resumos-acoes>button:nth-child(2){grid-column:2}.p6-resumos-acoes>button:nth-child(3),.p6-resumos-acoes[data-quantidade="2"]>button:nth-child(2){grid-column:3}.p6-navegacao-resumos .p6-resumos-acoes>button{height:54px!important;min-height:54px!important;border-radius:6px;font-size:clamp(10px,2.9vw,16px)!important}}
+
+@media(min-width:768px) and (max-width:1023px){.p6-navegacao-resumos .p6-resumos-acoes>button{height:64px!important;min-height:64px!important}}
+
+/* Match the bed summary typography, including Safari text autosizing. */
+.p6-bundle-resumo-painel{font-family:var(--font-inter),ui-sans-serif,system-ui,sans-serif!important;-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important}
+.p6-bundle-resumo-papel,.p6-bundle-resumo-papel :is(section,p,b,strong,span,li){font-size:14px!important;line-height:1.3!important;-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important}
+.p6-bundle-resumo-papel :is(h3,h4){font-size:16px!important;line-height:1.22!important;-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important}
+
+/* Shared by the app, bed summary and bundle: no reserved empty columns. */
+.p6-navegacao-resumos[data-area="app"]{position:fixed;inset-inline:4px;bottom:8px;z-index:10002;width:auto}
+.p6-navegacao-resumos .p6-resumos-acoes{display:grid!important;gap:8px!important;padding:0!important;width:100%!important}
+.p6-navegacao-resumos .p6-resumos-acoes>button:nth-child(n){grid-column:auto!important;width:100%!important;max-width:none!important;min-width:0!important;text-transform:uppercase;font-family:var(--font-inter),ui-sans-serif,system-ui,sans-serif!important;box-sizing:border-box}
+.p6-navegacao-resumos .p6-resumos-leitos:empty{display:none}
+@media(min-width:1024px){.p6-navegacao-resumos[data-area="app"] .p6-resumos-leitos{display:none}}
+
+@media(max-width:1023px){.p6-navegacao-resumos .p6-resumos-acoes,.p6-navegacao-resumos .p6-resumos-leitos{border:1px solid var(--border,#94a3b8);border-radius:8px;padding:4px!important;background:var(--card,#fff)}}
+
+/* App navigation already inherits shell zoom; portal footers receive it explicitly. */
+.p6-navegacao-resumos[data-area="resumo"],.p6-navegacao-resumos[data-area="bundle"],.p6-navegacao-resumos[data-area="evolucao"]{width:auto!important;align-self:stretch;box-sizing:border-box;direction:ltr}
+.p6-resumo-popup{padding-inline:0!important}
+.p6-bundle-resumo-fundo{padding-inline:0}
+.p6-bundle-resumo-painel{width:100%;max-width:none}
+
+.p6-cabecalho-resumo-unico{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;padding:3px 6px;border-bottom:1px solid #94a3b850;flex-shrink:0;min-width:0}
+.p6-cabecalho-resumo-unico .p6-cabecalho-identidade{display:flex;align-items:center;gap:6px;flex:1;min-width:0;overflow:hidden}
+.p6-cabecalho-resumo-unico .p6-cabecalho-identidade>b,.p6-cabecalho-resumo-unico .p6-cabecalho-identidade>span{font-size:13px!important;line-height:1.2!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+.p6-cabecalho-resumo-unico .p6-cabecalho-identidade>span{color:#64748b;font-weight:400}
+.p6-cabecalho-resumo-unico>.p6-zoom-controle{flex-shrink:0;margin:0!important}.p6-cabecalho-resumo-unico .p6-zoom-rotulo{display:none!important}
+.p6-cabecalho-resumo-unico>button{width:28px!important;height:24px!important;min-height:24px!important;flex-shrink:0;border:1px solid #94a3b8;border-radius:4px;padding:0!important;font-size:18px!important;line-height:1!important}
+.p6-evolucao-atalho-restaurado{display:grid;grid-template-columns:4fr 1fr;gap:4px;padding:4px;flex-shrink:0;align-self:stretch;width:auto}
+.p6-evolucao-atalho-restaurado>button{height:54px;min-height:54px;border-radius:6px;border:1px solid var(--primary,#2563eb);background:var(--primary,#2563eb);color:var(--primary-foreground,#fff);font-size:16px!important;line-height:1.15!important;font-weight:700}
+.p6-evolucao-atalho-restaurado>button+button{background:var(--card,#fff);color:var(--primary,#2563eb)}
+
+.p6-cabecalho-resumo-unico .p6-zoom-controle :is(input,span,label){font-size:11px!important;line-height:1.2!important}
+
+.p6-navegacao-resumos .p6-resumos-acoes>button .p6-atalho-tecla{font-size:.7em!important;font-weight:600;line-height:1.1;white-space:nowrap;opacity:.8}
+@media(min-width:640px){.p6-evolucao-atalho-restaurado{display:none!important}}
+
+.p6-leitos-legenda{display:block;text-align:right;font-size:10px!important;line-height:1.1!important;color:#64748b;padding-inline:4px}
+
+/* One compact row: patient and diagnosis together, close beside them, copy beside zoom. */
+.p6-cabecalho-resumo-unico .p6-cabecalho-identidade>b{flex:0 1 auto!important;max-width:70%}
+.p6-cabecalho-resumo-unico .p6-cabecalho-identidade>span{flex:0 1 auto!important}
+.p6-cabecalho-resumo-unico .p6-cabecalho-fechar{width:24px!important;height:24px!important;min-height:24px!important;flex:0 0 24px;border:1px solid #94a3b8;border-radius:4px;padding:0!important;font-size:18px!important;line-height:1!important}
+.p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-fechar{width:56px!important;flex-basis:56px}
+.p6-cabecalho-acoes{display:flex;align-items:center;flex:0 0 auto;gap:5px;white-space:nowrap}
+.p6-cabecalho-acoes .p6-zoom-controle{flex-wrap:nowrap!important;margin:0!important}
+.p6-cabecalho-acoes .p6-bundle-copiar{border:1px solid #94a3b8;border-radius:4px;padding:3px 6px!important;font-size:11px!important;min-height:24px!important;height:24px!important;line-height:1!important;white-space:nowrap}
+.p6-bundle-secao-cabecalho{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.p6-bundle-secao-cabecalho h4{min-width:0;flex:1}
+.p6-bundle-secao-cabecalho .p6-resumo-editar{position:static!important;flex:0 0 auto;border:1px solid #94a3b8;border-radius:4px;padding:2px 6px!important;font-size:11px!important;min-height:24px!important;line-height:1.2!important;background:#fff;color:#1e40af}
+.p6-bundle-resumo-papel section[data-bundle-selecionada="true"]{outline:2px solid #93c5fd;outline-offset:2px;background:#eff6ff}
+@media(max-width:639px){.p6-cabecalho-resumo-unico{gap:4px;padding-inline:4px}.p6-cabecalho-resumo-unico .p6-cabecalho-identidade{gap:4px}.p6-cabecalho-resumo-unico .p6-cabecalho-identidade>b,.p6-cabecalho-resumo-unico .p6-cabecalho-identidade>span{font-size:11px!important}.p6-cabecalho-acoes{gap:3px}.p6-cabecalho-acoes .p6-bundle-copiar{padding-inline:4px!important;font-size:10px!important}}
+
+/* Fechar Bundle na extremidade direita, depois de Copiar e Zoom. */
+.p6-cabecalho-resumo-unico[data-area="bundle"]{padding-right:2px}
+.p6-cabecalho-resumo-unico[data-area="bundle"]>.p6-cabecalho-fechar{margin-left:4px;margin-right:0;flex-shrink:0}
+.p6-resumo-zoom-separado{align-items:center;justify-content:flex-start;min-height:24px;padding:2px 4px}
+
+/* Summary header: keep the diagnosis flexible, actions at the far right. */
+.p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-fechar-mobile{display:none}
+.p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-fechar-direita{display:flex;flex:none;align-self:stretch}
+.p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-editar-id{flex:none;border:1px solid #94a3b8;border-radius:4px;padding:2px 6px;white-space:nowrap;font-size:11px!important;font-weight:600;min-height:24px}
+.p6-id-editar-curto{display:none}
+@media(min-width:768px){
+ .p6-cabecalho-resumo-unico[data-area="resumo"]{padding-right:0;gap:5px}
+ .p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-identidade{flex:1 1 0%;min-width:0}
+ .p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-identidade>span{flex:1 1 auto!important;min-width:0}
+ .p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-acoes{margin-left:auto;flex:0 0 auto}
+ .p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-fechar-direita{margin-block:-3px}
+ .p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-fechar-direita>.p6-cabecalho-fechar{width:60px!important;flex:0 0 60px;height:auto!important;min-height:0!important;border-radius:0;align-self:stretch}
+ .p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-editar-id{width:112px}
+}
+@media(max-width:767px){
+ .p6-id-editar-longo{display:none}.p6-id-editar-curto{display:inline}
+ .p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-editar-id{padding-inline:4px}
+}
+
+/* Identification action follows the last visible diagnosis, not the zoom. */
+.p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-identidade>span{flex:0 1 auto!important;min-width:0}
+.p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-editar-id{flex:0 0 auto!important;white-space:nowrap!important;width:auto;max-width:none;min-width:max-content}
+.p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-editar-id>span{white-space:nowrap!important;overflow:visible!important}
+@media(min-width:768px){.p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-editar-id{width:112px;min-width:112px}}
+
+.p6-bundle-resumo-embutido{display:flex;min-height:0;min-width:0;flex:1;width:100%;overflow:hidden}.p6-bundle-resumo-embutido>.p6-bundle-resumo-painel{width:100%;height:100%;max-width:none;min-height:0;border-radius:0;box-shadow:none}.p6-bundle-resumo-embutido .p6-bundle-resumo-rolagem{padding:4px}
+
+/* Inline editors use the same clinical presentation as the main cards. */
+.p6-bundle-resumo-papel [data-p6-editor-embutido="true"]{min-width:0;max-width:100%;font-family:inherit;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.p6-bundle-resumo-papel [data-p6-editor-embutido="true"] .p6-janela-conteudo{overflow:visible}
+.p6-bundle-resumo-papel [data-bundle-resumo-secao]:has([data-p6-editor-embutido="true"])>.p6-bundle-secao-cabecalho .p6-resumo-editar{background:var(--primary);color:var(--primary-foreground)}
+
+@media(max-width:767px){
+ .p6-bundle-resumo-fundo{padding:0!important}
+ .p6-bundle-resumo-fundo>.p6-bundle-resumo-painel{height:100dvh;max-height:100dvh;min-height:0;border-radius:0;padding-bottom:0!important;display:flex;flex-direction:column}
+ .p6-bundle-resumo-painel>.p6-bundle-resumo-rolagem{flex:1 1 0;min-height:0;overflow:auto;order:1}
+ .p6-bundle-resumo-painel>.p6-navegacao-resumos{order:2;flex:0 0 auto}
+ .p6-navegacao-resumos .p6-resumos-evolucao-largura-total{grid-template-columns:minmax(0,1fr)!important}
+}
+
+/* Bundle only: the section title is above, the editor identifies only the bed.
+   Both section actions use the exact same box and stretch to the header height. */
+.p6-bundle-resumo-papel .p6-bundle-secao-cabecalho{align-items:stretch;gap:6px;min-height:34px}
+.p6-bundle-resumo-papel .p6-bundle-secao-cabecalho>h4{align-self:center;margin-bottom:0}
+.p6-bundle-resumo-papel .p6-bundle-secao-cabecalho>.p6-bundle-fechar-local{display:flex;align-self:stretch;flex:0 0 66px}
+.p6-bundle-resumo-papel .p6-bundle-secao-cabecalho>.p6-bundle-fechar-local:empty{display:none}
+.p6-bundle-resumo-papel .p6-bundle-secao-cabecalho>.p6-resumo-editar,
+.p6-bundle-resumo-papel .p6-bundle-secao-cabecalho .p6-bundle-fechar-editor{display:flex;align-items:center;justify-content:center;align-self:stretch;box-sizing:border-box;flex:0 0 66px;width:66px!important;min-width:66px!important;min-height:34px!important;height:auto!important;padding:2px 6px!important;border:1px solid #94a3b8;border-radius:4px;font-size:14px!important;line-height:1.15!important;font-weight:600;touch-action:manipulation}
+.p6-bundle-resumo-papel .p6-bundle-secao-cabecalho .p6-bundle-fechar-editor{flex:1 1 auto;background:var(--card,#fff);color:var(--foreground,#172033);font-size:22px!important}
+.p6-bundle-resumo-papel .p6-bundle-editor-identidade{padding:4px 8px!important;min-height:24px}
+
+/* Keep the full identification action visible on tablets; shrink only the patient/diagnosis text. */
+html[data-p6-dispositivo="tablet"] .p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-identidade{display:contents}
+html[data-p6-dispositivo="tablet"] .p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-identidade>b,
+html[data-p6-dispositivo="tablet"] .p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-identidade>span{flex:0 1 auto!important;min-width:0;max-width:none;overflow:hidden;text-overflow:ellipsis}
+html[data-p6-dispositivo="tablet"] .p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-editar-id{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto!important;width:max-content!important;min-width:max-content!important;max-width:none!important;box-sizing:border-box;overflow:visible!important;padding-inline:8px!important}
+html[data-p6-dispositivo="tablet"] .p6-cabecalho-resumo-unico[data-area="resumo"] .p6-id-editar-longo{display:inline!important;white-space:nowrap!important}
+html[data-p6-dispositivo="tablet"] .p6-cabecalho-resumo-unico[data-area="resumo"] .p6-id-editar-curto{display:none!important}
+
+/* Bundle: retain the same action slot; Editar is replaced by X. */
+.p6-bundle-resumo-papel .p6-bundle-secao-cabecalho:has(>.p6-bundle-fechar-local:not(:empty))>.p6-resumo-editar{display:none!important}
+.p6-bundle-resumo-papel .p6-bundle-editor-salvar>button{width:100%;min-height:38px!important;display:flex;align-items:center;justify-content:center;touch-action:manipulation}
+/* Summary editors: tablet and desktop only; preserve existing font and zoom. */
+@media(min-width:768px){
+ .p6-resumo-popup .p6-resumo-sections .p6-resumo-editar{min-height:52px!important;min-width:66px;padding:8px 10px!important;height:auto;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;touch-action:manipulation}
+ [data-p6-janela-resumo="true"]{height:auto!important;max-height:calc(100dvh - var(--p6-janela-topo,4px) - 4px)!important;overflow:hidden}
+ [data-p6-janela-resumo="true"]>.p6-editor-card-painel{flex:0 1 auto;min-height:0;max-height:100%}
+ [data-p6-janela-resumo="true"]>.p6-editor-card-painel>.p6-janela-conteudo{flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}
+ [data-p6-janela-resumo="true"]>.p6-editor-card-painel>header{align-items:stretch;min-height:calc(36px / var(--p6-janela-escala,1));padding:0 6px!important}
+ [data-p6-janela-resumo="true"]>.p6-editor-card-painel>header>strong{align-self:center}
+ [data-p6-janela-resumo="true"] .p6-janela-acoes{align-items:stretch;align-self:stretch;gap:4px}
+ [data-p6-janela-resumo="true"] .p6-janela-acoes>button{min-height:calc(36px / var(--p6-janela-escala,1))!important;min-width:calc(64px / var(--p6-janela-escala,1));display:flex;align-items:center;justify-content:center;box-sizing:border-box;white-space:nowrap;touch-action:manipulation}
+}
+html[data-p6-dispositivo="tablet"] .p6-resumo-popup .p6-resumo-sections .p6-resumo-editar{min-height:52px!important;min-width:66px;padding:8px 10px!important;height:auto;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;touch-action:manipulation}
+html[data-p6-dispositivo="tablet"] [data-p6-janela-resumo="true"]{height:auto!important;max-height:calc(100dvh - var(--p6-janela-topo,4px) - 4px)!important;overflow:hidden}
+html[data-p6-dispositivo="tablet"] [data-p6-janela-resumo="true"]>.p6-editor-card-painel{flex:0 1 auto;min-height:0;max-height:100%}
+html[data-p6-dispositivo="tablet"] [data-p6-janela-resumo="true"]>.p6-editor-card-painel>.p6-janela-conteudo{flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}
+html[data-p6-dispositivo="tablet"] [data-p6-janela-resumo="true"]>.p6-editor-card-painel>header{align-items:stretch;min-height:calc(36px / var(--p6-janela-escala,1));padding:0 6px!important}
+html[data-p6-dispositivo="tablet"] [data-p6-janela-resumo="true"]>.p6-editor-card-painel>header>strong{align-self:center}
+html[data-p6-dispositivo="tablet"] [data-p6-janela-resumo="true"] .p6-janela-acoes{align-items:stretch;align-self:stretch;gap:4px}
+html[data-p6-dispositivo="tablet"] [data-p6-janela-resumo="true"] .p6-janela-acoes>button{min-height:calc(36px / var(--p6-janela-escala,1))!important;min-width:calc(64px / var(--p6-janela-escala,1));display:flex;align-items:center;justify-content:center;box-sizing:border-box;white-space:nowrap;touch-action:manipulation}
+/* Mobile full evolution shortcut and close in the former 80/20 arrangement. */
+.p6-navegacao-resumos .p6-resumos-evolucao-largura-total[data-quantidade="2"]{grid-template-columns:minmax(0,4fr) minmax(0,1fr)!important}
+.p6-navegacao-resumos .p6-resumos-evolucao-largura-total>button.p6-resumos-fechar-mobile{background:var(--card,#fff);color:var(--primary,#2563eb);font-weight:800;touch-action:manipulation}
+
+/* Summary Editar windows fit the content on every device; only long content scrolls. */
+[data-p6-janela-resumo="true"]{height:auto!important;max-height:calc(100dvh - var(--p6-janela-topo,4px) - 4px)!important;overflow:hidden}
+[data-p6-janela-resumo="true"]>.p6-editor-card-painel{flex:0 1 auto;min-height:0;max-height:100%}
+[data-p6-janela-resumo="true"]>.p6-editor-card-painel>.p6-janela-conteudo{flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}
+
+/* Portal navigation has the same dimensions in Resumo, Bundle and Evolução.
+   Row order and the selected bed are owned by NavegacaoResumos. */
+.p6-navegacao-resumos:is([data-area="resumo"],[data-area="bundle"],[data-area="evolucao"]){--p6-altura-acao:56px;--p6-altura-leito:54px}
+.p6-navegacao-resumos:is([data-area="resumo"],[data-area="bundle"],[data-area="evolucao"]) .p6-resumos-acoes>button{height:var(--p6-altura-acao)!important;min-height:var(--p6-altura-acao)!important;max-height:var(--p6-altura-acao)!important}
+.p6-navegacao-resumos:is([data-area="resumo"],[data-area="bundle"],[data-area="evolucao"]) .p6-resumos-leitos{grid-template-columns:repeat(var(--p6-total-leitos),minmax(0,1fr))!important;grid-auto-flow:row!important;gap:2px}
+.p6-navegacao-resumos:is([data-area="resumo"],[data-area="bundle"],[data-area="evolucao"]) .p6-resumos-leitos>button{height:var(--p6-altura-leito)!important;min-height:var(--p6-altura-leito)!important;max-height:var(--p6-altura-leito)!important;font-size:20px!important}
+@media(max-width:767px){
+ .p6-navegacao-resumos:is([data-area="resumo"],[data-area="bundle"],[data-area="evolucao"]){--p6-altura-acao:54px}
+ .p6-navegacao-resumos:is([data-area="resumo"],[data-area="bundle"],[data-area="evolucao"]) .p6-resumos-leitos>button{font-size:13px!important}
+}
+@media(min-width:768px) and (max-width:1023px){.p6-navegacao-resumos:is([data-area="resumo"],[data-area="bundle"],[data-area="evolucao"]){--p6-altura-acao:64px}}
+/* Short editors fit their content; constrain the zoomed panel itself so long
+   forms scroll inside it, leaving Save and Close visible. */
+[data-p6-janela-clinica][data-p6-janela-resumo="true"]>.p6-editor-card-painel[data-p6-editor-topico]{max-height:calc((100dvh - var(--p6-janela-topo,4px) - 4px) / var(--p6-janela-escala,1));overflow:hidden}
+
+/* Bundle sections remain readable as separate cards, with compact current/review rows. */
+.p6-bundle-resumo-papel>section[data-bundle-resumo-secao]{margin-top:.5em;padding:.65em;border:1px solid #cbd5e1;border-radius:8px;background:#fff}
+.p6-bundle-resumo-papel>section[data-bundle-resumo-secao]:nth-of-type(even){background:#f8fafc}
+.p6-bundle-resumo-papel .p6-bundle-secao-cabecalho>h4{text-transform:uppercase}
+.p6-bundle-resumo-papel>section[data-bundle-resumo-secao]>p{margin-top:.35em}
+.p6-bundle-resumo-papel>section[data-bundle-resumo-secao][data-bundle-selecionada="true"]{background:#eff6ff}
+
+/* Only the summary editor header actions get larger on phones. */
+@media(max-width:767px){
+ [data-p6-janela-resumo="true"]>.p6-editor-card-painel>header{align-items:stretch;padding-block:0!important}
+ [data-p6-janela-resumo="true"]>.p6-editor-card-painel>header>strong{align-self:center}
+ [data-p6-janela-resumo="true"] .p6-janela-acoes{align-self:stretch;align-items:stretch;gap:calc(4px / var(--p6-janela-escala,1))}
+ [data-p6-janela-resumo="true"] .p6-janela-acoes>button{display:flex;align-items:center;justify-content:center;min-height:calc(36px / var(--p6-janela-escala,1))!important;min-width:calc(44px / var(--p6-janela-escala,1));padding:0 calc(6px / var(--p6-janela-escala,1))!important;font-size:calc(13px / var(--p6-janela-escala,1))!important;line-height:1!important;touch-action:manipulation}
+ [data-p6-janela-resumo="true"] .p6-janela-acoes>button[aria-label="Fechar janela"]{font-size:calc(26px / var(--p6-janela-escala,1))!important}
+}
+
+
+/* Editing shows the form once, without repeating the paper preview or blue chips. */
+.p6-bundle-resumo-papel>section:has([data-p6-editor-embutido="true"])>p{display:none}
+.p6-bundle-resumo-papel [data-p6-editor-embutido="true"] .p6-previa-compacta{display:none!important}
+/* Compact summary only; the full vital-sign editor keeps its existing layout. */
+.p6-resumo-popup .p6-sinais-resumo{display:grid;grid-template-columns:minmax(0,1fr);gap:0;margin:.5em 0 0}
+.p6-resumo-popup .p6-sinal-resumo{display:grid;grid-template-columns:3.5em minmax(0,1fr);align-items:start;gap:.5em;padding:.4em 0;border-bottom:1px solid #dbe5ef}
+.p6-resumo-popup .p6-sinal-resumo:last-child{border-bottom:0}
+.p6-resumo-popup .p6-sinal-resumo dt{font-weight:700;color:#1e3a5f}
+.p6-resumo-popup .p6-sinal-resumo dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.p6-resumo-popup .p6-sinal-extremos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.3em .75em;margin-top:.15em;font-variant-numeric:tabular-nums}
+.p6-resumo-popup .p6-sinal-min{color:#15803d!important}
+.p6-resumo-popup .p6-sinal-max{color:#b91c1c!important}
+.p6-resumo-popup .p6-sinal-extremos small{font-size:.85em!important;opacity:.8}
+
+.p6-bundle-resumo-papel [data-p6-editor-embutido="true"] [data-p6-bundle-tratamento-atual]{display:none!important}
+
+.p6-bundle-titulo-fechar{display:block;width:100%;border:0;background:transparent;padding:0;color:inherit;font:inherit;font-weight:inherit;text-align:left;cursor:pointer}
+
+/* Scoped compact rows and action placement requested for these editors. */
+.p6-evacuacao-linha{display:grid!important;grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:end;gap:.5rem}
+.p6-renal-cabecalho>button{flex:none;white-space:nowrap}
+.p6-especialista-acoes{justify-content:flex-end}
+.p6-bundle-resumo-papel>section[data-bundle-resumo-secao]{padding:.5em .65em}
+.p6-bundle-resumo-papel>section[data-bundle-resumo-secao]>p{margin-top:.2em}
+.p6-bundle-resumo-papel [data-p6-bundle-editor-local]{margin-top:.3em}
+@media(max-width:767px){
+ .p6-resumo-popup .p6-laboratorio-cabecalho{display:flex!important;gap:.2em .5em}
+ .p6-resumo-popup .p6-laboratorio-cabecalho>b{order:0}
+ .p6-resumo-popup [data-p6-resumo-data="laboratorio"]{order:1;white-space:nowrap}
+ .p6-resumo-popup .p6-laboratorio-comparativo{order:2;flex-basis:100%}
+}
+
+.p6-renal-cabecalho{display:block!important}
+.p6-renal-cabecalho>span{display:inline}
+.p6-renal-cabecalho>button{display:inline-flex;margin-inline-start:.4em}
+
+.p6-lab-titulo-data{display:inline-flex;align-items:baseline;gap:.4em;white-space:nowrap}
+.p6-suportes-intensivos.p6-resumo-card>b{padding-inline-end:2.7em}
+
+button.p6-editar-prescricao-lateral,.p6-instrumento-salvar>button{display:flex!important;width:fit-content;margin-inline-start:auto}
+
+.p6-evacuacao-sem>label{grid-column:2}
+@layer p6-interface {
+ .p6-clinical-ui .p6-bundle>.p6-grupo-subtopicos,
+ .p6-clinical-ui .p6-bundle .p6-bundle-conteudo{padding-top:.4rem!important}
+}
+
+/* Compact only the bed-summary cards on tablets and computers. */
+@media(min-width:768px){
+ .p6-resumo-popup .p6-resumo-coluna .p6-resumo-card{padding-block:.375rem!important}
+ .p6-resumo-popup .p6-resumo-sinais-card{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:.25rem;align-items:start}
+ .p6-resumo-popup .p6-resumo-sinais-card>.p6-resumo-editar{grid-column:2;grid-row:1;float:none;align-self:start}
+ .p6-resumo-popup .p6-resumo-sinais-cabecalho{display:flex;align-items:center;flex-wrap:wrap;gap:.25rem .5rem;min-height:26px;grid-column:1;grid-row:1}
+ .p6-resumo-popup .p6-resumo-sinais-cabecalho>div{margin:0;padding:0}
+ .p6-resumo-popup .p6-resumo-sinais-cabecalho button{min-height:36px}
+ .p6-resumo-popup .p6-resumo-sinais-foto{grid-column:1/-1;grid-row:2}
+ .p6-resumo-popup .p6-resumo-sinais-foto:empty{display:none}
+ .p6-resumo-popup .p6-resumo-sinais-foto>button{margin-top:.25rem}
+ .p6-resumo-popup .p6-resumo-sinais-card>.p6-sinais-resumo{grid-column:1/-1;grid-row:3;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:.6em;row-gap:.1em;margin-top:.15em}
+ .p6-resumo-popup .p6-sinais-resumo>:is([data-sinal="fc"],[data-sinal="pa"],[data-sinal="spo2"]){grid-row:1;grid-column:span 4}
+ .p6-resumo-popup .p6-sinais-resumo>:is([data-sinal="temp"],[data-sinal="gc"],[data-sinal="evac"]){grid-row:2;grid-column:span 4}
+ .p6-resumo-popup .p6-sinais-resumo>:is([data-sinal="du"],[data-sinal="bh"],[data-sinal="hd"]){grid-row:3;grid-column:span 4}
+ .p6-resumo-popup .p6-resumo-debitos-dispositivos{display:flex;gap:.6em;grid-row:4}
+ .p6-resumo-popup .p6-resumo-debitos-dispositivos>.p6-sinal-resumo{flex:1;min-width:0}
+}
+.p6-resumo-popup .p6-resumo-debitos-dispositivos{grid-column:1/-1}
+@media(max-width:767px){.p6-resumo-sinais-cabecalho{display:contents}}
+
+@media(min-width:768px){
+ .p6-resumo-popup .p6-resumo-coluna .p6-resumo-laboratorio-card{padding-top:.15rem!important}
+}
+.p6-resumo-popup .p6-resumo-laboratorio-topo{display:flex;align-items:flex-start;justify-content:space-between;gap:.25rem}
+.p6-resumo-popup .p6-resumo-laboratorio-topo>.p6-laboratorio-cabecalho{min-width:0;flex:1;margin:0;padding:0}
+.p6-resumo-popup .p6-resumo-laboratorio-topo>.p6-resumo-editar{float:none;flex:none;margin-top:0}
+
+
+
+/* Larger section actions use the existing header space and font. */
+@media(min-width:768px){
+ .p6-bundle-resumo-papel .p6-bundle-secao-cabecalho>.p6-resumo-editar,
+ .p6-bundle-resumo-papel .p6-bundle-secao-cabecalho .p6-bundle-fechar-editor{min-height:52px!important;padding-block:8px!important}
+}
+html[data-p6-dispositivo="tablet"] .p6-bundle-resumo-papel .p6-bundle-secao-cabecalho>.p6-resumo-editar,
+html[data-p6-dispositivo="tablet"] .p6-bundle-resumo-papel .p6-bundle-secao-cabecalho .p6-bundle-fechar-editor{min-height:52px!important;padding-block:8px!important}
+
+/* Toda a prévia alterna a edição; o formulário mantém seus próprios controles. */
+.p6-bundle-resumo-papel>section[data-bundle-clicavel="true"]{cursor:pointer}
+.p6-bundle-resumo-papel [data-p6-bundle-editor-local]{cursor:auto}
+.p6-bundle-resumo-papel .p6-bundle-titulo-fechar{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
+.p6-bundle-resumo-papel .p6-bundle-titulo-fechar:focus-visible{outline:2px solid #2563eb;outline-offset:3px;border-radius:4px}
+.p6-bundle-resumo-papel .p6-bundle-card-chevron{flex:none;transition:transform .15s}
+.p6-bundle-resumo-papel .p6-bundle-titulo-fechar[aria-expanded="true"] .p6-bundle-card-chevron{transform:rotate(180deg)}
+
+/* Títulos do bundle acompanham os tópicos principais, sem alterar o espaço do card. */
+html body .p6-bundle-resumo-papel .p6-bundle-secao-cabecalho > h4 {
+  font-size: calc(1.3rem * var(--p6-fator-fonte, 1)) !important;
+}
+html body .p6-bundle-resumo-papel .p6-bundle-secao-cabecalho .p6-bundle-titulo-fechar,
+html body .p6-bundle-resumo-papel .p6-bundle-secao-cabecalho .p6-bundle-titulo-fechar > span:first-child {
+  font-size: inherit !important;
+  line-height: inherit !important;
+}
+
+.p6-resumo-popup .p6-sinais-resumo .p6-sinal-resumo{display:block;padding:.2em 0}
+.p6-resumo-popup .p6-sinal-valor{display:flex;flex-wrap:wrap;gap:.15em .5em;align-items:baseline}
+.p6-resumo-popup .p6-sinal-valor>.p6-sinal-extremos{display:inline-flex;flex-wrap:wrap;gap:.4em;margin:0}
+.p6-resumo-popup .p6-sinal-min{color:#b91c1c!important}
+.p6-resumo-popup .p6-sinal-max{color:#15803d!important}
+.p6-resumo-popup .p6-resumo-labs{display:inline!important}
+.p6-resumo-popup .p6-resumo-renal{display:inline;margin:0!important;padding:0!important;border:0;background:transparent}
+.p6-resumo-popup .p6-renal-cabecalho{display:inline!important}
+.p6-resumo-popup .p6-renal-cabecalho>button{font:inherit;line-height:1.2;padding:0 .25em;border-width:1px}
+
+/* Três colunas no PC/tablet, com posição fixa mesmo sem HD ou evacuação. */
+@media(min-width:768px){
+ html body .p6-resumo-popup .p6-resumo-sinais-card>.p6-sinais-resumo{
+  grid-template-columns:repeat(3,minmax(0,1fr));column-gap:.6em;row-gap:.1em;
+ }
+ html body .p6-resumo-popup .p6-resumo-sinais-card>.p6-sinais-resumo>[data-sinal]{
+  grid-column:var(--p6-sinais-coluna);grid-row:var(--p6-sinais-linha);min-width:0;
+ }
+ .p6-resumo-popup .p6-sinais-resumo>:is([data-sinal="fc"],[data-sinal="spo2"],[data-sinal="pa"]){--p6-sinais-linha:1}
+ .p6-resumo-popup .p6-sinais-resumo>:is([data-sinal="gc"],[data-sinal="temp"],[data-sinal="evac"]){--p6-sinais-linha:2}
+ .p6-resumo-popup .p6-sinais-resumo>:is([data-sinal="du"],[data-sinal="bh"],[data-sinal="hd"]){--p6-sinais-linha:3}
+ .p6-resumo-popup .p6-sinais-resumo>:is([data-sinal="fc"],[data-sinal="gc"],[data-sinal="du"]){--p6-sinais-coluna:1}
+ .p6-resumo-popup .p6-sinais-resumo>:is([data-sinal="spo2"],[data-sinal="temp"],[data-sinal="bh"]){--p6-sinais-coluna:2}
+ .p6-resumo-popup .p6-sinais-resumo>:is([data-sinal="pa"],[data-sinal="evac"],[data-sinal="hd"]){--p6-sinais-coluna:3}
+ html body .p6-resumo-popup .p6-sinais-resumo .p6-sinal-resumo :is(dt,dd,span){
+  font-size:calc(var(--p6-resumo-conteudo-fonte,14px) * .94)!important;
+  line-height:1.25!important;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;
+ }
+ html body .p6-resumo-popup .p6-resumo-sinais-card>.p6-sinais-resumo>.p6-resumo-debitos-dispositivos{
+  display:flex;grid-column:1/-1;grid-row:4;gap:.6em;
+ }
+}
+/* Celulares mantêm o arranjo de duas colunas e a rolagem local já existente. */
+@media(max-width:767px){
+ .p6-resumo-popup .p6-resumo-sinais-card>.p6-sinais-resumo{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:.65em;row-gap:0}
+ .p6-resumo-popup .p6-resumo-sinais-card>.p6-sinais-resumo>[data-sinal]{grid-column:var(--p6-sinais-coluna);grid-row:var(--p6-sinais-linha);min-width:0;overflow-wrap:anywhere}
+ .p6-resumo-popup .p6-sinais-resumo>:is([data-sinal="fc"],[data-sinal="pa"]){--p6-sinais-linha:1}
+ .p6-resumo-popup .p6-sinais-resumo>:is([data-sinal="spo2"],[data-sinal="temp"]){--p6-sinais-linha:2}
+ .p6-resumo-popup .p6-sinais-resumo>[data-sinal="gc"]{--p6-sinais-linha:3;--p6-sinais-coluna:1/-1}
+ .p6-resumo-popup .p6-sinais-resumo>:is([data-sinal="du"],[data-sinal="bh"]){--p6-sinais-linha:4}
+ .p6-resumo-popup .p6-sinais-resumo>:is([data-sinal="hd"],[data-sinal="evac"]){--p6-sinais-linha:5}
+ .p6-resumo-popup .p6-sinais-resumo>:is([data-sinal="fc"],[data-sinal="spo2"],[data-sinal="du"],[data-sinal="evac"]){--p6-sinais-coluna:1}
+ .p6-resumo-popup .p6-sinais-resumo>:is([data-sinal="pa"],[data-sinal="temp"],[data-sinal="bh"],[data-sinal="hd"]){--p6-sinais-coluna:2}
+ .p6-resumo-popup .p6-resumo-sinais-card>.p6-sinais-resumo>.p6-resumo-debitos-dispositivos{display:grid;grid-column:1/-1;grid-row:6;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 .65em}
+ .p6-resumo-popup .p6-sinais-resumo .p6-sinal-resumo>:is(dt,dd){min-width:0;max-width:100%;white-space:nowrap;overflow-x:auto}
+ .p6-resumo-popup .p6-sinais-resumo .p6-sinal-resumo>.p6-sinal-valor,.p6-resumo-popup .p6-sinais-resumo .p6-sinal-valor>.p6-sinal-extremos{flex-wrap:nowrap}
+ .p6-resumo-popup .p6-sinais-resumo .p6-sinal-valor>span{flex-shrink:0}
+}
+
+/* Enfermaria: seis indicadores; eliminações permanecem abaixo do quadro. */
+html body .p6-resumo-popup .p6-resumo-sinais-card > .p6-sinais-resumo[data-setor] > [data-sinal] {
+ grid-column:auto;grid-row:auto;
+}
+html body .p6-resumo-popup .p6-resumo-sinais-card > .p6-sinais-resumo[data-setor] > .p6-resumo-debitos-dispositivos {
+ grid-column:1/-1;grid-row:auto;
+}
+@media(min-width:768px){
+ html body .p6-resumo-popup .p6-resumo-sinais-card > .p6-sinais-resumo[data-setor] {
+  grid-template-columns:repeat(3,minmax(0,1fr));
+ }
+}
+@media(max-width:767px){
+ html body .p6-resumo-popup .p6-resumo-sinais-card > .p6-sinais-resumo[data-setor] {
+  grid-template-columns:repeat(2,minmax(0,1fr));
+ }
+}

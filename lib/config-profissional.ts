@@ -1,0 +1,1 @@
+export const CONFIG_PROFISSIONAL:{app:'p6'|'psm';titulo:string;rotulo:string;hospitalPadrao:string;localEditavel:boolean}={app:'p6',titulo:'Painel da UTI',rotulo:'UTI ADULTO · P6',hospitalPadrao:'',localEditavel:true}

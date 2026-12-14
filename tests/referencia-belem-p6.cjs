@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),{PDFDocument,PDFTextField}=require('pdf-lib'),load=require('./helpers/carregar-ts.cjs')();
+const r=load('lib/referencia-contrarreferencia-p6'),{createLeito}=load('lib/uti'),m=load('lib/referencia-belem-modelo-p6');
+(async()=>{
+ const state={...createLeito(),nomeCompleto:'PACIENTE FICTICIO',prontuario:'FICTICIO-1',dataNascimento:'1990-01-01',admissaoHospital:'2026-12-01',documentosP6:{solicitacaoLfLam:{preservar:true}}};
+ const campos=r.camposReferenciaP6(state,'2026-12-06','UNIDADE FICTICIA');Object.assign(campos,{destino:'DESTINO FICTICIO',motivo:'MOTIVO FICTICIO',retorno:'RETORNO FICTICIO',conduta:'CONDUTA FICTICIA',resumoClinico:'RESUMO FICTICIO',orientacoes:'ORIENTACOES FICTICIAS',sexo:'F',formaInicio:'Súbito',evolucao:'Lenta',contagioDomiciliar:'sim',observacoes:'OBSERVACOES FICTICIAS',entradaData:'2026-12-06',naoInformado:'CAMPO EDITAVEL FICTICIO'});
+ const salvo=r.salvarReferenciaP6(state,r.identidadeReferenciaP6(state),campos);assert.deepEqual(salvo.documentosP6.solicitacaoLfLam,state.documentosP6.solicitacaoLfLam);
+ // A draft from the previous generic form survives with its original manual content.
+ const legado={...state,documentosP6:{referenciaContrarreferencia:{identidade:r.identidadeReferenciaP6(state),campos:{paciente:state.nomeCompleto,data:'2026-12-06',retorno:'RETORNO ANTIGO',conduta:'CONDUTA ANTIGA',orientacoes:'ORIENTACAO ANTIGA',cns:'CNS FICTICIO',nascimento:'1990-01-01'}}}};
+ const migrado=r.camposReferenciaP6(legado,'','');assert.equal(migrado.retorno,'RETORNO ANTIGO');assert.equal(migrado.conduta,'CONDUTA ANTIGA');assert.equal(migrado.orientacoes,'ORIENTACAO ANTIGA');assert.equal(migrado.cns,'CNS FICTICIO');assert.equal(migrado.observacoes,'');assert.equal(migrado.resumoClinico,'');
+ const pdf=await PDFDocument.load(await r.gerarPdfReferenciaP6(campos,{medico:'MEDICO FICTICIO',crmNumero:'0000',crmUf:'PA'})),form=pdf.getForm();assert.equal(pdf.getPageCount(),2);
+ for(const f of m.CAMPOS_REFERENCIA_BELEM){const field=form.getTextField(f.key);assert(field instanceof PDFTextField);if(campos[f.key])assert.equal(field.getText(),f.data?m.formatarDataReferencia(campos[f.key]):campos[f.key]);const rect=field.acroField.getWidgets()[0].getRectangle();assert(rect.x>=0&&rect.y>=0&&rect.x+rect.width<=595.28&&rect.y+rect.height<=841.89)}
+ assert.equal(form.getRadioGroup('sexo').getSelected(),'F');assert.equal(form.getRadioGroup('formaInicio').getSelected(),'Súbito');assert.equal(form.getRadioGroup('evolucao').getSelected(),'Lenta');assert(form.getCheckBox('contagioDomiciliar').isChecked());assert(!form.getCheckBox('contagioExterno').isChecked());assert(!JSON.stringify(m.TEXTOS_REFERENCIA_BELEM).includes('VERSO'));
+ form.getTextField('motivo').setText('REVISAO FICTICIA');await PDFDocument.load(await pdf.save());
+ await assert.rejects(r.gerarPdfReferenciaP6({...campos,resumoClinico:'TEXTO FICTICIO '.repeat(150)},{}),/Resumo clínico/);
+ await assert.rejects(r.gerarPdfReferenciaP6({...campos,paciente:'N'.repeat(150)},{}),/Nome do paciente/);
+ fs.mkdirSync('tmp/pdfs',{recursive:true});fs.writeFileSync('tmp/pdfs/referencia-belem.pdf',await r.gerarPdfReferenciaP6(campos,{medico:'MEDICO FICTICIO',crmNumero:'0000',crmUf:'PA'}));console.log('OK: duas faces A4, PDF editável, campos e datas, marcações manuais, ausência de VERSO, identificação profissional, rascunhos antigos preservados, LF-LAM intacto e excesso de texto rejeitado.');
+})().catch(e=>{console.error(e);process.exit(1)});

@@ -1,0 +1,99 @@
+/* Escopo restrito à edição de suportes; não modifica os cards do resumo. */
+@layer p6-central-padrao {
+  html body .p6-editor-card-painel .p6-suportes-editor {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+  }
+
+  html body .p6-editor-card-painel .p6-suportes-editor-grupo {
+    min-width: 0;
+    border: 1px solid #93b8ec !important;
+    border-radius: .5rem !important;
+    background: #fff !important;
+  }
+
+  html body .p6-editor-card-painel .p6-suportes-editor-titulo {
+    display: flex !important;
+    align-items: center;
+    gap: .6rem;
+    margin: 0 !important;
+    padding: .7rem .85rem !important;
+    border-bottom: 1px solid #b9d0f0 !important;
+    background: #eaf2ff !important;
+    color: #172554 !important;
+    font-size: 1.05em !important;
+    font-weight: 800 !important;
+    line-height: 1.35 !important;
+    border-radius: .45rem .45rem 0 0 !important;
+  }
+
+  html body .p6-editor-card-painel .p6-suportes-editor-titulo > svg {
+    flex: none;
+    width: 1.25em !important;
+    height: 1.25em !important;
+  }
+
+  html body .p6-editor-card-painel .p6-suportes-editor-conteudo {
+    padding: .75rem !important;
+    min-width: 0;
+  }
+
+  html body .p6-editor-card-painel .p6-suportes-editor-conteudo > .p6-section-body > div {
+    padding: 0 !important;
+  }
+
+  html body .p6-editor-card-painel .p6-suportes-editor :is(.p6-dva-selecao,.p6-sedo-avaliacao-principal) {
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    min-height: 0 !important;
+  }
+
+  html body .p6-editor-card-painel .p6-suportes-editor .p6-sedacao-avaliacoes > * {
+    min-height: 0 !important;
+  }
+
+  html body .p6-editor-card-painel .p6-suportes-editor .p6-sedacao-avaliacoes > details.p6-avaliacao-neurologica > summary.p6-neuro-titulo {
+    min-height: 3rem !important;
+    padding: .6rem .75rem !important;
+  }
+
+  html body .p6-editor-card-painel .p6-suportes-editor :is(.p6-sedo-avaliacao-principal,.p6-dva-controles-principais) .p6-simnao {
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .5rem;
+  }
+
+  html body .p6-editor-card-painel .p6-suportes-editor .p6-dva-controles-principais {
+    grid-template-columns: minmax(0, 1fr) !important;
+    align-items: center !important;
+  }
+
+  html body .p6-editor-card-painel .p6-suportes-editor .p6-dva-controles-principais > div:last-child {
+    justify-self: stretch;
+  }
+
+  html body .p6-editor-card-painel .p6-suportes-editor .p6-dva-controles-principais > div:last-child > label {
+    width: fit-content;
+    margin-left: auto;
+  }
+
+  @media (min-width: 768px) {
+    html body .p6-editor-card-painel .p6-suportes-editor .p6-dva-controles-principais {
+      grid-template-columns: minmax(0, 1fr) minmax(12rem, 1fr) !important;
+      gap: 1rem;
+    }
+  }
+
+  @media (max-width: 480px) {
+    html body .p6-editor-card-painel .p6-suportes-editor .p6-o2-tres-controles {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+    html body .p6-editor-card-painel .p6-suportes-editor .p6-o2-tres-controles > :last-child {
+      grid-column: 1 / -1;
+    }
+  }
+}

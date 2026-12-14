@@ -1,0 +1,113 @@
+'use client'
+
+import {useRef,useState,type ReactNode} from 'react'
+import {flushSync} from 'react-dom'
+import {AutoCompleteInput} from './form'
+import type {SectionProps} from './types'
+import {ANTIBIOTICOS,emptyAtb,type Atb} from '@/lib/uti'
+import {identidadeCondutas} from '@/lib/identidade-condutas'
+import {nomeAntibioticoCardP6} from '@/lib/antibioticos-alias-p6'
+import {useDicionarioClinicoP6} from '@/lib/dicionario-clinico-cliente-p6'
+import {nomesCadastradosP6} from '@/lib/dicionario-clinico-p6'
+import {mesmoConteudo} from '@/lib/confirmar-salvamento'
+import {antibioticosAusentesDaPrescricaoP6,moverAntibioticoParaPreviosP6,reincluirAntibioticosPrescricaoP6,removerAntibioticoAtualP6,salvarAntibioticoAtualP6} from '@/lib/reincluir-antibioticos-prescricao-p6'
+
+type Patch={nome:string;data:string;fim?:string}
+const dataLegivel=(data:string)=>data.split('-').reverse().join('/')
+
+function RegistroAntibioticoP6({atb,index,previos,ocupado,opcoes,onSalvar,onExcluir,onIncluir,onMover,compacto,abrirAoMontar,detalhes}:{
+ atb:Atb;index:number;previos:boolean;ocupado:boolean;opcoes:string[];
+ onSalvar:(patch:Patch)=>Promise<boolean>;onExcluir:()=>Promise<boolean>;onIncluir?:()=>Promise<boolean>
+ onMover?:()=>Promise<boolean>;compacto:boolean;abrirAoMontar?:boolean;detalhes?:ReactNode
+}){
+ const [aberto,setAberto]=useState(!!abrirAoMontar||(previos||compacto)&&!atb.nome.trim())
+ const [nome,setNome]=useState(()=>nomeAntibioticoCardP6(atb.nome))
+ const [data,setData]=useState(atb.data)
+ const [fim,setFim]=useState(atb.fim||'')
+ const nomeBase=nomeAntibioticoCardP6(atb.nome)
+ const rotulo=previos?'prévio':'atual'
+ const resumoData=previos&&atb.fim?'Finalização '+dataLegivel(atb.fim):atb.data?'Início '+dataLegivel(atb.data):''
+ const pendente=nome!==nomeBase||data!==atb.data
+ const excluir=<button type="button" disabled={ocupado} className={previos?'text-destructive':'p6-acao-excluir'} onClick={()=>void onExcluir()}>Excluir</button>
+ const salvar=<button type="button" disabled={ocupado||!nome.trim()} className={previos?undefined:'p6-acao-azul'} onClick={()=>void onSalvar({nome:nome===nomeBase?atb.nome:nomeAntibioticoCardP6(nome),data,...(previos?{fim}:{})}).then(ok=>{if(ok)setAberto(false)})}>{ocupado?'Salvando…':compacto&&!nomeBase?'Confirmar nome':'Salvar'}</button>
+ return <details data-p6-atb-previo={previos||undefined} className="p6-atb-item-compacto" open={aberto} onToggle={e=>{if(e.target===e.currentTarget)setAberto(e.currentTarget.open)}}>
+  <summary aria-label={'Editar antibiótico '+nomeBase}><span className="p6-atb-identidade"><strong>{nomeBase||(compacto?'Antibiótico '+(index+1):'Novo antibiótico')}</strong>{resumoData&&<span>{resumoData}</span>}</span><span className="p6-atb-editar-rotulo">{aberto?'Fechar':'Editar'}</span></summary>
+  <div className="p6-atb-formulario">
+   <label>Nome<AutoCompleteInput confirmarAoPausar={false} value={nome} onChange={setNome} options={opcoes} sugestoesIniciais={compacto&&!previos?['Ceftriaxona','Metronidazol']:undefined} ariaLabel={'Nome do antibiótico '+rotulo+' '+(index+1)} placeholder="Nome do antibiótico"/></label>
+   {previos?<div className="p6-atb-previo-datas">
+    <label>Data de início<input aria-label={'Data de início do antibiótico prévio '+(index+1)} type="date" value={data} disabled={ocupado} onChange={e=>setData(e.target.value)}/></label>
+    <label>Data de finalização<input aria-label={'Data de finalização do antibiótico prévio '+(index+1)} type="date" value={fim} disabled={ocupado} onChange={e=>setFim(e.target.value)}/></label>
+   </div>:<>
+    <label>Data de início<input aria-label={'Data de início do antibiótico '+rotulo+' '+(index+1)} type="date" value={data} disabled={ocupado} onChange={e=>setData(e.target.value)}/></label>
+   </>}
+   {!previos&&(detalhes||(!compacto&&<p className="p6-atb-aviso">Dose, via e intervalo são ajustados na linha da prescrição.</p>))}
+   <div className="p6-atb-acoes">
+    {!previos&&!compacto&&onMover&&<button type="button" disabled={ocupado||pendente} title={pendente?'Salve a edição antes de mover.':undefined} onClick={()=>void onMover()}>Mover para prévios</button>}
+    {onIncluir&&<button type="button" disabled={ocupado} onClick={()=>void onIncluir()}>Incluir na prescrição</button>}
+    {excluir}{salvar}
+   </div>
+  </div>
+ </details>
+}
+
+export function RegistrosAntibioticosP6({s,update,confirmarSalvamento,previos=false,mostrarVazios=true,compacto=false,renderDetalhes}:Pick<SectionProps,'s'|'update'|'confirmarSalvamento'>&{previos?:boolean;mostrarVazios?:boolean;compacto?:boolean;renderDetalhes?:(atb:Atb)=>ReactNode}){
+ const [ocupado,setOcupado]=useState(false),[aviso,setAviso]=useState('')
+ const abrirNovo=useRef<{index:number;nome:string}|null>(null)
+ const {aliases}=useDicionarioClinicoP6()
+ const opcoes=[...new Set([...ANTIBIOTICOS,...nomesCadastradosP6('ANTIBIOTICOS',aliases)])]
+ const atbs=previos?s.atbsPrev:s.atbSim?s.atbs:[]
+ const identidade=identidadeCondutas(0,'',s)
+ const ausentes=previos?[]:antibioticosAusentesDaPrescricaoP6(s)
+ const executar=async(index:number,acao:'salvar'|'excluir'|'incluir'|'mover',patch?:Patch)=>{
+  if(ocupado)return false
+  const alvo=atbs[index],original=JSON.stringify(alvo)
+  if(!alvo)return false
+  if(acao==='excluir'&&alvo.nome.trim()&&!window.confirm('Excluir '+(nomeAntibioticoCardP6(alvo.nome)||'este antibiótico')+(previos?' dos antibióticos prévios?':' dos antibióticos atuais e da prescrição atual?')))return false
+  if(acao==='mover'&&!window.confirm('Mover '+nomeAntibioticoCardP6(alvo.nome)+' para antibióticos prévios? A ordem correspondente sairá da prescrição atual se não houver outro registro ativo do mesmo antibiótico.'))return false
+  if(acao==='salvar'&&!previos&&atbs.some((a,i)=>i!==index&&a.nome.trim()&&nomeAntibioticoCardP6(a.nome).toLocaleUpperCase('pt-BR')===nomeAntibioticoCardP6(patch?.nome||'').toLocaleUpperCase('pt-BR'))){setAviso('Este antibiótico já existe. Edite o registro atual; ajuste a dose na prescrição.');return false}
+  setOcupado(true);setAviso('')
+  let esperado='',aplicado=false,erroMovimento=''
+  let confirmarMovimento:((dados:SectionProps['s'])=>boolean)|undefined
+  try{
+   if(compacto&&!previos&&acao==='salvar'&&!alvo.nome.trim()&&patch)abrirNovo.current={index,nome:nomeAntibioticoCardP6(patch.nome)}
+   flushSync(()=>update(atual=>{
+    const lista=previos?atual.atbsPrev:atual.atbs
+    if(identidadeCondutas(0,'',atual)!==identidade||JSON.stringify(lista[index])!==original)return atual
+    let next=atual
+    if(acao==='salvar'&&patch)next=previos?{...atual,atbsPrev:lista.map((a,i)=>i===index?{...a,...patch}:a)}:salvarAntibioticoAtualP6(atual,index,patch)
+    if(acao==='excluir'){
+     const restantes=lista.filter((_,i)=>i!==index)
+     next=previos?{...atual,atbsPrev:restantes.length?restantes:[emptyAtb()],atbPrevSim:restantes.some(a=>!!a.nome.trim()),confirmacoes:{...atual.confirmacoes,atbPrev:true}}:alvo.nome.trim()?removerAntibioticoAtualP6(atual,index):{...atual,atbs:restantes.length?restantes:[emptyAtb()],atbSim:restantes.length>0}
+    }
+    if(acao==='incluir')next=reincluirAntibioticosPrescricaoP6(atual,[alvo.nome])
+    if(acao==='mover'){
+     const movimento=moverAntibioticoParaPreviosP6(atual,index)
+     if(movimento.estado===atual){erroMovimento=movimento.erro||'';return atual}
+     next=movimento.estado
+     const {atbs,atbsPrev,atbSim,atbPrevSim,prescManual,prescOcultos}=next
+     confirmarMovimento=dados=>mesmoConteudo(dados.atbs,atbs)&&mesmoConteudo(dados.atbsPrev,atbsPrev)
+      &&dados.atbSim===atbSim&&dados.atbPrevSim===atbPrevSim
+      &&mesmoConteudo(dados.prescManual,prescManual)&&mesmoConteudo(dados.prescOcultos,prescOcultos)
+    }
+    esperado=JSON.stringify(previos?next.atbsPrev:next.atbs);aplicado=true
+    return next
+   }))
+   if(!aplicado){setAviso(erroMovimento||'O registro mudou. Reabra a edição para conferir os dados atuais.');return false}
+   const ok=confirmarSalvamento?await confirmarSalvamento(dados=>identidadeCondutas(0,'',dados)===identidade&&(
+    confirmarMovimento?confirmarMovimento(dados):JSON.stringify(previos?dados.atbsPrev:dados.atbs)===esperado
+     &&(acao!=='incluir'||!antibioticosAusentesDaPrescricaoP6(dados).some(a=>a.nome===nomeAntibioticoCardP6(alvo.nome)))
+   )):acao!=='mover'
+   setAviso(ok?(acao==='mover'?'Antibiótico movido para prévios.':acao==='excluir'?'Antibiótico excluído.':'Alterações salvas.')
+    :acao==='mover'?'Movimento pendente de confirmação no banco. Confira a sincronização do leito.':'Ajustes mantidos; o banco ainda não confirmou. Tente salvar novamente.')
+   return ok
+  }catch{setAviso('Não foi possível confirmar o salvamento. Confira os ajustes e tente novamente.');return false}
+  finally{abrirNovo.current=null;setOcupado(false)}
+ }
+ return <div aria-label={previos?'Registros de antibióticos prévios':'Datas e dias dos antibióticos atuais'}>
+  {atbs.map((atb,index)=>(atb.nome.trim()||mostrarVazios)&&<RegistroAntibioticoP6 key={identidade+index+JSON.stringify(atb)} atb={atb} index={index} previos={previos} ocupado={ocupado} opcoes={opcoes} compacto={compacto} abrirAoMontar={abrirNovo.current?.index===index&&abrirNovo.current.nome===nomeAntibioticoCardP6(atb.nome)} detalhes={!previos&&atb.nome.trim()?renderDetalhes?.(atb):undefined}
+   onSalvar={patch=>executar(index,'salvar',patch)} onExcluir={()=>executar(index,'excluir')}
+   onIncluir={!previos&&ausentes.some(a=>a.nome===nomeAntibioticoCardP6(atb.nome))?()=>executar(index,'incluir'):undefined}
+   onMover={!compacto&&!previos&&atb.nome.trim()?()=>executar(index,'mover'):undefined}/>)}
+  {aviso&&<p role="status" className="p6-atb-aviso">{aviso}</p>}
+ </div>
+}

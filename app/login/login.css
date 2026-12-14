@@ -1,0 +1,18 @@
+.login-shell{position:relative;isolation:isolate;min-height:100svh;display:flex;align-items:center;justify-content:center;padding:1.5rem;background:#123844;color:#0f172a}
+.login-background{position:fixed;inset:0;z-index:-1;overflow:hidden;background:#123844;pointer-events:none}
+.login-scene{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transform:scale(1.025);animation:login-hospital-scene 54s linear infinite;will-change:opacity,transform}
+.login-scene-uti{opacity:1;animation-delay:-4s;object-position:50% 50%}
+.login-scene-equipe{animation-delay:14s;object-position:65% 50%}
+.login-scene-ventilador{animation-delay:32s;object-position:40% 50%}
+.login-background-shade{position:absolute;inset:0;background:linear-gradient(110deg,rgba(5,24,38,.48),rgba(9,40,57,.12) 48%,rgba(5,24,38,.36))}
+.login-panel{position:relative;width:100%;max-width:390px;border:1px solid rgba(255,255,255,.65);border-radius:1.1rem;background:rgba(255,255,255,.96);box-shadow:0 24px 80px rgba(4,23,37,.32);overflow:hidden;backdrop-filter:blur(12px)}
+.login-panel.login-panel-profile{max-width:720px}
+.login-panel>header{padding:1.1rem 1.4rem;background:linear-gradient(130deg,#103e67,#126783);color:#fff}
+.login-panel>header h1{font-size:1.15rem;line-height:1.3}
+.login-panel>header>svg{width:1.65rem;height:1.65rem;margin-bottom:.35rem}
+.login-panel>form{padding:1.2rem 1.4rem}
+.login-panel>form input,.login-panel>form select{min-height:42px}
+.login-panel>form>nav{font-size:.8rem}
+@keyframes login-hospital-scene{0%{opacity:0;transform:scale(1.025)}7.4%{opacity:1}33.33%{opacity:1}40.74%{opacity:0;transform:scale(1.075)}100%{opacity:0;transform:scale(1.075)}}
+@media(max-width:639px){.login-shell{padding:1rem;align-items:center}.login-panel{max-width:360px}.login-panel>header{padding:.9rem 1.1rem}.login-panel>form{padding:1rem 1.1rem}.login-background-shade{background:rgba(5,24,38,.28)}}
+@media(prefers-reduced-motion:reduce){.login-scene{animation:none;transform:none;will-change:auto}.login-scene-uti{opacity:1}.login-scene-equipe,.login-scene-ventilador{opacity:0}}

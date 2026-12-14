@@ -1,0 +1,10 @@
+@font-face{font-family:PhmMontserrat;src:url('/modelos/phm-fontes/montserrat-regular.woff') format('woff');font-weight:400;font-display:swap}
+@font-face{font-family:PhmMontserrat;src:url('/modelos/phm-fontes/montserrat-bold.woff') format('woff');font-weight:700;font-display:swap}
+@font-face{font-family:PhmLexend;src:url('/modelos/phm-fontes/lexend-regular.woff') format('woff');font-weight:400;font-display:swap}
+@font-face{font-family:PhmLexend;src:url('/modelos/phm-fontes/lexend-bold.woff') format('woff');font-weight:700;font-display:swap}
+@font-face{font-family:PhmRobotoMono;src:url('/modelos/phm-fontes/roboto-mono-regular.woff') format('woff');font-weight:400;font-display:swap}
+@font-face{font-family:PhmRobotoMono;src:url('/modelos/phm-fontes/roboto-mono-bold.woff') format('woff');font-weight:700;font-display:swap}
+.p6-phm-documento .p6-phm-campo,.p6-phm-documento .p6-phm-marcacao{position:absolute!important;box-sizing:border-box!important;min-height:0!important;min-width:0!important;max-width:none!important;max-height:none!important;margin:0!important;border-radius:0!important;line-height:1.2!important;outline:none!important;box-shadow:none!important}
+.p6-phm-documento .p6-phm-campo{resize:none!important;border:1px solid rgba(125,211,252,.5)!important;background:rgba(224,242,254,.2)!important;text-transform:uppercase!important}
+.p6-phm-documento .p6-phm-campo:focus{z-index:10!important;border-color:rgb(3,105,161)!important;background:rgba(224,242,254,.8)!important}
+.p6-phm-documento .p6-phm-marcacao{padding:0!important;cursor:pointer;accent-color:#0284c7}

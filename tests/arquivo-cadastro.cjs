@@ -1,0 +1,4 @@
+const assert=require('node:assert/strict'),load=require('./helpers/carregar-ts.cjs')(),{guardarTextoCadastro}=load('lib/arquivo-cadastro'),{createLeito}=load('lib/uti');
+const s={...createLeito(),nomeCompleto:'PACIENTE TESTE',prontuario:'123456.1',condutas:['Manter registro']},texto='  trecho não reconhecido\nobservação original  ';
+const salvo=guardarTextoCadastro(s,texto,'id-teste');assert.equal(salvo.importacoesOriginaisP6[0].texto,texto);assert.equal(salvo.prontuario,s.prontuario);assert.deepEqual(salvo.condutas,s.condutas);assert.equal(guardarTextoCadastro(salvo,texto,'outra-id'),salvo);assert.equal(guardarTextoCadastro(s,'   ','vazio'),s);assert.equal(guardarTextoCadastro(salvo,'outro trecho','id-2').importacoesOriginaisP6.length,2);
+console.log('OK: texto parcial integral, sem mudar dados clínicos, sem duplicar a mesma colagem e sem arquivar vazios.');

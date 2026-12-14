@@ -1,0 +1,15 @@
+const fs=require('node:fs'),assert=require('node:assert/strict'),ts=require('typescript')
+const m={}
+new Function('exports','require',ts.transpileModule(fs.readFileSync('lib/metas-ia-p6.ts','utf8'),{compilerOptions:{module:1,target:99}}).outputText)(m,require)
+const texto='# PROBLEMAS ATIVOS\n- Congestão pulmonar\n- Injúria renal aguda\n- Hiponatremia\n\n# METAS\n- Hipercalemia\n'
+const c=m.contextoMetasP6(texto,'UTI')
+assert.ok(c.chave.startsWith('v2|'))
+assert.deepEqual(c.ativos,['v2-congestao','v2-renal','v2-sodio'])
+assert.deepEqual(m.contextoMetasP6('# EVOLUÇÃO\n- Sem congestão\n- IRA resolvida\n\n# ANTECEDENTES PESSOAIS\n- Hiponatremia','UTI').ativos,[])
+assert.deepEqual(m.modelosCompativeisMetasP6(c.ativos,['atb','balanco','lab']),[])
+assert.equal(m.metaClinicaValidaP6('Monitorizar balanço hídrico','Congestão pulmonar',texto),false)
+assert.equal(m.metaClinicaValidaP6('Revisar exames','Injúria renal aguda',texto),false)
+assert.equal(m.metaClinicaValidaP6('Melhora dos sinais de congestão','Congestão pulmonar',texto),true)
+assert.equal(m.metaClinicaValidaP6('Correção da hipercalemia','Hipercalemia',m.textoClinicoMetasP6(texto)),false)
+assert.equal(m.metaClinicaValidaP6('Correção da hipernatremia','Hipernatremia',texto),false)
+console.log('OK: metas orientadas a resultados, evidências clínicas e isolamento de padrões antigos.')

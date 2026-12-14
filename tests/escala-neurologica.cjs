@@ -1,0 +1,12 @@
+const fs=require('fs'),path=require('path'),ts=require('typescript'),assert=require('assert/strict');const root=path.resolve(__dirname,'..');
+const compile=s=>ts.transpileModule(s,{compilerOptions:{target:99,module:1,jsx:4}}).outputText;
+const helper={};new Function('exports',compile(fs.readFileSync(root+'/lib/escala-neurologica.ts','utf8')))(helper);
+for(const sedoSim of [true,false])for(const escalaNeuroP6 of ['rass','glasgow'])assert.equal(helper.escalaNeurologica({sedoSim,escalaNeuroP6}),escalaNeuroP6);
+assert.equal(helper.escalaNeurologica({sedoSim:true}),'rass');assert.equal(helper.escalaNeurologica({sedoSim:false}),'glasgow');
+const src=fs.readFileSync(root+'/components/uti/evolucao-plantao.tsx','utf8'),a=src.indexOf('function sedationText('),b=src.indexOf('\nfunction glucoseText',a);
+const api={};new Function('exports','escalaNeurologica','glasgowTotal','SEDATIVOS',compile(src.slice(a,b)+'\nexports.narrativa=sedationText;'))(api,helper.escalaNeurologica,s=>s.glasgowOcular&&s.glasgowVerbal&&s.glasgowMotora?Number(s.glasgowOcular)+Number(s.glasgowVerbal)+Number(s.glasgowMotora):null,[{k:'fentanil',n:'Fentanil'},{k:'morfina',n:'Morfina'}]);
+const dados={sedoSim:true,sedo:{fentanil:{on:true,vazao:'2'},morfina:{on:true,vazao:'1'}},rass:'-2 leve',glasgowOcular:'4',glasgowVerbal:'5',glasgowMotora:'6',escalaNeuroP6:'glasgow'};
+let text=api.narrativa(dados);assert.ok(text.includes('GLASGOW 15'));assert.ok(text.includes('FENTANIL'));assert.ok(text.includes('MORFINA'));assert.ok(!text.includes('RASS'));
+text=api.narrativa({...dados,sedoSim:false,escalaNeuroP6:'rass'});assert.ok(text.includes('RASS -2'));assert.ok(!text.includes('GLASGOW'));assert.ok(!text.includes('FENTANIL'));
+assert.equal(dados.rass,'-2 leve');assert.equal(dados.glasgowVerbal,'5');
+console.log('OK: RASS/Glasgow independentes da bomba; narrativa respeita escolha, mantém opioides e preserva dados das duas escalas.');

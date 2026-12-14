@@ -1,0 +1,13 @@
+/* Título simples e ação com a mesma tipografia em qualquer dispositivo. */
+html body .p6-prescricao-cabecalho-itens {
+  font-size: calc(.875rem * var(--p6-fator-fonte, 1)) !important;
+}
+html body .p6-prescricao-cabecalho-itens > .p6-prescricao-itens-titulo,
+html body .p6-prescricao-cabecalho-itens > button {
+  font-size: inherit !important;
+}
+html body .p6-prescricao-cabecalho-itens > .p6-prescricao-itens-titulo {
+  border: 0 !important;
+  background: transparent !important;
+  padding: 0 !important;
+}
