@@ -138,7 +138,7 @@ function CabecalhoNaFaixa({cartao}:{cartao:Cartao}){
     const fonte=parseFloat(getComputedStyle(original).fontSize)
     if(rotulos[i]&&fonte>0)rotulos[i].style.setProperty('font-size',fonte*.9+'px','important')
    })
-   const largura='calc(var(--p6-faixa-padrao-largura,21.25rem) * .8)'
+   const largura='calc(var(--p6-faixa-padrao-largura,21.25rem) * var(--p6-faixa-fator-largura,.8))'
    for(const propriedade of ['width','min-width','max-width'])destino.parentElement?.style.setProperty(propriedade,largura,'important')
   }
   destino.replaceChildren(...Array.from(copia.childNodes))

@@ -409,3 +409,30 @@ html body .p6-comparativo-edicao-acoes>span{flex:1;min-width:0;font-size:.8em;ov
 @layer p6-interface {
  html body .p6-comparacao-atalhos-fixos .p6-resumos-acoes:has([data-p6-editar-comparacao]){grid-template-columns:repeat(3,minmax(0,1fr))!important}
 }
+
+/* Atalhos inferiores com os 40px físicos de Retornar ao app no resumo. */
+@media(min-width:768px){
+ html body .p6-nextpep-shell .p6-navegacao-resumos[data-area="app"]{
+  --p6-app-acao-altura:calc(40px / var(--p6-interface-escala,1));
+ }
+ html body .p6-nextpep-shell .p6-navegacao-resumos[data-area="app"] > nav:is(.p6-resumos-acoes,.p6-resumos-leitos){
+  height:auto!important;min-height:calc(40px / var(--p6-interface-escala,1))!important;max-height:none!important;
+ }
+ html body .p6-nextpep-shell .p6-navegacao-resumos[data-area="app"] > nav:is(.p6-resumos-acoes,.p6-resumos-leitos) > button{
+  height:calc(40px / var(--p6-interface-escala,1))!important;
+  min-height:calc(40px / var(--p6-interface-escala,1))!important;
+  max-height:calc(40px / var(--p6-interface-escala,1))!important;
+ }
+}
+
+ html[data-p6-dispositivo="tablet"] body .p6-nextpep-shell .p6-navegacao-resumos[data-area="app"]{
+  --p6-app-acao-altura:calc(40px / var(--p6-interface-escala,1));
+ }
+ html[data-p6-dispositivo="tablet"] body .p6-nextpep-shell .p6-navegacao-resumos[data-area="app"] > nav:is(.p6-resumos-acoes,.p6-resumos-leitos){
+  height:auto!important;min-height:calc(40px / var(--p6-interface-escala,1))!important;max-height:none!important;
+ }
+ html[data-p6-dispositivo="tablet"] body .p6-nextpep-shell .p6-navegacao-resumos[data-area="app"] > nav:is(.p6-resumos-acoes,.p6-resumos-leitos) > button{
+  height:calc(40px / var(--p6-interface-escala,1))!important;
+  min-height:calc(40px / var(--p6-interface-escala,1))!important;
+  max-height:calc(40px / var(--p6-interface-escala,1))!important;
+ }

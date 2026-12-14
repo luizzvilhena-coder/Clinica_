@@ -289,7 +289,7 @@ html body .p6-card-resumo-corpo.p6-resumo-sinais-card > .p6-resumo-sinais-cabeca
 @layer p6-interface {
  html body .p6-faixa-cartoes[data-p6-faixa-padrao="true"] .p6-faixa-itens {
   width:max-content!important;grid-template-columns:none!important;
-  grid-auto-columns:calc(var(--p6-faixa-padrao-largura,21.25rem) * .8)!important;
+  grid-auto-columns:calc(var(--p6-faixa-padrao-largura,21.25rem) * var(--p6-faixa-fator-largura,.8))!important;
  }
  html body .p6-faixa-cartoes[data-p6-faixa-padrao="true"] .p6-faixa-itens > [data-p6-espelho-cartao] {
   box-sizing:border-box;width:100%!important;min-width:0!important;max-width:none!important;
@@ -315,3 +315,9 @@ html body .p6-card-resumo-corpo.p6-resumo-sinais-card > .p6-resumo-sinais-cabeca
   font-size:.9rem!important;padding:.55rem .75rem!important;
  }
 }
+
+/* PC e tablet retomam a largura integral; o celular mantém a compactação. */
+@media(min-width:768px){
+ html body .p6-faixa-cartoes[data-p6-faixa-padrao="true"]{--p6-faixa-fator-largura:1}
+}
+html[data-p6-dispositivo="tablet"] body .p6-faixa-cartoes[data-p6-faixa-padrao="true"]{--p6-faixa-fator-largura:1}
