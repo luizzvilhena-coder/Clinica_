@@ -436,3 +436,21 @@ html body .p6-comparativo-edicao-acoes>span{flex:1;min-width:0;font-size:.8em;ov
   min-height:calc(40px / var(--p6-interface-escala,1))!important;
   max-height:calc(40px / var(--p6-interface-escala,1))!important;
  }
+
+/* Perfil glicêmico ampliado e ações afastadas no PC e tablet. */
+@media(min-width:768px){
+ html body .p6-glicemia-cabecalho{margin-bottom:16px!important}
+ html body .p6-glicemia-cabecalho > label{width:min(100%,28rem)!important;max-width:none!important;font-size:14px!important}
+ html body .p6-glicemia-cabecalho select[aria-label="Perfil glicêmico"]{min-height:48px!important;font-size:16px!important}
+ html body .p6-afericao-registrada{column-gap:16px!important;row-gap:12px!important;padding-block:8px!important}
+ html body .p6-afericao-registrada > div{display:flex!important;flex-wrap:nowrap!important;gap:12px!important;margin-inline-start:16px!important}
+}
+
+ html[data-p6-dispositivo="tablet"] body .p6-glicemia-cabecalho{margin-bottom:16px!important}
+ html[data-p6-dispositivo="tablet"] body .p6-glicemia-cabecalho > label{width:min(100%,28rem)!important;max-width:none!important;font-size:14px!important}
+ html[data-p6-dispositivo="tablet"] body .p6-glicemia-cabecalho select[aria-label="Perfil glicêmico"]{min-height:48px!important;font-size:16px!important}
+ html[data-p6-dispositivo="tablet"] body .p6-afericao-registrada{column-gap:16px!important;row-gap:12px!important;padding-block:8px!important}
+ html[data-p6-dispositivo="tablet"] body .p6-afericao-registrada > div{display:flex!important;flex-wrap:nowrap!important;gap:12px!important;margin-inline-start:16px!important}
+
+/* A enfermaria mostra somente as funções de eliminação, sem balanço hídrico. */
+html body .p6-resumo-sinais-card:has(> .p6-sinais-resumo[data-setor="Enfermaria"]) .p6-resumo-balanco{display:none!important}

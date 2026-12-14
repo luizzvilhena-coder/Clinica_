@@ -386,3 +386,10 @@ export function AutoCompleteInput({ value, onChange, options, placeholder, ariaL
 
 
 
+
+/** Cancelar e Salvar juntos à direita, sem depender das regras gerais do painel. */
+export function alinharAcoesDireitaP6(el:HTMLDivElement|null){
+ if(!el)return
+ for(const [k,v] of Object.entries({display:'flex','flex-direction':'row','flex-wrap':'nowrap','justify-content':'flex-end','align-items':'center',width:'100%','max-width':'100%','min-width':'0','grid-column':'1 / -1','margin-inline-start':'auto','margin-inline-end':'0',gap:'8px'}))el.style.setProperty(k,v,'important')
+ Array.from(el.children).forEach((b,i)=>{if(b instanceof HTMLButtonElement)for(const [k,v]of Object.entries({width:'auto',flex:'0 0 auto',margin:'0',float:'none',order:String(i+1)}))b.style.setProperty(k,v,'important')})
+}
