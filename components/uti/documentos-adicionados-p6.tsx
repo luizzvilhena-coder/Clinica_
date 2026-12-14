@@ -9,6 +9,7 @@ import {AporteParenteralP6} from './aporte-parenteral-p6'
 import {alterarFichaPinottiP6,aplicarPadraoPinottiP6,recuperarFichaPinottiP6,valoresCalculoPinottiP6,CAMPOS_CALCULO_PINOTTI_P6} from '@/lib/parenteral-pinotti-p6'
 import {volumesEtapasParenteralP6} from '@/lib/aporte-parenteral-p6'
 import type {LeitoState} from '@/lib/uti'
+import {hospitalDocumento} from '@/lib/hospitais-documentos-p6'
 type Campo={name:string;label:string;kind:string;options:string[];maxLength:number|null;x:number;y:number;w:number;h:number;page:number}
 type Pagina={w:number;h:number;imagem:string}
 function CampoDocumento({f,valor,alterar,persistir,pagina,somenteLeitura=false}:{f:Campo;valor:string;alterar:(nome:string,v:string)=>void;persistir:()=>void;pagina?:Pagina;somenteLeitura?:boolean}){
@@ -20,7 +21,7 @@ function CampoDocumento({f,valor,alterar,persistir,pagina,somenteLeitura=false}:
  if(f.h>=24)return <textarea readOnly={somenteLeitura} ref={aplicar} aria-label={nome} title={f.label} className={comum} value={valor} maxLength={f.maxLength||undefined} onChange={e=>alterar(f.name,e.target.value)} onBlur={persistir}/>
  return <input readOnly={somenteLeitura} ref={aplicar} aria-label={nome} title={f.label} className={comum} value={valor} maxLength={f.maxLength||undefined} onChange={e=>alterar(f.name,e.target.value)} onBlur={persistir}/>
 }
-export function DocumentosAdicionadosP6({id,s,numero,setor,hoje,hospital,profissional,update,confirmarSalvamento}:{id:DocumentoAdicionadoIdP6;s:LeitoState;numero:number;setor:string;hoje:string;hospital:string;profissional:string;update:(fn:(s:LeitoState)=>LeitoState)=>void;confirmarSalvamento:(fn:(s:LeitoState)=>boolean)=>Promise<boolean>}){
+function DocumentoAdicionadoModeloP6({id,s,numero,setor,hoje,hospital,profissional,update,confirmarSalvamento}:{id:DocumentoAdicionadoIdP6;s:LeitoState;numero:number;setor:string;hoje:string;hospital:string;profissional:string;update:(fn:(s:LeitoState)=>LeitoState)=>void;confirmarSalvamento:(fn:(s:LeitoState)=>boolean)=>Promise<boolean>}){
  const pinotti=id==='parenteralPinotti',parenteral=id!=='pep',m=modelos[id],chave=chavePacienteSinanP6(s),key=pinotti?'documento-parenteral':id==='parenteral'?'documento-parenteral-hm':'documento-pep'
  const defaults=dadosDocumentoAdicionadoP6(id,s,numero,setor,profissional,dadosSinanP6(s,hoje,hospital))
  const salvo=s.sinanP6?.[key],antigo=id==='parenteral'?s.sinanP6?.['documento-parenteral']:undefined,comuns=antigo?.pacienteChave===chave?Object.fromEntries(['nome','leito','idade','peso','prescritor','data','viaCentral','viaPeriferica','gotejamento','observacaoFarmaceutica'].filter(k=>antigo.valores[k]!==undefined).map(k=>[k,antigo.valores[k]])):{}
@@ -53,4 +54,10 @@ export function DocumentosAdicionadosP6({id,s,numero,setor,hoje,hospital,profiss
   <details className="rounded-md border p-2"><summary className="cursor-pointer font-semibold">Conferir e preencher todos os campos em lista</summary><div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{m.fields.filter(f=>f.kind!=='check'&&f.kind!=='radio').map(f=><div key={f.name} className="min-w-0 text-sm font-semibold"><span className="mb-1 block">{f.label}</span>{campo(f)}</div>)}</div></details>
   <div className="flex flex-wrap justify-end gap-2"><button type="button" disabled={ocupado} className="rounded border px-3 py-2 font-semibold" onClick={()=>void salvar()}>Salvar documento</button><button type="button" disabled={ocupado} className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground" onClick={()=>void gerar()}>Gerar PDF editável</button></div>{aviso&&<p role="status" className="text-sm">{aviso}</p>}
  </section>
+}
+
+export function DocumentosAdicionadosP6(props:Parameters<typeof DocumentoAdicionadoModeloP6>[0]){
+ const unidade=hospitalDocumento(props.hospital)
+ const id=props.id==='pep'||!unidade?props.id:unidade.cnes==='2337339'?'parenteralPinotti':'parenteral'
+ return <DocumentoAdicionadoModeloP6 key={id+':'+(unidade?.cnes||'')} {...props} id={id}/>
 }

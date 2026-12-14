@@ -4,7 +4,8 @@ import {ControleZoom} from './controle-zoom'
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { LAYOUTS } from '@/lib/formularios-layout-p6'
 import { associadosImpressos, chaveImpresso, formasImpresso, sugestaoOrdemImpressos, type OrdemImpresso } from '@/lib/impressos-prescricao-p6'
-import { HOSPITAIS_DOCUMENTOS } from '@/lib/hospitais-documentos-p6'
+import { HOSPITAIS_DOCUMENTOS, hospitalDocumento } from '@/lib/hospitais-documentos-p6'
+import {lerLocalPlantao} from '@/lib/local-plantao'
 import { PDFCheckBox, PDFDocument, PDFTextField, StandardFonts, rgb, layoutMultilineText, TextAlignment, type PDFFont } from 'pdf-lib'
 
 export type ModeloHospitalar = 'antimicrobiano' | 'controlados' | 'sumarioAlta' | 'AIH' | 'APAC'
@@ -228,12 +229,14 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
   const oficial = modelo === 'AIH' || modelo === 'APAC'
   const [pagina,setPagina] = useState(0)
   const [zoom,setZoom]=useState(100)
-  const [cnes,setCnes]=useState('')
+  const hospitalPlantao=hospitalDocumento(dadosAutomaticos.hospital|| (typeof window!=='undefined'?lerLocalPlantao(localStorage,sessionStorage):''))
+  const [cnes,setCnes]=useState(()=>hospitalPlantao?.cnes||'')
+  useEffect(()=>{if(hospitalPlantao)setCnes(hospitalPlantao.cnes)},[hospitalPlantao?.cnes])
   const hospitalEscolhido=HOSPITAIS_DOCUMENTOS.find(h=>h.cnes===cnes)
   const cabecalhos=modelo==='antimicrobiano'?[{x:225,y:31,w:137,h:10,size:7.5},{x:646,y:31,w:137,h:10,size:7.5}]:
     modelo==='controlados'?Array.from({length:6},(_,i)=>({x:73+(i%2)*297.6,y:55+Math.floor(i/2)*280.7,w:190,h:7,size:5.3})):
     modelo==='sumarioAlta'?[{x:82,y:62,w:470,h:14,size:11}]:[]
-  const nomeCabecalho=modelo==='antimicrobiano'?'MÁRIO PINOTTI':hospitalEscolhido?.nome||''
+  const nomeCabecalho=modelo==='antimicrobiano'&&hospitalEscolhido?.cnes==='2337339'?'MÁRIO PINOTTI':hospitalEscolhido?.nome||''
   const [larguraDisponivel,setLarguraDisponivel]=useState(760)
   const previewRef=useRef<HTMLDivElement>(null)
   useEffect(()=>{const el=previewRef.current;if(!el)return;const medir=()=>setLarguraDisponivel(Math.max(1,el.clientWidth-16));medir();const ro=new ResizeObserver(medir);ro.observe(el);return()=>ro.disconnect()},[])
@@ -254,7 +257,8 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
     onChange(nome,valor)
     if(campoMedicamento(nome)&&valor.trim()&&catalogoFormulario.some(n=>chaveImpresso(n)===chaveImpresso(valor)&&(n.trim().toLocaleLowerCase('pt-BR')===valor.trim().toLocaleLowerCase('pt-BR')||['TRAMAL','HALDOL','ALOPERIDOL','RIVOTRIL','DIMORF','MERONEM','VANCOCIN','TAZOCIN'].includes(valor.trim().toUpperCase()))))preencherMedicamento(nome,valor)
   }
-  const valorCampo=(nome:string)=>Object.prototype.hasOwnProperty.call(valores,nome)?valores[nome]:automaticos[nome]||''
+  const unidadePlantao:Record<string,string>=hospitalPlantao?{hospital:hospitalPlantao.nome,cnes:hospitalPlantao.cnes,executante:hospitalPlantao.nome,cnesExecutante:hospitalPlantao.cnes}:{}
+  const valorCampo=(nome:string)=>unidadePlantao[nome]??(Object.prototype.hasOwnProperty.call(valores,nome)?valores[nome]:automaticos[nome]||'')
   const leitoSelecionado=(via:number)=>Number(valores['meta:leito:'+via]||leitoOrigem||0)
   const normalizarNome=(nome:string)=>nome.trim().replace(/\s+/g,' ').toLocaleUpperCase('pt-BR')
   const outraIdentificacao=(modelo==='controlados'||modelo==='sumarioAlta')&&(Object.entries(valores).some(([k,v])=>k.startsWith('meta:leito:')&&Number(v)!==leitoOrigem)||config.nomes.some(nome=>valorCampo(nome).trim()&&normalizarNome(valorCampo(nome))!==normalizarNome(nomePaciente)))
@@ -410,8 +414,9 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
 
   return <div className="mt-3 rounded-lg border border-primary/30 p-3">
     <h3 className="text-sm font-bold">{config.titulo}</h3>
-    {oficial&&<label className="mt-2 flex flex-wrap items-center gap-2 text-sm font-semibold">Hospital<select aria-label="Hospital e CNES do documento" className="max-w-full rounded-md border bg-background px-2 py-1.5" value={HOSPITAIS_DOCUMENTOS.some(item=>item.cnes===valorCampo('cnes'))?valorCampo('cnes'):''} onChange={event=>{const hospital=HOSPITAIS_DOCUMENTOS.find(item=>item.cnes===event.target.value);if(hospital)for(const [nome,valor] of Object.entries({hospital:hospital.nome,cnes:hospital.cnes,executante:hospital.nome,cnesExecutante:hospital.cnes}))onChange(nome,valor)}}><option value="" disabled>Escolha o hospital</option>{HOSPITAIS_DOCUMENTOS.map(item=><option key={item.cnes} value={item.cnes}>{item.rotulo} — CNES {item.cnes}</option>)}</select></label>}
-    {!oficial&&<label className="mt-2 flex flex-wrap items-center gap-2 text-sm font-semibold">Hospital do cabeçalho — obrigatório<select aria-label="Hospital do cabeçalho" className="rounded-md border bg-background px-2 py-1.5" value={cnes} onChange={e=>setCnes(e.target.value)}><option value="" disabled>Selecione</option>{HOSPITAIS_DOCUMENTOS.map(h=><option key={h.cnes} value={h.cnes}>{h.rotulo}</option>)}</select></label>}
+    {hospitalPlantao&&<p className="mt-2 text-sm font-semibold">Unidade: {hospitalPlantao.nome}</p>}
+    {!hospitalPlantao&&oficial&&<label className="mt-2 flex flex-wrap items-center gap-2 text-sm font-semibold">Hospital<select aria-label="Hospital e CNES do documento" className="max-w-full rounded-md border bg-background px-2 py-1.5" value={HOSPITAIS_DOCUMENTOS.some(item=>item.cnes===valorCampo('cnes'))?valorCampo('cnes'):''} onChange={event=>{const hospital=HOSPITAIS_DOCUMENTOS.find(item=>item.cnes===event.target.value);if(hospital)for(const [nome,valor] of Object.entries({hospital:hospital.nome,cnes:hospital.cnes,executante:hospital.nome,cnesExecutante:hospital.cnes}))onChange(nome,valor)}}><option value="" disabled>Escolha o hospital</option>{HOSPITAIS_DOCUMENTOS.map(item=><option key={item.cnes} value={item.cnes}>{item.rotulo} — CNES {item.cnes}</option>)}</select></label>}
+    {!hospitalPlantao&&!oficial&&<label className="mt-2 flex flex-wrap items-center gap-2 text-sm font-semibold">Hospital do cabeçalho — obrigatório<select aria-label="Hospital do cabeçalho" className="rounded-md border bg-background px-2 py-1.5" value={cnes} onChange={e=>setCnes(e.target.value)}><option value="" disabled>Selecione</option>{HOSPITAIS_DOCUMENTOS.map(h=><option key={h.cnes} value={h.cnes}>{h.rotulo}</option>)}</select></label>}
     <p className="mt-1 text-sm text-muted-foreground">Nome, datas e demais dados disponíveis do leito aparecem automaticamente. Você pode editar os campos antes de gerar o PDF. Preencha nos campos acima ou diretamente no documento. As duas áreas ficam sincronizadas; use o zoom para ampliar. O modelo de controlados mantém as seis vias.</p>
     <div className="mt-3 grid min-w-0 gap-3 grid-cols-1">
     <details open className="p6-documento-modo"><summary>Preencher por campos</summary><div className="flex min-w-0 flex-col gap-2">

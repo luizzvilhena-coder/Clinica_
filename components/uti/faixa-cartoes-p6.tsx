@@ -29,6 +29,8 @@ export function FaixaCartoesP6({tipo,rotulo,children,classeGrade=""}:{tipo:Kind;
    const referencia=el.parentElement?.cloneNode(true) as HTMLElement|undefined
    if(referencia&&el.clientWidth){
     referencia.removeAttribute('data-p6-faixa-padrao')
+    referencia.querySelectorAll<HTMLElement>('[data-p6-espelho-cartao]').forEach(no=>{for(const p of ['width','min-width','max-width'])no.style.removeProperty(p)})
+    referencia.querySelectorAll<HTMLElement>('[data-p6-espelho-cartao] > summary [style]').forEach(no=>no.style.removeProperty('font-size'))
     referencia.style.cssText='position:fixed!important;visibility:hidden!important;pointer-events:none!important;inset:0 auto auto 0!important;width:'+getComputedStyle(el.parentElement!).width+'!important;'
     referencia.querySelectorAll('[id]').forEach(no=>no.removeAttribute('id'))
     el.parentElement!.after(referencia)
@@ -123,6 +125,21 @@ function CabecalhoNaFaixa({cartao}:{cartao:Cartao}){
   const copia=cartao.alvo.cloneNode(true) as HTMLElement
   for(const el of copia.querySelectorAll('[id],[tabindex],[autofocus]')){
    el.removeAttribute('id');el.removeAttribute('tabindex');el.removeAttribute('autofocus')
+  }
+  if(destino.closest('[data-p6-faixa-padrao="true"]')){
+   const seletor='.p6-topic-label,.p6-vital-title,.p6-vital-value,strong'
+   let originais=Array.from(cartao.alvo.querySelectorAll<HTMLElement>(seletor))
+   let rotulos=Array.from(copia.querySelectorAll<HTMLElement>(seletor))
+   if(!originais.length){
+    originais=Array.from(cartao.alvo.querySelectorAll<HTMLElement>(':scope > span:not([aria-hidden])'))
+    rotulos=Array.from(copia.querySelectorAll<HTMLElement>(':scope > span:not([aria-hidden])'))
+   }
+   originais.forEach((original,i)=>{
+    const fonte=parseFloat(getComputedStyle(original).fontSize)
+    if(rotulos[i]&&fonte>0)rotulos[i].style.setProperty('font-size',fonte*.9+'px','important')
+   })
+   const largura='calc(var(--p6-faixa-padrao-largura,21.25rem) * .8)'
+   for(const propriedade of ['width','min-width','max-width'])destino.parentElement?.style.setProperty(propriedade,largura,'important')
   }
   destino.replaceChildren(...Array.from(copia.childNodes))
  },[cartao.alvo,cartao.html])
