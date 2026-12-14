@@ -86,7 +86,7 @@ export function ControleGlicemiaIntegrada({s,update,setor='UTI',numero}:Props){
   alterar({glicemia:rotulo,confirmacoes:{...s.confirmacoes,glicemia:!!v}},{perfil:v,perfilEm:new Date().toISOString(),persistencia:v==='hiper'&&perfil==='hiper'?rev.persistencia:'Não avaliado'})
  }
  return <div className="space-y-2 text-xs">
-  <div className="p6-glicemia-cabecalho"><label className="max-w-xs font-semibold">Perfil glicêmico<select aria-label="Perfil glicêmico" className={inp} value={perfil} onChange={e=>selecionar(e.target.value as PerfilGlicemiaP6)}><option value="">Selecionar</option><option value="hiper">Hiperglicêmico</option><option value="eu">Euglicêmico</option><option value="hipo">Hipoglicêmico</option></select></label></div>
+  <div className="p6-glicemia-cabecalho"><label className="p6-seletor-estado-pc max-w-xs font-semibold"><span className="p6-perfil-glicemico-titulo">Perfil glicêmico</span><select aria-label="Perfil glicêmico" className={inp} value={perfil} onChange={e=>selecionar(e.target.value as PerfilGlicemiaP6)}><option value="">Selecionar</option><option value="hiper">Hiperglicêmico</option><option value="eu">Euglicêmico</option><option value="hipo">Hipoglicêmico</option></select></label></div>
   <Afericoes s={s} update={update} setor={setor} numero={numero}/>
   {perfil==='hiper'&&<div className="p6-glicemia-persistencia border-t pt-2"><Segmented
    label="Duas ou mais glicemias ≥180 mg/dL nas últimas 24h?"

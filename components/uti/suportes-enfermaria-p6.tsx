@@ -4,15 +4,15 @@ import {Field,SelectInput,TextInput,YesNo} from './form'
 import type {LeitoState} from '@/lib/uti'
 export function OxigenioEnfermariaP6({s,set}:Pick<SectionProps,'s'|'set'>){
  return <div className="space-y-2 p-2">
-  <Field label="Estado geral"><SelectInput aria-label="Estado geral do paciente" value={s.estadoGeralP6||''} placeholder="Selecionar estado geral" options={[{value:'bom',label:'Bom estado geral'},{value:'regular',label:'Regular estado geral'},{value:'mau',label:'Mau estado geral'},{value:'grave',label:'Grave estado geral'},{value:'gravissimo',label:'Gravíssimo estado geral'}]} onChange={v=>set({estadoGeralP6:(v||undefined) as LeitoState['estadoGeralP6']})}/></Field>
-  <div className="p6-enfermaria-respiracao grid min-w-0 grid-cols-1 items-start gap-2 sm:grid-cols-2">
+  <Field label="Estado geral" className="p6-seletor-estado-pc p6-estado-geral-enfermaria"><SelectInput aria-label="Estado geral do paciente" value={s.estadoGeralP6||''} placeholder="Selecionar estado geral" options={[{value:'bom',label:'Bom estado geral'},{value:'regular',label:'Regular estado geral'},{value:'mau',label:'Mau estado geral'},{value:'grave',label:'Grave estado geral'},{value:'gravissimo',label:'Gravíssimo estado geral'}]} onChange={v=>set({estadoGeralP6:(v||undefined) as LeitoState['estadoGeralP6']})}/></Field>
+  <div data-oxigenio-suplementar={s.o2Sim?"sim":"nao"} className="p6-enfermaria-respiracao grid min-w-0 grid-cols-1 items-start gap-2 sm:grid-cols-2">
    <YesNo label="Oxigênio suplementar" value={s.o2Sim} semResposta={!s.o2Sim&&!s.confirmacoes?.o2} onClear={()=>set({o2Sim:false,confirmacoes:{...s.confirmacoes,o2:false}})} onChange={o2Sim=>set({o2Sim,confirmacoes:{...s.confirmacoes,o2:true}})}/>
-   <Field label="Padrão respiratório"><SelectInput aria-label="Padrão respiratório" value={s.padraoRespiratorioEnfermariaP6||''} placeholder="Selecionar padrão ventilatório" options={[{value:'eupneico',label:'Eupneico'},{value:'taquipneico',label:'Taquipneico'},{value:'bradipneico',label:'Bradipneico'},{value:'dispneico',label:'Dispneico'},{value:'apneico',label:'Apneico'}]} onChange={v=>set({padraoRespiratorioEnfermariaP6:(v||undefined) as LeitoState['padraoRespiratorioEnfermariaP6']})}/></Field>
+   <Field label="Padrão respiratório" className="p6-enfermaria-padrao"><SelectInput aria-label="Padrão respiratório" value={s.padraoRespiratorioEnfermariaP6||''} placeholder="Selecionar padrão ventilatório" options={[{value:'eupneico',label:'Eupneico'},{value:'taquipneico',label:'Taquipneico'},{value:'bradipneico',label:'Bradipneico'},{value:'dispneico',label:'Dispneico'},{value:'apneico',label:'Apneico'}]} onChange={v=>set({padraoRespiratorioEnfermariaP6:(v||undefined) as LeitoState['padraoRespiratorioEnfermariaP6']})}/></Field>
+   {s.o2Sim&&<div className="p6-enfermaria-o2-detalhes col-span-full grid min-w-0 grid-cols-2 gap-2">
+   <Field label="Interface" className="p6-enfermaria-interface"><SelectInput aria-label="Interface de oxigênio" value={s.o2Interface} placeholder="Selecionar interface" options={['Cateter Nasal',{value:'MNR',label:'Máscara não reinalante'},'Inalante',...(!['Cateter Nasal','MNR','Inalante',''].includes(s.o2Interface)?[{value:s.o2Interface,label:s.o2Interface==='tqt'?'Traqueostomia':s.o2Interface==='iot'?'Tubo orotraqueal':s.o2Interface}]:[])]} onChange={o2Interface=>set({o2Interface})}/></Field>
+   <Field label="Fluxo de O₂ (L/min)" className="p6-enfermaria-fluxo"><TextInput aria-label="Fluxo de oxigênio em litros por minuto" type="number" min={0} step="0.5" value={s.o2Litros||''} onChange={o2Litros=>set({o2Litros})} placeholder="L/min"/></Field>
+   </div>}
   </div>
-  {s.o2Sim&&<div className="grid min-w-0 grid-cols-2 gap-2">
-   <Field label="Interface"><SelectInput aria-label="Interface de oxigênio" value={s.o2Interface} placeholder="Selecionar interface" options={['Cateter Nasal',{value:'MNR',label:'Máscara não reinalante'},'Inalante',...(!['Cateter Nasal','MNR','Inalante',''].includes(s.o2Interface)?[{value:s.o2Interface,label:s.o2Interface==='tqt'?'Traqueostomia':s.o2Interface==='iot'?'Tubo orotraqueal':s.o2Interface}]:[])]} onChange={o2Interface=>set({o2Interface})}/></Field>
-   <Field label="Fluxo de O₂ (L/min)"><TextInput aria-label="Fluxo de oxigênio em litros por minuto" type="number" min={0} step="0.5" value={s.o2Litros||''} onChange={o2Litros=>set({o2Litros})} placeholder="L/min"/></Field>
-  </div>}
  </div>
 }
 export function NeurologiaEnfermariaP6({s,set}:Pick<SectionProps,'s'|'set'>){
