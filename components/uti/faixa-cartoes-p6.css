@@ -77,15 +77,37 @@ html body .p6-faixa-seta {
  }
 }
 
-/* No celular, o texto da prévia não define a largura de toda a fila.
-   A medida compacta é compartilhada pelos setores; o editor continua abaixo. */
+/* No celular, cada título define um card compacto, sem a prévia alargar a fila.
+   As setas têm espaço próprio para não cobrir o próximo card. */
 @layer p6-interface {
  @media (max-width:767px) {
+  html body .p6-faixa-cartoes[data-tipo-faixa="vitais"] {
+   --p6-faixa-gap:.4rem!important;
+   --p6-faixa-seta-largura:calc(32px / var(--p6-interface-escala,1));
+   padding-inline:calc(var(--p6-faixa-seta-largura) + .2rem)!important;
+  }
+  html body .p6-faixa-cartoes[data-tipo-faixa="vitais"] .p6-faixa-rolagem {
+   container-type:inline-size;
+  }
   html body .p6-faixa-cartoes[data-tipo-faixa="vitais"] .p6-faixa-itens {
-   width:100%!important;grid-template-columns:none!important;grid-auto-columns:min(100%,16rem)!important;
+   width:max-content!important;grid-template-columns:none!important;grid-auto-columns:max-content!important;
   }
   html body .p6-faixa-cartoes[data-tipo-faixa="vitais"] .p6-faixa-itens > [data-p6-espelho-cartao] {
-   width:100%!important;min-width:0!important;
+   width:max-content!important;min-width:0!important;max-width:min(12rem,65cqi);
+  }
+  html body .p6-faixa-cartoes[data-tipo-faixa="vitais"] .p6-faixa-itens .p6-faixa-cartao {
+   grid-template-columns:1rem minmax(0,1fr) auto!important;
+   padding-inline:.4rem!important;column-gap:.3rem!important;
+  }
+  html body .p6-faixa-cartoes[data-tipo-faixa="vitais"] .p6-faixa-itens .p6-faixa-cartao > .p6-vital-title {
+   width:auto!important;
+  }
+  html body .p6-faixa-cartoes[data-tipo-faixa="vitais"] .p6-faixa-itens .p6-faixa-cartao > .p6-vital-value {
+   width:0!important;min-width:100%!important;
+  }
+  html body .p6-faixa-cartoes[data-tipo-faixa="vitais"] .p6-faixa-seta {
+   width:var(--p6-faixa-seta-largura)!important;min-width:var(--p6-faixa-seta-largura)!important;
+   height:calc(40px / var(--p6-interface-escala,1))!important;min-height:calc(40px / var(--p6-interface-escala,1))!important;
   }
  }
 }
