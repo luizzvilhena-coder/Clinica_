@@ -77,32 +77,6 @@ html body .p6-faixa-seta {
  }
 }
 
-/* As faixas de tópicos seguem o tamanho real dos cards de Suportes intensivos.
-   O conteúdo pode ser cortado em uma linha, sem alterar a medida aprovada. */
-@layer p6-interface {
- html body .p6-faixa-cartoes[data-p6-faixa-padrao="true"]:not([data-tipo-faixa="suportes"]) .p6-faixa-itens {
-  width:max-content!important;grid-template-columns:none!important;
-  grid-auto-columns:var(--p6-faixa-padrao-largura,21.25rem)!important;
- }
- html body .p6-faixa-cartoes[data-p6-faixa-padrao="true"]:not([data-tipo-faixa="suportes"]) .p6-faixa-itens > [data-p6-espelho-cartao] {
-  box-sizing:border-box;width:100%!important;min-width:0!important;max-width:none!important;
-  height:var(--p6-faixa-padrao-altura,4.45rem)!important;
-  border-radius:var(--p6-faixa-padrao-raio,.5rem)!important;
- }
- html body .p6-faixa-cartoes[data-p6-faixa-padrao="true"]:not([data-tipo-faixa="suportes"]) .p6-faixa-itens .p6-faixa-cartao {
-  box-sizing:border-box;min-width:0!important;width:100%!important;max-width:100%!important;
-  height:var(--p6-faixa-padrao-cabecalho,4.25rem)!important;
-  min-height:0!important;max-height:none!important;
-  padding:var(--p6-faixa-padrao-padding,.65rem 1.8rem .65rem .85rem)!important;
-  font-size:var(--p6-faixa-padrao-fonte,.9016rem)!important;
-  white-space:nowrap!important;overflow:hidden!important;overflow-wrap:normal!important;
- }
- html body .p6-faixa-cartoes[data-p6-faixa-padrao="true"]:not([data-tipo-faixa="suportes"]) .p6-faixa-cartao :is(.p6-topic-topline,.p6-topic-label,.p6-vital-title,strong) {
-  min-width:0!important;max-width:100%;font-size:inherit!important;white-space:nowrap!important;
-  overflow:hidden!important;text-overflow:ellipsis!important;overflow-wrap:normal!important;
- }
-}
-
 html body .p6-faixa-cartoes[data-tipo-faixa="culturas"] .p6-faixa-itens {
  width:max-content!important;grid-auto-columns:1fr!important;
 }
@@ -309,3 +283,35 @@ html body .p6-card-resumo-corpo.p6-resumo-sinais-card > .p6-resumo-sinais-cabeca
  overscroll-behavior-inline:contain;padding:.25rem .2rem .45rem;scroll-padding-inline:.2rem;
 }
 .p6-hemodinamica-fila:focus-visible {outline:2px solid var(--primary);outline-offset:-2px;}
+
+/* Compactação comum: 10% de cada lado da largura (20% no total).
+   Alturas e espaços internos preservados; fonte 10% menor só nos cabeçalhos. */
+@layer p6-interface {
+ html body .p6-faixa-cartoes[data-p6-faixa-padrao="true"] .p6-faixa-itens {
+  width:max-content!important;grid-template-columns:none!important;
+  grid-auto-columns:calc(var(--p6-faixa-padrao-largura,21.25rem) * .8)!important;
+ }
+ html body .p6-faixa-cartoes[data-p6-faixa-padrao="true"] .p6-faixa-itens > [data-p6-espelho-cartao] {
+  box-sizing:border-box;width:100%!important;min-width:0!important;max-width:none!important;
+  height:var(--p6-faixa-padrao-altura,4.45rem)!important;
+  border-radius:var(--p6-faixa-padrao-raio,.5rem)!important;
+ }
+ html body .p6-faixa-cartoes[data-p6-faixa-padrao="true"] .p6-faixa-itens > [data-p6-espelho-cartao] > .p6-faixa-cartao {
+  box-sizing:border-box;min-width:0!important;width:100%!important;max-width:100%!important;
+  height:var(--p6-faixa-padrao-cabecalho,4.25rem)!important;
+  min-height:0!important;max-height:none!important;
+  padding:var(--p6-faixa-padrao-topo,.65rem) var(--p6-faixa-padrao-direita,1.8rem) var(--p6-faixa-padrao-fundo,.65rem) var(--p6-faixa-padrao-esquerda,.85rem)!important;
+  font-size:calc(var(--p6-faixa-padrao-fonte,.9016rem) * .9)!important;
+  white-space:nowrap!important;overflow:hidden!important;overflow-wrap:normal!important;
+ }
+ html body .p6-faixa-cartoes[data-p6-faixa-padrao="true"] .p6-faixa-itens > [data-p6-espelho-cartao] > .p6-faixa-cartao :is(.p6-topic-topline,.p6-topic-label,.p6-vital-title,strong) {
+  min-width:0!important;max-width:100%;font-size:inherit!important;white-space:nowrap!important;
+  overflow:hidden!important;text-overflow:ellipsis!important;overflow-wrap:normal!important;
+ }
+ html body .p6-faixa-cartoes[data-p6-faixa-padrao="true"] .p6-faixa-itens > [data-p6-espelho-cartao] > .p6-faixa-cartao .p6-vital-value {
+  font-size:inherit!important;
+ }
+ html body .p6-faixa-cartoes[data-p6-faixa-padrao="true"][data-tipo-faixa="imagens"] .p6-faixa-itens > [data-p6-espelho-cartao] > .p6-faixa-cartao {
+  font-size:.9rem!important;padding:.55rem .75rem!important;
+ }
+}

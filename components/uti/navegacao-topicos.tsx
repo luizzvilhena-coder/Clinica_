@@ -35,7 +35,7 @@ export function topicosLaterais(setor: string, temPrescricao: boolean, premium =
         topico('2', 'Suporte de O₂ e ventilatório', Activity),
         topico('3', 'Sedação e Avaliação neurológica', Brain),
         ...(setor !== 'Enfermaria' ? [topico('4', 'Drogas vasoativas e Choque', HeartPulse)] : []),
-        topico('5', 'Cateteres, Dispositivos e Cuidados especiais', GitFork),
+        topico('5', 'Cateteres e dispositivos', GitFork),
       ],
     },
     ...(setor === 'Pediatria' ? [topico('pediatria', 'Avaliação pediátrica', Activity)] : []),

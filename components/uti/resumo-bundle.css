@@ -365,3 +365,21 @@ html body .p6-bundle-resumo-papel .p6-bundle-secao-cabecalho .p6-bundle-titulo-f
  .p6-resumo-popup .p6-sinais-resumo .p6-sinal-resumo>.p6-sinal-valor,.p6-resumo-popup .p6-sinais-resumo .p6-sinal-valor>.p6-sinal-extremos{flex-wrap:nowrap}
  .p6-resumo-popup .p6-sinais-resumo .p6-sinal-valor>span{flex-shrink:0}
 }
+
+/* Enfermaria: seis indicadores; eliminações permanecem abaixo do quadro. */
+html body .p6-resumo-popup .p6-resumo-sinais-card > .p6-sinais-resumo[data-setor] > [data-sinal] {
+ grid-column:auto;grid-row:auto;
+}
+html body .p6-resumo-popup .p6-resumo-sinais-card > .p6-sinais-resumo[data-setor] > .p6-resumo-debitos-dispositivos {
+ grid-column:1/-1;grid-row:auto;
+}
+@media(min-width:768px){
+ html body .p6-resumo-popup .p6-resumo-sinais-card > .p6-sinais-resumo[data-setor] {
+  grid-template-columns:repeat(3,minmax(0,1fr));
+ }
+}
+@media(max-width:767px){
+ html body .p6-resumo-popup .p6-resumo-sinais-card > .p6-sinais-resumo[data-setor] {
+  grid-template-columns:repeat(2,minmax(0,1fr));
+ }
+}

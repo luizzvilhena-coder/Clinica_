@@ -24,7 +24,7 @@ export function SinaisVitaisResumo({s,pediatria=false,setor='UTI'}:{s:LeitoState
  const hd=s.hdSim?[(texto(s.hdTxt)?s.hdTxt+(numero(s.hdTxt)?' mL':''):'Em hemodiálise'),data(s.p6Integracoes?.hdData)].filter(Boolean).join(' · '):s.confirmacoes?.hd?'Não':''
  const evac=s.evac==='sim'?['Sim',texto(s.evacAspecto)].filter(Boolean).join(', '):s.evac==='nao'?'Não'+(s.evacUltima?' / última '+data(s.evacUltima):''):''
  const dispositivos=(s.p6Integracoes?.dispositivos||[]).filter(d=>!d.retirado&&dispositivoComDebitoP6(d.nome))
- return <dl className="p6-sinais-resumo grid grid-cols-2 gap-x-3" aria-label="Sinais vitais resumidos">
+ return <dl className="p6-sinais-resumo grid grid-cols-2 gap-x-3" data-setor={setor} aria-label="Sinais vitais resumidos">
  {linhas.map(l=><div className="p6-sinal-resumo col-span-2" key={l.id} data-sinal={l.id}>
   <dt>{l.nome}</dt>
   <dd className="p6-sinal-valor">
@@ -38,7 +38,7 @@ export function SinaisVitaisResumo({s,pediatria=false,setor='UTI'}:{s:LeitoState
    {l.id==='gc'&&afericoes.length>0&&<span className="p6-glicemias-resumo">{afericoes.map(a=>a.hora+' '+a.valor).join(' / ')} mg/dL</span>}
   </dd>
  </div>)}
- {([['du','Diurese',du],['bh','Balanço hídrico',bh?(Number.isFinite(bhNumero)&&bhNumero>0&&!bh.startsWith('+')?'+':'')+bh+' mL':''],['hd','Hemodiálise',hd],['evac','Evacuações',evac]] as const).filter(([id])=>setor!=='Enfermaria'||id!=='du'&&id!=='evac').map(([id,nome,valor])=><div className="p6-sinal-resumo col-span-2" key={id} data-sinal={id}><dt>{nome}</dt><dd>{valor||"—"}</dd></div>)}
+ {([['du','Diurese',du],['bh','Balanço hídrico',bh?(Number.isFinite(bhNumero)&&bhNumero>0&&!bh.startsWith('+')?'+':'')+bh+' mL':''],['hd','Hemodiálise',hd],['evac','Evacuações',evac]] as const).filter(([id])=>id==='hd').map(([id,nome,valor])=><div className="p6-sinal-resumo col-span-2" key={id} data-sinal={id}><dt>{nome}</dt><dd>{valor||"—"}</dd></div>)}
  {dispositivos.length>0&&<div className="p6-resumo-debitos-dispositivos col-span-2">
   {dispositivos.map(d=>{
    const volume=medidaControleP6(d.debito)

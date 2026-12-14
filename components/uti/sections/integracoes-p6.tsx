@@ -111,7 +111,7 @@ export function IntegracoesP6({s,set,update,hoje,confirmarSalvamento,part='all',
  const atbs=atbDireto?antibioticosAtuaisBundleP6(s):(s.atbSim?s.atbs.filter(a=>a.nome.trim()):[]).map((a,indice)=>({a,indice,chave:a.nome+'-'+a.data+'-'+indice}))
  const [avisoTroca,setAvisoTroca]=useState('')
  return <div className="space-y-2 text-xs">
-  {(part==='all'||part==='dispositivos')&&<div ref={dispositivosRef} data-p6-frame="none" className="p6-dispositivos-lista p-2"><div className="font-semibold">Cateteres, dispositivos e cuidados especiais · {ativos.length} ativos</div>
+  {(part==='all'||part==='dispositivos')&&<div ref={dispositivosRef} data-p6-frame="none" className="p6-dispositivos-lista p-2"><div className="font-semibold">Cateteres e dispositivos · {ativos.length} ativos</div>
   {legadosParaRevisao(s).length>0&&<div className="mt-2 space-y-1 rounded-md border bg-card p-2">{legadosParaRevisao(s).map(r=><p key={r.nome}>{[r.nome,r.local,r.data].filter(Boolean).join(' · ')}</p>)}<button type="button" className="rounded border px-2 py-1" onClick={()=>update(prev=>{const antigos=prev.p6Integracoes?.dispositivos||[];const novos=legadosParaRevisao(prev).map(r=>({...r,id:crypto.randomUUID(),debito:'',aspecto:'',revisao:'',justificativa:''}));return {...prev,p6Integracoes:{...prev.p6Integracoes,dispositivos:[...antigos,...novos]}}})}>Trazer registros antigos para revisão</button></div>}
   <div className="p6-dispositivos-adicao mt-2 grid grid-cols-2 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
  <Escolha nome="Categoria" valor={grupo} opcoes={Object.keys(grupos)} onChange={v=>{setGrupo(v);setNome('')}}/>

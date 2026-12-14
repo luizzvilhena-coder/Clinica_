@@ -21,5 +21,5 @@ export function linhasEliminacoesP6(s:LeitoState){
 }
 export type EventoEliminacoesP6={numero:number;setor:string;identidade:string;alteracao:AlteracaoEliminacoesP6}
 export function aplicarEventoEliminacoesP6(s:LeitoState,evento:EventoEliminacoesP6,numero:number,setor:string){
- return setor!=='Enfermaria'||evento.setor!==setor||evento.numero!==numero||evento.identidade!==identidadeCondutas(numero,setor,s)?s:alterarEliminacoesP6(s,evento.alteracao||{})
+ return evento.setor!==setor||evento.numero!==numero||evento.identidade!==identidadeCondutas(numero,setor,s)?s:alterarEliminacoesP6(s,evento.alteracao||{})
 }

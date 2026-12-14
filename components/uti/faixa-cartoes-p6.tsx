@@ -12,36 +12,58 @@ export function FaixaCartoesP6({tipo,rotulo,children,classeGrade=""}:{tipo:Kind;
  const itens=useRef<HTMLDivElement>(null)
  const gesto=useRef<Drag|null>(null)
  const suprimirClique=useRef(false)
+ const assinaturaPadrao=useRef('')
  const id=useId()
  const [bordas,setBordas]=useState({esquerda:false,direita:false})
+ const atualizarPadrao=()=>{
+  const el=faixa.current
+  if(!el)return
+  // Medir a referência sem compactação evita aplicar a redução novamente
+  // a cada ResizeObserver. A cópia só participa desta leitura de layout.
+  if(tipo==='suportes'){
+   const titulos=Array.from(itens.current?.querySelectorAll<HTMLElement>(':scope > [data-p6-espelho-cartao] > summary')||[])
+   if(!titulos.length||!el.clientWidth)return
+   const fonte=getComputedStyle(titulos[0])
+   const assinatura=[getComputedStyle(el.parentElement!).width,fonte.fontSize,fonte.fontFamily,getComputedStyle(el).getPropertyValue('--p6-fator-fonte'),...titulos.map(t=>(t.querySelector('strong,.p6-topic-label')||t).textContent)].join('|')
+   if(assinaturaPadrao.current===assinatura)return
+   const referencia=el.parentElement?.cloneNode(true) as HTMLElement|undefined
+   if(referencia&&el.clientWidth){
+    referencia.removeAttribute('data-p6-faixa-padrao')
+    referencia.style.cssText='position:fixed!important;visibility:hidden!important;pointer-events:none!important;inset:0 auto auto 0!important;width:'+getComputedStyle(el.parentElement!).width+'!important;'
+    referencia.querySelectorAll('[id]').forEach(no=>no.removeAttribute('id'))
+    el.parentElement!.after(referencia)
+    try{
+     const cartao=referencia.querySelector<HTMLElement>('[data-p6-espelho-cartao]')
+     const titulo=cartao?.querySelector<HTMLElement>(':scope > summary')
+     if(cartao&&titulo&&cartao.offsetWidth&&cartao.offsetHeight){
+      assinaturaPadrao.current=assinatura
+      const estilo=getComputedStyle(titulo),borda=getComputedStyle(cartao)
+      const padrao={largura:borda.width,altura:borda.height,cabecalho:estilo.height,topo:estilo.paddingTop,direita:estilo.paddingRight,fundo:estilo.paddingBottom,esquerda:estilo.paddingLeft,fonte:estilo.fontSize,raio:borda.borderRadius}
+      for(const [nome,valor] of Object.entries(padrao)){
+       const chave='--p6-faixa-padrao-'+nome
+       if(document.documentElement.style.getPropertyValue(chave)!==valor)document.documentElement.style.setProperty(chave,valor)
+      }
+     }
+    }finally{referencia.remove()}
+   }
+  }
+ }
  const atualizar=()=>{
   const el=faixa.current
   if(!el)return
-  // Suportes intensivos é a referência visual das demais faixas de tópicos.
-  if(tipo==='suportes'){
-   const cartao=itens.current?.querySelector<HTMLElement>(':scope > [data-p6-espelho-cartao]')
-   const titulo=cartao?.querySelector<HTMLElement>(':scope > summary')
-   if(cartao&&titulo&&cartao.offsetWidth&&cartao.offsetHeight){
-    const estilo=getComputedStyle(titulo),borda=getComputedStyle(cartao)
-    const padrao={largura:borda.width,altura:borda.height,cabecalho:estilo.height,padding:estilo.padding,fonte:estilo.fontSize,raio:borda.borderRadius}
-    for(const [nome,valor] of Object.entries(padrao)){
-     const chave='--p6-faixa-padrao-'+nome
-     if(document.documentElement.style.getPropertyValue(chave)!==valor)document.documentElement.style.setProperty(chave,valor)
-    }
-   }
-  }
   const esquerda=el.scrollLeft>1
   const direita=el.scrollWidth-el.clientWidth-el.scrollLeft>1
   setBordas(atual=>atual.esquerda===esquerda&&atual.direita===direita?atual:{esquerda,direita})
  }
  useEffect(()=>{
   if(!faixa.current||!itens.current)return
-  const observer=new ResizeObserver(atualizar)
+  const observer=new ResizeObserver(()=>{atualizarPadrao();atualizar()})
   observer.observe(faixa.current);observer.observe(itens.current)
+  atualizarPadrao()
   atualizar()
   return()=>observer.disconnect()
  },[])
- useEffect(atualizar,[children])
+ useEffect(()=>{atualizarPadrao();atualizar()},[children])
  const estiloRolagem=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'
  const mover=(direcao:1|-1)=>{
   const el=faixa.current
