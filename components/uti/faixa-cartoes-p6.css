@@ -321,3 +321,26 @@ html body .p6-card-resumo-corpo.p6-resumo-sinais-card > .p6-resumo-sinais-cabeca
  html body .p6-faixa-cartoes[data-p6-faixa-padrao="true"]{--p6-faixa-fator-largura:1}
 }
 html[data-p6-dispositivo="tablet"] body .p6-faixa-cartoes[data-p6-faixa-padrao="true"]{--p6-faixa-fator-largura:1}
+
+/* Ícone e título ficam juntos no centro dos cards padronizados. */
+@layer p6-interface {
+ html body .p6-faixa-cartoes[data-p6-faixa-padrao="true"]:is([data-tipo-faixa="hda"],[data-tipo-faixa="exames"],[data-tipo-faixa="suportes"],[data-tipo-faixa="plano"]) .p6-faixa-itens > [data-p6-espelho-cartao] > .p6-faixa-cartao {
+  display:flex!important;align-items:center!important;justify-content:center!important;text-align:center!important;
+  padding-inline:var(--p6-faixa-padrao-direita,1.8rem)!important;
+ }
+ html body .p6-faixa-cartoes[data-p6-faixa-padrao="true"]:is([data-tipo-faixa="hda"],[data-tipo-faixa="exames"],[data-tipo-faixa="suportes"],[data-tipo-faixa="plano"]) .p6-faixa-itens > [data-p6-espelho-cartao] > .p6-faixa-cartao :is(.p6-topic-topline,span:has(> strong)) {
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 1 auto!important;width:auto!important;max-width:100%!important;margin:0!important;text-align:center!important;
+ }
+ html body .p6-faixa-cartoes[data-p6-faixa-padrao="true"]:is([data-tipo-faixa="hda"],[data-tipo-faixa="exames"],[data-tipo-faixa="suportes"],[data-tipo-faixa="plano"]) .p6-faixa-itens > [data-p6-espelho-cartao] > .p6-faixa-cartao :is(.p6-topic-label,strong) {
+  flex:0 1 auto!important;width:auto!important;margin-inline:0!important;text-align:center!important;
+ }
+ html body .p6-avaliacao-hemodinamica > summary.p6-neuro-titulo {
+  position:relative;display:flex!important;align-items:center!important;justify-content:center!important;text-align:center!important;
+ }
+ html body .p6-avaliacao-hemodinamica > summary.p6-neuro-titulo > .p6-neuro-rotulo {
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 1 auto!important;width:auto!important;text-align:center!important;
+ }
+ html body .p6-avaliacao-hemodinamica > summary.p6-neuro-titulo > .p6-neuro-canto {
+  position:absolute;right:.65rem;top:50%;transform:translateY(-50%);
+ }
+}

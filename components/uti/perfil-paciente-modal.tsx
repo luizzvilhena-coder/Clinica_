@@ -1,6 +1,7 @@
 'use client'
 import {alinharAcoesDireitaP6} from './form'
 import {useMemo,useState} from 'react'
+import {X} from 'lucide-react'
 import {PERFIS_P6,categoriaValidaP6,listarPerfisP6,classificarPerfilP6,reordenarPerfisP6,type CategoriaPerfilP6} from '@/lib/perfil-paciente-p6'
 import type {LeitoState} from '@/lib/uti'
 import {rotuloLeitoP6} from '@/lib/setores-p6'
@@ -39,10 +40,10 @@ export function PerfilPacienteModal({leito,setor,estados,onClose,somenteLeitura=
  return <div role="presentation" className="fixed inset-0 z-[10040] flex items-center justify-center bg-black/55 p-3" onClick={onClose}>
   <section role="dialog" aria-modal="true" aria-label="Perfil do paciente" className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-xl border border-sky-300 bg-card p-4 text-foreground shadow-2xl" onClick={e=>e.stopPropagation()}>
    <div className="mb-3 flex items-start justify-between gap-3">
-    <div><h2 className="text-base font-extrabold">Perfil do paciente · Leito {rotuloLeitoP6(setor,leito)}</h2>
+    <div className="min-w-0 flex-1"><h2 className="text-base font-extrabold">Perfil do paciente · Leito {rotuloLeitoP6(setor,leito)}</h2>
     <p className="text-sm">{atual.nomeCompleto||'Leito sem paciente'}</p>
     <p className="text-xs text-muted-foreground">Primeiro classifique os pacientes. Depois, quando quiser, escolha quem será 1º, 2º, 3º.</p></div>
-    <button type="button" onClick={onClose} className="rounded border px-3 py-1 text-xs font-bold">Fechar</button>
+    <button type="button" onClick={onClose} aria-label="Fechar perfil do paciente" title="Fechar" className="inline-flex size-10 shrink-0 items-center justify-center whitespace-nowrap rounded-md border border-red-500 text-red-600 hover:bg-red-50 dark:hover:bg-red-950" ref={el=>{if(!el)return;for(const [k,v] of Object.entries({width:'40px','min-width':'40px','max-width':'40px',height:'40px','min-height':'40px','max-height':'40px',flex:'0 0 40px',padding:'0',color:'#dc2626'}))el.style.setProperty(k,v,'important')}}><X size={20} stroke="#dc2626" aria-hidden="true"/></button>
    </div>
    <fieldset disabled={somenteLeitura||!atual.nomeCompleto?.trim()||salvando} className="space-y-3">
     <legend className="mb-2 text-xs font-bold">Classificação clínica</legend>
