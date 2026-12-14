@@ -17,6 +17,19 @@ export function FaixaCartoesP6({tipo,rotulo,children,classeGrade=""}:{tipo:Kind;
  const atualizar=()=>{
   const el=faixa.current
   if(!el)return
+  // Suportes intensivos é a referência visual das demais faixas de tópicos.
+  if(tipo==='suportes'){
+   const cartao=itens.current?.querySelector<HTMLElement>(':scope > [data-p6-espelho-cartao]')
+   const titulo=cartao?.querySelector<HTMLElement>(':scope > summary')
+   if(cartao&&titulo&&cartao.offsetWidth&&cartao.offsetHeight){
+    const estilo=getComputedStyle(titulo),borda=getComputedStyle(cartao)
+    const padrao={largura:borda.width,altura:borda.height,cabecalho:estilo.height,padding:estilo.padding,fonte:estilo.fontSize,raio:borda.borderRadius}
+    for(const [nome,valor] of Object.entries(padrao)){
+     const chave='--p6-faixa-padrao-'+nome
+     if(document.documentElement.style.getPropertyValue(chave)!==valor)document.documentElement.style.setProperty(chave,valor)
+    }
+   }
+  }
   const esquerda=el.scrollLeft>1
   const direita=el.scrollWidth-el.clientWidth-el.scrollLeft>1
   setBordas(atual=>atual.esquerda===esquerda&&atual.direita===direita?atual:{esquerda,direita})
@@ -37,7 +50,7 @@ export function FaixaCartoesP6({tipo,rotulo,children,classeGrade=""}:{tipo:Kind;
   const passo=Math.max(primeiro?.offsetWidth||0,el.clientWidth*.7)
   el.scrollBy({left:direcao*passo,behavior:estiloRolagem()})
  }
- return <div className="p6-faixa-cartoes" data-tipo-faixa={tipo} data-p6-no-swipe>
+ return <div className="p6-faixa-cartoes" data-tipo-faixa={tipo} data-p6-faixa-padrao={['hda','exames','suportes','vitais','plano','imagens'].includes(tipo)||undefined} data-p6-no-swipe>
   <div ref={faixa} id={id} className="p6-faixa-rolagem" role="group" aria-label={rotulo} onScroll={atualizar}
    onPointerDown={evento=>{
     suprimirClique.current=false

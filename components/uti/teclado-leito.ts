@@ -103,11 +103,8 @@ export function centralizarCartaoNaFaixaP6(cartao:Element){
  const area=trilho.getBoundingClientRect(),r=cartao.getBoundingClientRect()
  const escala=area.width/(trilho.offsetWidth||1)||1
  const centro=trilho.scrollLeft+(r.left+r.width/2-area.left-area.width/2)/escala
- const vitaisNoCelular=window.matchMedia('(max-width:767px)').matches&&trilho.closest('[data-tipo-faixa="vitais"]')
- // Deixar o próximo card acessível ao toque, mesmo nas telas mais estreitas.
- const destino=vitaisNoCelular?trilho.scrollLeft+(r.left-area.left)/escala:centro
  const behavior=window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'
- trilho.scrollTo({left:Math.max(0,Math.min(destino,trilho.scrollWidth-trilho.clientWidth)),behavior})
+ trilho.scrollTo({left:Math.max(0,Math.min(centro,trilho.scrollWidth-trilho.clientWidth)),behavior})
 }
 
 export function moverNaFaixaP6(leito:HTMLElement,alvo:Element|null,sentido:1|-1){
