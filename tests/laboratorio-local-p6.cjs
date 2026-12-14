@@ -89,3 +89,45 @@ test('cliente lê sem rede, sem chave e aceita cancelamento',async()=>{
   const c=new AbortController();c.abort();await assert.rejects(cliente(texto,c.signal),{name:'AbortError'})
  }finally{global.fetch=fetchAnterior}
 })
+
+test('uma coleta com HB, HT, LEU e creatinina em linha, em páginas ou em painéis separados',()=>{
+ const {textoResumoLabGasoP6:formatar,lerBlocoLabGasoP6:editar}=load('lib/laboratorio-gasometria-p6')
+ const coleta='Coleta: 14/12/2026 06:30'
+ for(const fonte of [
+  coleta+'\nHEMOGRAMA\nHB 8,3 / HT 25% / LEU 19.810 / CR 1,6',
+  coleta+'\nHemoglobina: 8,3 Hematócrito: 25% Leucócitos: 19.810 Creatinina: 1,6',
+  coleta+'\nHEMOGRAMA\nHB 8,3 HT 25% LEU 19.810\fBIOQUÍMICA: CR 1,6',
+  '14/12/2026 06:30 HB 8,3 HT 25% LEU 19.810 CREATININA 1,6',
+  '14/12/2026 (06:30): HEMOGRAMA: HB 8,3 / HT 25% / LEU 19.810 / BIOQUÍMICA: CREATININA 1,6',
+  'HEMOGRAMA\nHemoglobina: 8,3\nHematócrito: 25%\nLeucócitos: 19.810\nCREATININA\nMaterial: Soro '+coleta+'\nResultado: 1,6 mg/dL\nResultados anteriores: 12/12/2026 - 2,4',
+ ]){
+  const {blocos}=ler(fonte,[],2026)
+  assert.equal(blocos.length,1,fonte)
+  const b=blocos[0]
+  assert.equal(b.date,'2026-12-14');assert.equal(b.horaColeta,'06:30')
+  assert.deepEqual(b.values,{hb:'8,3',ht:'25%',leuco:'19.810',creat:'1,6'})
+  const resultado=formatar(b,true,'resultado')
+  assert.equal(resultado,'HB 8,3 / HT 25% / LEUCO 19.810 / CR 1,6')
+  const valores=editar(resultado.replace('1,6','1,7'),2026,true).values
+  assert.deepEqual(valores,{...b.values,creat:'1,7'})
+  const salvo=salvar({labHistory:[]},blocos)
+  assert.equal(salvo.labHistory.length,1);assert.ok(labGasoSalvoP6(salvo,b))
+ }
+})
+test('seções sem horário se juntam por data mesmo sem hemograma, sem misturar coletas distintas',()=>{
+ const exames='Creatinina\nResultado: 1,6\nUreia\nResultado: 32\nSódio\nResultado: 140'
+ const [b,...resto]=ler('Data da coleta: 14/12/2026\n'+exames,[],2026).blocos
+ assert.equal(resto.length,0);assert.equal(b.date,'2026-12-14');assert.equal(b.horaColeta,'')
+ assert.deepEqual(b.values,{creat:'1,6',ureia:'32',sodio:'140'})
+ const dias=['13','14'].map(d=>'HEMOGRAMA\nColeta: '+d+'/12/2026\nHB: 8,3\nCREATININA\nColeta: '+d+'/12/2026\nResultado: 1,6').join('\n')
+ assert.deepEqual(ler(dias,[],2026).blocos.map(b=>[b.date,b.values]),['13','14'].map(d=>['2026-12-'+d,{hb:'8,3',creat:'1,6'}]))
+})
+test('horários distintos só podem ser reunidos na revisão, sem substituir resultados',()=>{
+ const {juntarColetaRevisadaP6:juntar}=load('lib/importacao-laboratorio-local-p6')
+ const {blocos}=ler('Coleta: 14/12/2026 06:30\nHemoglobina: 8,3\nColeta: 14/12/2026 06:31\nCreatinina: 1,6',[],2026)
+ assert.deepEqual(blocos.map(b=>b.horaColeta),['06:30','06:31'])
+ const combinado=juntar(blocos)
+ assert.equal(combinado.horaColeta,'');assert.deepEqual(combinado.values,{hb:'8,3',creat:'1,6'})
+ assert.equal(juntar([blocos[0],{...blocos[1],date:'2026-12-13'}]),undefined)
+ assert.equal(juntar([blocos[0],{...blocos[1],values:{hb:'9,1'}}]),undefined)
+})

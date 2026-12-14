@@ -66,6 +66,9 @@ export function separarGasometrias(texto: string, ano = new Date().getFullYear()
     const cabecalhoAnterior=texto.slice(inicio,m.index).trimEnd().split(/\r?\n/).at(-1)||''
     gas.data=gas.data||dataGasometria(linhaAnterior,ano)
       || (/^(?:\W*lab|\W*coleta|\W*data de coleta)/i.test(cabecalhoAnterior)?dataGasometria(cabecalhoAnterior,ano):'')
+    // O resumo do laboratório grava o horário uma vez, no início da coleta.
+    const horaDoResumo=/^\s*\d{2}\/\d{2}\/\d{4}\s*\(((?:[01]\d|2[0-3]):[0-5]\d)\)\s*:/.exec(linhaAnterior)?.[1]
+    if(horaDoResumo&&gas.data===dataGasometria(linhaAnterior,ano))gas.horaColeta=horaDoResumo
     if(selecionar&&!selecionar(gas))continue
     partes.push(texto.slice(inicio,m.index))
     inicio=m.index+corpo.length

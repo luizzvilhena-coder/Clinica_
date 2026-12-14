@@ -1,34 +1,63 @@
 import {aplicarAliasesLaboratorioP6,type AliasClinicoP6} from './dicionario-clinico-p6'
 import {separarLabGasoP6,temResultadosLabGasoP6,textoResumoLabGasoP6,type BlocoLabGasoP6} from './laboratorio-gasometria-p6'
-import {CAMPOS_HEMOGRAMA} from './laudo-laboratorio-pontilhado'
-import type {LabField} from './lab-history'
 
-// Uma colagem com uma única coleta é revisada e salva como um único laboratório,
-// inclusive quando o cabeçalho do hemograma foi cortado. Controles continuam separados.
-function reunirHemogramaBioquimica(blocos:BlocoLabGasoP6[]){
- const partes=blocos.filter(b=>!b.gasometrias?.length)
- const datas=[...new Set(partes.map(b=>b.date).filter(Boolean))]
- const horas=[...new Set(partes.map(b=>b.horaColeta).filter(Boolean))]
- if(partes.length<2||datas.length>1||horas.length>1)return blocos
- const temHemo=partes.some(b=>Object.keys(b.values).some(k=>CAMPOS_HEMOGRAMA.has(k as LabField)))
- const temOutros=partes.some(b=>Object.keys(b.values).some(k=>k!=='observacaoHemograma'&&!CAMPOS_HEMOGRAMA.has(k as LabField)))
- if(!temHemo||!temOutros)return blocos
- const vistos=new Set<string>()
- for(const b of partes){
-  for(const [campo,valor] of Object.entries(b.values)){
-   if(!valor)continue
-   const chaves=campo==='outrosExames'?(b.values.outrosExames||[]).map(e=>'extra:'+e.nome.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()):[campo]
-   for(const chave of chaves){if(vistos.has(chave))return blocos;vistos.add(chave)}
+// Uma seção do laudo não é uma nova coleta. A data e o horário só podem
+// completar trechos da mesma colagem quando há um único destino possível.
+function reunirColetas(blocos:BlocoLabGasoP6[]){
+ const datas=new Set(blocos.map(b=>b.date).filter(Boolean))
+ const dataUnica=datas.size===1?[...datas][0]:''
+ const horas=new Map<string,Set<string>>()
+ for(const b of blocos){
+  const data=b.date||dataUnica
+  if(!horas.has(data))horas.set(data,new Set())
+  if(b.horaColeta)horas.get(data)!.add(b.horaColeta)
+ }
+ const grupos=new Map<string,BlocoLabGasoP6[]>()
+ for(const b of blocos){
+  const data=b.date||dataUnica
+  const horarios=horas.get(data)!
+  const hora=b.horaColeta||(horarios.size===1?[...horarios][0]:'')
+  const ambiguo=(!data&&datas.size>1)||(!hora&&horarios.size>1)
+  const chave=ambiguo?b.id:data+'|'+hora
+  const grupo=grupos.get(chave)||[]
+  grupo.push(b)
+  grupos.set(chave,grupo)
+ }
+ return [...grupos.values()].flatMap(partes=>{
+  if(partes.length===1)return partes
+  // Não sobrescrever dois controles do mesmo exame, mesmo sem horário.
+  const vistos=new Set<string>()
+  for(const b of partes){
+   const chaves=Object.keys(b.values).filter(c=>c!=='outrosExames')
+   for(const e of b.values.outrosExames||[])chaves.push('extra:'+e.nome.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase())
+   if(b.gasometrias?.length)chaves.push('gasometria')
+   for(const chave of chaves){
+    if(vistos.has(chave))return partes
+    vistos.add(chave)
+   }
   }
- }
- const unico:BlocoLabGasoP6={...partes[0],date:datas[0]||'',horaColeta:horas[0]||'',values:{},rotulos:{},pendencias:[...new Set(partes.flatMap(b=>b.pendencias||[]))]}
- for(const b of partes){
-  const extras=[...(unico.values.outrosExames||[]),...(b.values.outrosExames||[])]
-  unico.values={...unico.values,...b.values,...(extras.length?{outrosExames:extras}:{})}
-  unico.rotulos={...unico.rotulos,...b.rotulos}
- }
- unico.text=textoResumoLabGasoP6(unico,true)
- return blocos.flatMap(b=>b===partes[0]?[unico]:partes.includes(b)?[]:[b])
+  const date=partes.find(b=>b.date)?.date||''
+  const horaColeta=partes.find(b=>b.horaColeta)?.horaColeta||''
+  const unico:BlocoLabGasoP6={...partes[0],date,horaColeta,values:{},rotulos:{},pendencias:[...new Set(partes.flatMap(b=>b.pendencias||[]))]}
+  for(const b of partes){
+   const {outrosExames,...valores}=b.values
+   Object.assign(unico.values,valores)
+   if(outrosExames?.length)(unico.values.outrosExames??=[]).push(...outrosExames)
+   Object.assign(unico.rotulos!,b.rotulos)
+   if(b.gasometrias?.length)unico.gasometrias=b.gasometrias.map(g=>({...g,data:date,horaColeta}))
+  }
+  unico.text=textoResumoLabGasoP6(unico,true)
+  return [unico]
+ })
+}
+
+// Horários diferentes permanecem separados até o usuário confirmar que
+// pertencem à mesma coleta. Nunca escolher um dos horários por conta própria.
+export function juntarColetaRevisadaP6(blocos:BlocoLabGasoP6[]){
+ if(blocos.length<2||blocos.some(b=>b.gasometrias?.length||!temResultadosLabGasoP6(b)))return
+ if(new Set(blocos.map(b=>b.date).filter(Boolean)).size!==1)return
+ const reunidos=reunirColetas(blocos.map(b=>({...b,horaColeta:''})))
+ return reunidos.length===1?reunidos[0]:undefined
 }
 
 export function pareceLaudoLaboratorialLocalP6(texto:string){
@@ -44,7 +73,7 @@ export function lerLaboratorioLocalP6(original:string,aliases:readonly AliasClin
  const texto=aplicarAliasesLaboratorioP6(original,aliases)
  const coletas=separarLabGasoP6(texto,ano??Number(new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'America/Belem'}).format(new Date())))
  const pendencias=[...new Set(coletas.flatMap(b=>b.pendencias||[]))]
- const blocos=reunirHemogramaBioquimica(coletas.filter(temResultadosLabGasoP6))
+ const blocos=reunirColetas(coletas.filter(temResultadosLabGasoP6))
  if(!blocos.length)throw Error('Nenhum resultado do paciente foi reconhecido. O texto original foi preservado; confira os nomes e resultados antes de tentar novamente.')
  return {blocos,pendencias}
 }
