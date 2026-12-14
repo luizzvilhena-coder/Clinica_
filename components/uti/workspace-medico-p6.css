@@ -464,7 +464,7 @@ html body .p6-glicemia-cabecalho > label > .p6-perfil-glicemico-titulo{font:inhe
   html:not([data-p6-dispositivo="celular"]) body .p6-glicemia-cabecalho{display:block!important;justify-content:flex-start!important;margin-bottom:0!important}
   html:not([data-p6-dispositivo="celular"]) body .p6-glicemia-cabecalho > label > .p6-perfil-glicemico-titulo{font-size:14px!important;font-weight:600!important;line-height:1.3!important}
   html:not([data-p6-dispositivo="celular"]) body .p6-enfermaria-respiracao{display:grid!important;grid-template-columns:max-content minmax(0,1fr)!important;align-items:start!important;gap:16px!important;width:100%!important}
-  html:not([data-p6-dispositivo="celular"]) body .p6-enfermaria-respiracao[data-oxigenio-suplementar="nao"]{width:50%!important;min-width:min(100%,28rem)!important;max-width:100%!important}
+  html:not([data-p6-dispositivo="celular"]) body .p6-enfermaria-respiracao[data-oxigenio-suplementar="nao"]{grid-template-columns:minmax(140px,1fr) minmax(0,2fr)!important;width:100%!important;min-width:0!important;max-width:none!important}
   html:not([data-p6-dispositivo="celular"]) body .p6-enfermaria-respiracao[data-oxigenio-suplementar="sim"]{grid-template-columns:max-content minmax(0,1fr) minmax(0,.75fr) minmax(0,1.25fr)!important}
   html:not([data-p6-dispositivo="celular"]) body .p6-enfermaria-respiracao > div[data-p6-frame="none"]{grid-column:1!important;grid-row:1!important;padding:0!important;border:0!important;background:transparent!important}
   html:not([data-p6-dispositivo="celular"]) body .p6-enfermaria-respiracao .p6-simnao{display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:flex-start!important;gap:8px!important;width:100%!important}
@@ -486,7 +486,7 @@ html body .p6-glicemia-cabecalho > label > .p6-perfil-glicemico-titulo{font:inhe
  html[data-p6-dispositivo="tablet"] body .p6-glicemia-cabecalho{display:block!important;justify-content:flex-start!important;margin-bottom:0!important}
  html[data-p6-dispositivo="tablet"] body .p6-glicemia-cabecalho > label > .p6-perfil-glicemico-titulo{font-size:14px!important;font-weight:600!important;line-height:1.3!important}
  html[data-p6-dispositivo="tablet"] body .p6-enfermaria-respiracao{display:grid!important;grid-template-columns:max-content minmax(0,1fr)!important;align-items:start!important;gap:16px!important;width:100%!important}
- html[data-p6-dispositivo="tablet"] body .p6-enfermaria-respiracao[data-oxigenio-suplementar="nao"]{width:50%!important;min-width:min(100%,28rem)!important;max-width:100%!important}
+ html[data-p6-dispositivo="tablet"] body .p6-enfermaria-respiracao[data-oxigenio-suplementar="nao"]{grid-template-columns:minmax(140px,1fr) minmax(0,2fr)!important;width:100%!important;min-width:0!important;max-width:none!important}
  html[data-p6-dispositivo="tablet"] body .p6-enfermaria-respiracao[data-oxigenio-suplementar="sim"]{grid-template-columns:max-content minmax(0,1fr) minmax(0,.75fr) minmax(0,1.25fr)!important}
  html[data-p6-dispositivo="tablet"] body .p6-enfermaria-respiracao > div[data-p6-frame="none"]{grid-column:1!important;grid-row:1!important;padding:0!important;border:0!important;background:transparent!important}
  html[data-p6-dispositivo="tablet"] body .p6-enfermaria-respiracao .p6-simnao{display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:flex-start!important;gap:8px!important;width:100%!important}
@@ -500,4 +500,12 @@ html body .p6-glicemia-cabecalho > label > .p6-perfil-glicemico-titulo{font:inhe
  html[data-p6-dispositivo="tablet"] body .p6-enfermaria-respiracao .p6-enfermaria-interface{grid-column:2!important}
  html[data-p6-dispositivo="tablet"] body .p6-enfermaria-respiracao .p6-enfermaria-fluxo{grid-column:3!important}
  html[data-p6-dispositivo="tablet"] body .p6-enfermaria-respiracao :is(select,input){--p6-ui-control:44px;box-sizing:border-box!important;height:44px!important;min-height:44px!important;max-height:44px!important;width:100%!important;margin:0!important;font-size:14px!important}
+}
+
+/* Aferições: mais espaço entre os campos, decisões e inclusão da próxima aferição. */
+@layer p6-interface {
+ html body .p6-glicemia-afericao{row-gap:16px!important;column-gap:16px!important}
+ html body .p6-glicemia-afericao > label{display:flex!important;flex-direction:column!important;gap:8px!important}
+ html body .p6-glicemia-afericao > .p6-afericao-decisoes{margin-top:12px!important}
+ html body .p6-afericoes-lista > .p6-afericoes-acoes{margin-top:20px!important;padding-top:4px!important}
 }
