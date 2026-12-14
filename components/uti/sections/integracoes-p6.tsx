@@ -10,7 +10,7 @@ import type { SectionProps } from '../types'
 import { calcTfg, diffDays, ANTIBIOTICOS, type Atb } from '@/lib/uti'
 import {useDicionarioClinicoP6} from '@/lib/dicionario-clinico-cliente-p6'
 import {nomesCadastradosP6} from '@/lib/dicionario-clinico-p6'
-import {AutoCompleteInput} from '../form'
+import {AutoCompleteInput,alinharAcoesDireitaP6} from '../form'
 import {antibioticosAtuaisBundleP6} from '@/lib/bundle-prescricao-atual'
 import {nomeAntibioticoCardP6} from '@/lib/antibioticos-alias-p6'
 import {dataTrocaAtbP6,nomeAtbTrocaP6,trocarAntibioticoP6} from '@/lib/troca-antibiotico-p6'
@@ -136,7 +136,7 @@ export function IntegracoesP6({s,set,update,hoje,confirmarSalvamento,part='all',
  <Campo nome="Indicação / justificativa" valor={r.justificativa} onChange={v=>atualizar(r.id,{justificativa:v})}/>
   </>}
   <Campo nome={categoria==='Estomias'||categoria==='Feridas e curativos'?'Encerramento do registro (se houver)':'Data da retirada (se houver)'} type="date" valor={r.retirado||''} onChange={v=>atualizar(r.id,{retirado:v})}/>
- <div className="flex gap-2"><button type="button" className="rounded bg-primary px-2 py-1 text-primary-foreground" onClick={()=>setExpandido('')}>Confirmar</button><button type="button" className="rounded border px-2 py-1 text-destructive" onClick={()=>{patch({dispositivos:registros.filter(x=>x.id!==r.id)});setExpandido('')}}>Excluir</button></div>
+ <div ref={el=>{alinharAcoesDireitaP6(el);el?.style.setProperty('grid-column','auto','important')}} className="flex justify-end gap-2"><button type="button" className="rounded bg-primary px-2 py-1 text-primary-foreground" onClick={()=>setExpandido('')}>Confirmar</button><button type="button" className="rounded border px-2 py-1 text-destructive" onClick={()=>{patch({dispositivos:registros.filter(x=>x.id!==r.id)});setExpandido('')}}>Excluir</button></div>
   </div>})()}
  </div>} 
 {(part==='all'||part==='diurese')&&<div className="rounded-lg border border-border p-2"><div className="font-semibold">Diurese e balanço hídrico · {x.viaUrinaria|| (svd?'SVD':'não informado')} · {x.padraoUrinario||'padrão não informado'}</div>

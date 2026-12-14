@@ -1,4 +1,5 @@
 'use client'
+import {alinharAcoesDireitaP6} from './form'
 import {useMemo,useState} from 'react'
 import {PERFIS_P6,categoriaValidaP6,listarPerfisP6,classificarPerfilP6,reordenarPerfisP6,type CategoriaPerfilP6} from '@/lib/perfil-paciente-p6'
 import type {LeitoState} from '@/lib/uti'
@@ -61,7 +62,7 @@ export function PerfilPacienteModal({leito,setor,estados,onClose,somenteLeitura=
      <p>{pares.length?pares.map(p=>(p.ordemGrupo?p.ordemGrupo+'º':'Sem ordem')+' · '+(estados[p.leito]?.nomeCompleto||'Leito '+p.leito)).join(' · '):'Nenhum ainda.'}</p>
      <p className="mt-1 text-muted-foreground">{ordenarAgora?'Ao inserir nesta posição, as prioridades já definidas são renumeradas.':'Pacientes ainda sem prioridade ficam sem número.'} Os leitos físicos não mudam.</p></div>}
     {atual.perfilPacienteP6&&<button type="button" onClick={()=>{setCategoria('');setOrdenarAgora(false);setPosicao(1)}} className="text-xs font-semibold underline">Retirar classificação</button>}
-    <button type="button" onClick={()=>void concluir()} className="w-full rounded-lg bg-sky-600 px-4 py-3 text-sm font-extrabold text-white disabled:opacity-50">{salvando?'Confirmando no banco…':ordenarAgora&&categoria?'Salvar classificação e prioridade':'Salvar classificação'}</button>
+    <div ref={alinharAcoesDireitaP6} className="flex justify-end gap-2"><button type="button" onClick={()=>void concluir()} className="rounded-lg bg-sky-600 px-4 py-3 text-sm font-extrabold text-white disabled:opacity-50">{salvando?'Confirmando no banco…':ordenarAgora&&categoria?'Salvar classificação e prioridade':'Salvar classificação'}</button></div>
     {aviso&&<p role="status" className="rounded border border-amber-500/50 p-2 text-xs">{aviso}</p>}
    </fieldset>
   </section>

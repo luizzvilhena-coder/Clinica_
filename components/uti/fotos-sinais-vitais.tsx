@@ -1,4 +1,5 @@
 'use client'
+import {alinharAcoesDireitaP6} from './form'
 import {useRef,useState} from 'react'
 import {FotoSinaisVitaisResumo} from './foto-sinais-vitais-resumo'
 import {Camera,Image as ImageIcon} from 'lucide-react'
@@ -116,8 +117,10 @@ export function FotosSinaisVitais({s,update,confirmarSalvamento,hoje,numero,seto
   </div>
   {adicionando&&<div className="mt-2 flex flex-wrap items-end gap-2" aria-label="Anexar foto de controles">
    <label className="text-xs font-semibold">Data da foto <input aria-label="Data da foto" type="date" value={data} disabled={enviando} onChange={e=>setData(e.target.value)} className="ml-1 min-h-9 rounded border bg-background px-1 text-xs"/></label>
-   <button type="button" disabled={enviando||!data} className="min-h-9 rounded border bg-primary px-2 text-xs font-bold text-primary-foreground disabled:opacity-50" onClick={()=>arquivoRef.current?.click()}>Escolher arquivo</button>
-   <button type="button" disabled={enviando} className="min-h-9 rounded border px-2 text-xs font-semibold" onClick={()=>{setAdicionando(false);setErro('')}}>Cancelar</button>
+   <div ref={el=>{alinharAcoesDireitaP6(el);if(el){el.style.setProperty('width','auto','important');el.style.setProperty('flex','1 1 auto','important')}}} className="ml-auto flex flex-1 justify-end gap-2">
+    <button type="button" disabled={enviando} className="min-h-9 rounded border px-2 text-xs font-semibold" onClick={()=>{setAdicionando(false);setErro('')}}>Cancelar</button>
+    <button type="button" disabled={enviando||!data} className="min-h-9 rounded border bg-primary px-2 text-xs font-bold text-primary-foreground disabled:opacity-50" onClick={()=>arquivoRef.current?.click()}>Escolher arquivo</button>
+   </div>
   </div>}
   <input ref={arquivoRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" aria-label={"Escolher foto de "+titulo} className="hidden" onChange={e=>{const file=e.currentTarget.files?.[0]||null;e.currentTarget.value='';void enviar(file)}}/>
   {!cadastrado&&!compacto&&<p className="mt-1 text-[10px] text-muted-foreground">É necessário salvar nome e nascimento antes de anexar fotos.</p>}

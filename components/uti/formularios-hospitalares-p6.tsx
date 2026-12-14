@@ -1,4 +1,5 @@
 'use client'
+import {alinharAcoesDireitaP6} from './form'
 import {ControleZoom} from './controle-zoom'
 
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
@@ -412,6 +413,8 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
     return resultado
   }, {})
 
+  const acoesDireita = modelo==='antimicrobiano'||modelo==='controlados'||modelo==='sumarioAlta'
+  const botaoSalvarRascunho = <button type="button" className="rounded-md border-2 border-[#056579] bg-[#056579] px-4 py-2 text-sm font-extrabold text-white shadow-md disabled:opacity-50" onClick={()=>onSave({...automaticos,...valores})} disabled={!campos.length||salvando||outraIdentificacao}>{salvando?'SALVANDO...':'💾 SALVAR RASCUNHO NO BANCO'}</button>
   return <div className="mt-3 rounded-lg border border-primary/30 p-3">
     <h3 className="text-sm font-bold">{config.titulo}</h3>
     {hospitalPlantao&&<p className="mt-2 text-sm font-semibold">Unidade: {hospitalPlantao.nome}</p>}
@@ -490,9 +493,10 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
     </section></details>
     </div>
     {modelo!=='sumarioAlta'&&<datalist id={'p6-medicamentos-'+modelo}>{catalogoFormulario.map(nome=><option key={nome} value={nome}/>)}</datalist>}
-    <div className="mt-3 flex flex-wrap gap-2">
-      <button type="button" className="rounded-md border-2 border-[#056579] bg-[#056579] px-4 py-2 text-sm font-extrabold text-white shadow-md disabled:opacity-50" onClick={()=>onSave({...automaticos,...valores})} disabled={!campos.length||salvando||outraIdentificacao}>{salvando?'SALVANDO...':'💾 SALVAR RASCUNHO NO BANCO'}</button>
+    <div ref={acoesDireita?alinharAcoesDireitaP6:undefined} className="mt-3 flex flex-wrap gap-2">
+      {!acoesDireita&&botaoSalvarRascunho}
       <button type="button" className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50" onClick={gerarPdf} disabled={gerando || !campos.length || distribuicao.erros.length>0 || faltantes.length>0}>{gerando ? 'Gerando…' : 'Gerar PDF editável'}</button>
+      {acoesDireita&&botaoSalvarRascunho}
     </div>
     {outraIdentificacao&&<p role="status" className="mt-2 text-xs text-amber-700">Impressão com identificação diferente do leito de origem: o rascunho não será salvo neste prontuário. Revise a identidade antes de imprimir.</p>}
     {faltantes.length>0&&<p role="status" className="mt-2 text-xs text-amber-700">Obrigatório para gerar: {faltantes.join(' · ')}</p>}
