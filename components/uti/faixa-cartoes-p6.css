@@ -77,6 +77,19 @@ html body .p6-faixa-seta {
  }
 }
 
+/* No celular, o texto da prévia não define a largura de toda a fila.
+   A medida compacta é compartilhada pelos setores; o editor continua abaixo. */
+@layer p6-interface {
+ @media (max-width:767px) {
+  html body .p6-faixa-cartoes[data-tipo-faixa="vitais"] .p6-faixa-itens {
+   width:100%!important;grid-template-columns:none!important;grid-auto-columns:min(100%,16rem)!important;
+  }
+  html body .p6-faixa-cartoes[data-tipo-faixa="vitais"] .p6-faixa-itens > [data-p6-espelho-cartao] {
+   width:100%!important;min-width:0!important;
+  }
+ }
+}
+
 html body .p6-faixa-cartoes[data-tipo-faixa="culturas"] .p6-faixa-itens {
  width:max-content!important;grid-auto-columns:1fr!important;
 }
