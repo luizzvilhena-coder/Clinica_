@@ -454,3 +454,29 @@ html body .p6-comparativo-edicao-acoes>span{flex:1;min-width:0;font-size:.8em;ov
 
 /* A enfermaria mostra somente as funções de eliminação, sem balanço hídrico. */
 html body .p6-resumo-sinais-card:has(> .p6-sinais-resumo[data-setor="Enfermaria"]) .p6-resumo-balanco{display:none!important}
+
+/* PC/tablet: perfil glicêmico ao lado do seletor e controles respiratórios alinhados. */
+@layer p6-interface {
+ @media(min-width:768px){
+  html:not([data-p6-dispositivo="celular"]) body .p6-glicemia-cabecalho > label{display:grid!important;grid-template-columns:minmax(140px,1fr) minmax(0,2fr)!important;align-items:center!important;gap:16px!important;width:100%!important;max-width:none!important}
+  html:not([data-p6-dispositivo="celular"]) body .p6-glicemia-cabecalho select[aria-label="Perfil glicêmico"]{display:block!important;width:100%!important;min-width:0!important;margin:0!important;min-height:48px!important;font-size:14px!important}
+  html:not([data-p6-dispositivo="celular"]) body .p6-enfermaria-respiracao{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:start!important;gap:16px!important}
+  html:not([data-p6-dispositivo="celular"]) body .p6-enfermaria-respiracao > div[data-p6-frame="none"]{padding:0!important;border:0!important;background:transparent!important}
+  html:not([data-p6-dispositivo="celular"]) body .p6-enfermaria-respiracao > label{gap:8px!important;margin:0!important}
+  html:not([data-p6-dispositivo="celular"]) body .p6-enfermaria-respiracao .p6-simnao{display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:flex-start!important;gap:8px!important;width:100%!important}
+  html:not([data-p6-dispositivo="celular"]) body .p6-enfermaria-respiracao .p6-field-label{display:block!important;min-height:20px!important;line-height:20px!important;margin:0!important;font-size:14px!important;white-space:nowrap!important}
+  html:not([data-p6-dispositivo="celular"]) body .p6-enfermaria-respiracao .p6-simnao-opcoes{display:flex!important;flex-direction:row!important;justify-content:flex-start!important;align-self:flex-start!important;width:max-content!important;margin:0!important;padding:0!important;gap:8px!important;border:0!important;background:transparent!important}
+  html:not([data-p6-dispositivo="celular"]) body .p6-enfermaria-respiracao .p6-simnao-opcoes > button{box-sizing:border-box!important;height:44px!important;min-height:44px!important;max-height:44px!important;min-width:64px!important;flex:0 0 auto!important;margin:0!important;padding:6px 12px!important;border:1px solid var(--border)!important;border-radius:6px!important;font-size:14px!important}
+  html:not([data-p6-dispositivo="celular"]) body .p6-enfermaria-respiracao > label > select{box-sizing:border-box!important;height:44px!important;min-height:44px!important;max-height:44px!important;width:100%!important;margin:0!important;padding-block:6px!important;font-size:14px!important}
+ }
+ html[data-p6-dispositivo="tablet"] body .p6-glicemia-cabecalho > label{display:grid!important;grid-template-columns:minmax(140px,1fr) minmax(0,2fr)!important;align-items:center!important;gap:16px!important;width:100%!important;max-width:none!important}
+ html[data-p6-dispositivo="tablet"] body .p6-glicemia-cabecalho select[aria-label="Perfil glicêmico"]{display:block!important;width:100%!important;min-width:0!important;margin:0!important;min-height:48px!important;font-size:14px!important}
+ html[data-p6-dispositivo="tablet"] body .p6-enfermaria-respiracao{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:start!important;gap:16px!important}
+ html[data-p6-dispositivo="tablet"] body .p6-enfermaria-respiracao > div[data-p6-frame="none"]{padding:0!important;border:0!important;background:transparent!important}
+ html[data-p6-dispositivo="tablet"] body .p6-enfermaria-respiracao > label{gap:8px!important;margin:0!important}
+ html[data-p6-dispositivo="tablet"] body .p6-enfermaria-respiracao .p6-simnao{display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:flex-start!important;gap:8px!important;width:100%!important}
+ html[data-p6-dispositivo="tablet"] body .p6-enfermaria-respiracao .p6-field-label{display:block!important;min-height:20px!important;line-height:20px!important;margin:0!important;font-size:14px!important;white-space:nowrap!important}
+ html[data-p6-dispositivo="tablet"] body .p6-enfermaria-respiracao .p6-simnao-opcoes{display:flex!important;flex-direction:row!important;justify-content:flex-start!important;align-self:flex-start!important;width:max-content!important;margin:0!important;padding:0!important;gap:8px!important;border:0!important;background:transparent!important}
+ html[data-p6-dispositivo="tablet"] body .p6-enfermaria-respiracao .p6-simnao-opcoes > button{box-sizing:border-box!important;height:44px!important;min-height:44px!important;max-height:44px!important;min-width:64px!important;flex:0 0 auto!important;margin:0!important;padding:6px 12px!important;border:1px solid var(--border)!important;border-radius:6px!important;font-size:14px!important}
+ html[data-p6-dispositivo="tablet"] body .p6-enfermaria-respiracao > label > select{box-sizing:border-box!important;height:44px!important;min-height:44px!important;max-height:44px!important;width:100%!important;margin:0!important;padding-block:6px!important;font-size:14px!important}
+}

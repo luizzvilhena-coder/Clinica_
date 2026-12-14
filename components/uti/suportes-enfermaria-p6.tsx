@@ -5,7 +5,7 @@ import type {LeitoState} from '@/lib/uti'
 export function OxigenioEnfermariaP6({s,set}:Pick<SectionProps,'s'|'set'>){
  return <div className="space-y-2 p-2">
   <Field label="Estado geral"><SelectInput aria-label="Estado geral do paciente" value={s.estadoGeralP6||''} placeholder="Selecionar estado geral" options={[{value:'bom',label:'Bom estado geral'},{value:'regular',label:'Regular estado geral'},{value:'mau',label:'Mau estado geral'},{value:'grave',label:'Grave estado geral'},{value:'gravissimo',label:'Gravíssimo estado geral'}]} onChange={v=>set({estadoGeralP6:(v||undefined) as LeitoState['estadoGeralP6']})}/></Field>
-  <div className="grid min-w-0 grid-cols-1 items-start gap-2 sm:grid-cols-2">
+  <div className="p6-enfermaria-respiracao grid min-w-0 grid-cols-1 items-start gap-2 sm:grid-cols-2">
    <YesNo label="Oxigênio suplementar" value={s.o2Sim} semResposta={!s.o2Sim&&!s.confirmacoes?.o2} onClear={()=>set({o2Sim:false,confirmacoes:{...s.confirmacoes,o2:false}})} onChange={o2Sim=>set({o2Sim,confirmacoes:{...s.confirmacoes,o2:true}})}/>
    <Field label="Padrão respiratório"><SelectInput aria-label="Padrão respiratório" value={s.padraoRespiratorioEnfermariaP6||''} placeholder="Selecionar padrão ventilatório" options={[{value:'eupneico',label:'Eupneico'},{value:'taquipneico',label:'Taquipneico'},{value:'bradipneico',label:'Bradipneico'},{value:'dispneico',label:'Dispneico'},{value:'apneico',label:'Apneico'}]} onChange={v=>set({padraoRespiratorioEnfermariaP6:(v||undefined) as LeitoState['padraoRespiratorioEnfermariaP6']})}/></Field>
   </div>
