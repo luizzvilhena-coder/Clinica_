@@ -1,30 +1,50 @@
 'use client'
+import {useState} from 'react'
 import {CartaoRecolhivelResumoP6} from './cartao-recolhivel-resumo-p6'
 import type {LeitoState} from '@/lib/uti'
 import {registrosCulturasCompactosP6} from '@/lib/culturas-importacao'
+import {avaliacoesPorDataP6,imagensPorDataP6,FaixaPreviasP6,PreviaRegistroP6} from './previas-registros-p6'
 
-type Item={id?:string;titulo:string;texto:string}
+type Tipo='culturas'|'especialistas'|'imagens'
+type Item={id?:string;titulo:string;texto:string;nome?:string;data?:string;previa?:string;totalFotos?:number}
 const data=(valor?:string)=>valor?.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1')||''
-export function registrosResumo(s:LeitoState,tipo:'culturas'|'especialistas'|'imagens'):Item[]{
- if(tipo==='imagens')return (s.examesImagem||[]).map(x=>({id:x.id,titulo:[x.tipo,data(x.data)].filter(Boolean).join(' — '),texto:x.laudo|| (x.solicitado?'Aguardando exame':'')}))
- if(tipo==='especialistas')return [
-  ...(s.avaliacoesEspecialistasP6||[]).map(x=>({id:'especialista-'+x.id,titulo:[x.especialidade,data(x.data)].filter(Boolean).join(' — '),texto:[x.conduta,x.fotos?.length?x.fotos.length+' foto(s) anexada(s)':''].filter(Boolean).join(' · ')})),
-  ...Object.entries(s.avaliacaoPreviaEspecialistas||{}).filter(([,ativo])=>ativo).map(([nome])=>({id:'legado-'+nome,titulo:[nome,data(s.avaliacaoPreviaDetalhes?.[nome]?.data)].filter(Boolean).join(' — '),texto:s.avaliacaoPreviaDetalhes?.[nome]?.conduta||''}))
- ]
+export function registrosResumo(s:LeitoState,tipo:Tipo):Item[]{
+ if(tipo==='imagens')return imagensPorDataP6(s).map(x=>({
+  id:x.id,nome:x.tipo,data:x.data,titulo:[x.tipo,data(x.data)].filter(Boolean).join(' — '),
+  texto:x.laudo||(x.solicitado?'Aguardando exame':'Sem laudo registrado')
+ }))
+ if(tipo==='especialistas')return avaliacoesPorDataP6(s).map(x=>({
+  id:(x.legado?'legado-':'especialista-')+x.id,nome:x.especialidade,data:x.data,
+  titulo:[x.especialidade,data(x.data)].filter(Boolean).join(' — '),
+  previa:x.conduta||'Parecer não preenchido',totalFotos:x.fotos?.length,
+  texto:[x.conduta,x.fotos?.length?x.fotos.length+' foto(s) anexada(s)':''].filter(Boolean).join(' · ')
+ }))
  return registrosCulturasCompactosP6(s).map(({titulo,texto})=>({titulo,texto}))
 }
-export function RegistrosResumo({s,tipo,titulo,onEditar,somenteLeitura,setor='UTI'}:{s:LeitoState;tipo:'culturas'|'especialistas'|'imagens';titulo:string;onEditar:()=>void;somenteLeitura:boolean;setor?:string;hoje?:string}){
+
+function PreviasResumoP6({itens,titulo}:{itens:Item[];titulo:string}){
+ const [aberto,setAberto]=useState<string|null>(null)
+ const atual=itens.find(item=>item.id===aberto)
+ return <>
+  <FaixaPreviasP6 rotulo={titulo}>
+   {itens.map(item=><PreviaRegistroP6 key={item.id} nome={item.nome||item.titulo} data={item.data}
+    texto={item.previa||item.texto} totalFotos={item.totalFotos} leitura expandido={aberto===item.id}
+    onClick={()=>setAberto(id=>id===item.id?null:item.id??null)}/>)}
+  </FaixaPreviasP6>
+  {atual&&<div className="mt-2 min-w-0 rounded-md border border-border p-2">
+   <strong className="break-words">{atual.titulo}</strong>
+   <p className="whitespace-pre-wrap break-words">{atual.texto||'Sem parecer registrado'}</p>
+  </div>}
+ </>
+}
+
+export function RegistrosResumo({s,tipo,titulo,onEditar,somenteLeitura,setor='UTI'}:{s:LeitoState;tipo:Tipo;titulo:string;onEditar:()=>void;somenteLeitura:boolean;setor?:string;hoje?:string}){
  const itens=registrosResumo(s,tipo)
  return <CartaoRecolhivelResumoP6 titulo={titulo} setor={setor} somenteLeitura={somenteLeitura} onEditar={onEditar}>
   <div className="mt-1 whitespace-pre-wrap break-words text-[10px] leading-snug lg:text-sm">
-   {itens.length?itens.map((item,i)=>tipo!=='culturas'?
-    <details key={item.id??i} className={'p6-imagem-resumo-laudo min-w-0 border-b border-border/50 last:border-b-0'+(tipo==='especialistas'?' p6-especialista-resumo-item':'')}>
-     <summary className="p6-imagem-resumo-titulo flex min-w-0 cursor-pointer items-center justify-between gap-2 py-1.5">
-      <strong className="min-w-0 flex-1 truncate" title={item.titulo}>{item.titulo}</strong>
-      <span aria-hidden="true" className="p6-exame-laudo-seta shrink-0">⌄</span>
-     </summary>
-     <p className="min-w-0 whitespace-pre-wrap break-words pb-2">{item.texto||(tipo==='imagens'?'Sem laudo registrado':'Sem parecer registrado')}</p>
-    </details>:<p key={i}><strong>{item.titulo}</strong>{item.texto&&<>: {item.texto}</>}</p>):<p>Sem registros</p>}
+   {!itens.length?<p>Sem registros</p>:tipo==='culturas'?
+    itens.map((item,i)=><p key={i}><strong>{item.titulo}</strong>{item.texto&&<>: {item.texto}</>}</p>):
+    <PreviasResumoP6 key={tipo} itens={itens} titulo={titulo}/>}
   </div>
  </CartaoRecolhivelResumoP6>
 }

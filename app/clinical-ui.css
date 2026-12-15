@@ -847,13 +847,37 @@
 }
 
 @layer p6-interface {
- html body .p6-imagem-inclusao-p6 {--p6-ui-control:2.75rem;--p6-ui-body:.75rem;}
- html body .p6-imagem-inclusao-p6 > :is(select,button),
- html body :is(.p6-clinical-ui,.p6-editor-card-painel,.p6-resumo-popup) .p6-imagem-inclusao-p6 > :is(select,button) {
-  box-sizing:border-box;width:100%;min-width:0;height:2.75rem!important;min-height:2.75rem!important;
+ /* 85% da antiga meia coluna para Adicionar. O campo recebe o espaço liberado. */
+ html body .p6-inclusao-registro {
+  --p6-ui-control:2.75rem;--p6-ui-body:.75rem;
+  display:grid!important;grid-template-columns:minmax(0,23fr) minmax(0,17fr)!important;
+  align-items:end!important;gap:.5rem!important;
+ }
+ html body .p6-inclusao-registro > button,
+ html body .p6-inclusao-registro > div :is(select,input),
+ html body :is(.p6-clinical-ui,.p6-editor-card-painel,.p6-resumo-popup) .p6-inclusao-registro > div :is(select,input) {
+  width:100%!important;min-width:0!important;box-sizing:border-box;height:2.75rem!important;min-height:2.75rem!important;
   padding:.25rem .5rem!important;font-size:.75rem!important;line-height:1.2!important;
  }
- html body .p6-imagem-inclusao-p6 > button {justify-content:center;white-space:normal!important;overflow-wrap:anywhere;}
+ html body .p6-inclusao-registro > button {
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  white-space:nowrap!important;background:var(--primary)!important;color:var(--primary-foreground)!important;
+  font-weight:600!important;border-radius:.375rem!important;
+ }
+ html body .p6-inclusao-registro > div :is(input,select) {
+  background:var(--p6-ui-surface,#fff)!important;color:var(--p6-ui-ink,#172554)!important;
+  border:1px solid var(--p6-ui-line,var(--border))!important;border-radius:.375rem!important;
+  font-weight:400!important;box-shadow:none!important;
+ }
+ /* O resumo e suas janelas não recebem os estilos automáticos dos botões dos cards. */
+ html body :is(.p6-resumo-popup,.p6-editor-card-painel) .p6-especialistas-lista > button.p6-especialista-previa {
+  padding:.5rem .75rem!important;text-align:center!important;font-weight:600!important;
+  border:1px solid var(--p6-ui-line,var(--border))!important;border-radius:.375rem!important;
+  color:var(--p6-ui-ink,#172554)!important;background:var(--p6-ui-surface,#fff)!important;
+  font-size:calc(.75rem * var(--p6-fator-fonte,1))!important;line-height:1.3!important;
+ }
+ html body :is(.p6-resumo-popup,.p6-editor-card-painel) .p6-especialista-previa > strong {font-size:inherit!important;}
+ html body :is(.p6-resumo-popup,.p6-editor-card-painel) .p6-especialista-previa > :is(time,span) {font-size:10px!important;}
  html body .p6-prescricao-abas > button[aria-pressed="true"] {
   color:#fff!important;background:#001b44!important;border-color:#001b44!important;
  }

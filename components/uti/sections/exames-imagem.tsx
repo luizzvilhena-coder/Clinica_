@@ -1,6 +1,7 @@
 import {alinharAcoesDireitaP6} from '../form'
-import {useId,useState} from 'react'
-import {SeletorCartoesP6} from '../faixa-cartoes-p6'
+import {useState} from 'react'
+import {InclusaoRegistroP6} from '../inclusao-registro-p6'
+import {imagensPorDataP6,FaixaPreviasP6,PreviaRegistroP6} from '../previas-registros-p6'
 import {useFecharEdicaoAoRecolherP6} from '../fechar-edicao-ao-recolher'
 import type {SectionProps} from '../types'
 
@@ -15,10 +16,7 @@ const REGIOES:Record<'TC'|'RX'|'USG'|'RM'|'Doppler venoso',string[]>={
  'Doppler venoso':['Membro superior','Membro inferior','Pescoço','Abdome / veia porta'],
 }
 const LATERAIS=/^(?:Ombro|Braço|Cotovelo|Antebraço|Punho|Mão|Dedos da mão|Quadril|Coxa|Joelho|Patela|Perna|Tornozelo|Pé|Dedos do pé|Articulação|Bolsa escrotal|Mamas|Membro superior|Membro inferior|Doppler arterial de membro|Doppler venoso de membro)$/i
-const dataBR=(d:string)=>/^\d{4}-\d{2}-\d{2}$/.test(d)?d.split('-').reverse().join('/'):d
-
 export function ExamesImagem({s,update,confirmarSalvamento,hoje}:SectionProps){
- const examesId=useId()
  const [aberto,setAberto]=useState(false)
  const [regiao,setRegiao]=useState('')
  const [regiaoLivre,setRegiaoLivre]=useState('')
@@ -67,12 +65,25 @@ export function ExamesImagem({s,update,confirmarSalvamento,hoje}:SectionProps){
   }))
   limpar()
  }
- const exames=(s.examesImagem||[]).filter(x=>!!x.laudo?.trim()).slice().reverse()
+ const exames=imagensPorDataP6(s).filter(x=>!!x.laudo?.trim())
+ const excluir=()=>{
+  if(!editId||!window.confirm('Excluir este exame de imagem?'))return
+  update(st=>({...st,examesImagem:(st.examesImagem||[]).filter(a=>a.id!==editId),
+   p6Pendencias:(st.p6Pendencias||[]).filter(p=>p.id!=='imagem:'+editId)}))
+  limpar()
+ }
+ const adicionar=()=>{
+  if(editId){setEditId(null);setData('');setLaudo('');setOutro('');setRegiao('');setRegiaoLivre('');setLado('');setContraste(false)}
+  setAberto(true)
+ }
  return <div ref={editorRef} data-p6-frame="none" className="space-y-2 px-2 pb-2 pt-1">
-  <div className="p6-imagem-inclusao-p6 grid grid-cols-2 items-stretch gap-2">
+  <InclusaoRegistroP6 rotulo="Adicionar exame de imagem" aberto={aberto} onAdicionar={adicionar}>
    <select aria-label="Selecionar exame de imagem" value={tipo} onChange={e=>{setTipo(e.target.value as Modalidade);setRegiao('');setRegiaoLivre('');setLado('');setContraste(false)}} className="w-full min-w-0 rounded border bg-background px-2 text-xs"><option value="">Selecionar...</option>{TIPOS.map(x=><option key={x} value={x}>{({TC:'Tomografia computadorizada',RX:'Radiografia',USG:'Ultrassonografia',RM:'Ressonância magnética'} as Record<string,string>)[x]||x}</option>)}</select>
-   <button type="button" data-p6-ui-keep="true" aria-expanded={aberto} onClick={()=>{if(editId){setEditId(null);setData('');setLaudo('');setOutro('');setRegiao('');setRegiaoLivre('');setLado('');setContraste(false)}setAberto(true)}} className="rounded-md bg-primary px-2 text-xs font-semibold text-primary-foreground">+ Adicionar exame de imagem</button>
-  </div>
+  </InclusaoRegistroP6>
+  {exames.length>0&&<FaixaPreviasP6 rotulo="Exames de imagem registrados">
+   {exames.map(x=><PreviaRegistroP6 key={x.id} nome={x.tipo} data={x.data} texto={x.laudo}
+    expandido={editId===x.id} leitura onClick={()=>editar(x)}/>)}
+  </FaixaPreviasP6>}
   {aberto&&<div data-p6-frame="none" className="space-y-3 p-2">
    <div className="p6-imagem-dados-linha grid min-w-0 grid-cols-3 items-end gap-3">
     <label className="min-w-0 text-xs font-semibold">Data<input aria-label="Data do exame" type="date" value={data} onChange={e=>setData(e.target.value)} className="mt-1 w-full min-w-0 rounded border bg-background p-2"/></label>
@@ -83,12 +94,10 @@ export function ExamesImagem({s,update,confirmarSalvamento,hoje}:SectionProps){
    {(tipo==='TC'||tipo==='RM')&&<label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={contraste} onChange={e=>setContraste(e.target.checked)}/> Com contraste</label>}
    {tipo==='Outro'&&<label className="block text-xs font-semibold">Qual exame?<input aria-label="Nome do exame" value={outro} onChange={e=>setOutro(e.target.value)} className="mt-1 w-full rounded border bg-background p-2" placeholder="Escreva o exame"/></label>}
    <label className="block text-xs font-semibold">Laudo<textarea aria-label="Laudo" value={laudo} onChange={e=>setLaudo(e.target.value)} rows={5} className="mt-1 w-full rounded border bg-background p-2" placeholder="Descreva o laudo do exame"/></label>
-   <div ref={alinharAcoesDireitaP6} className="p6-imagem-salvar-acoes flex justify-end gap-2"><button type="button" className="rounded border px-3 py-2 text-sm" onClick={limpar}>Cancelar</button><button type="button" disabled={!podeSalvar} className="rounded bg-primary px-3 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50" onClick={salvar}>{editId?'Salvar alterações':'Salvar exame'}</button></div>
+   <div ref={editId?undefined:alinharAcoesDireitaP6} className={editId?"p6-especialista-acoes ml-auto flex flex-wrap items-center justify-end gap-2":"p6-imagem-salvar-acoes flex justify-end gap-2"}>
+    {editId&&<button type="button" className="p6-acao-excluir rounded border border-red-500/50 px-3 py-2 text-sm text-red-700" onClick={excluir}>Excluir</button>}
+    <button type="button" className="rounded border px-3 py-2 text-sm" onClick={limpar}>Cancelar</button><button type="button" disabled={!podeSalvar} className="rounded bg-primary px-3 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50" onClick={salvar}>{editId?'Salvar alterações':'Salvar exame'}</button></div>
   </div>}
-  <div data-p6-frame="none" className="space-y-2" aria-label="Exames de imagem registrados">{exames.length>0&&<SeletorCartoesP6 tipo="imagens" rotulo="Laudos de imagem"/>}{exames.length?exames.map(x=><details key={x.id} id={examesId+'-'+x.id} data-p6-exame-laudo className="min-w-0 rounded-md border border-border bg-background">
-  <summary className="p6-exame-laudo-titulo"><span>{x.tipo}{x.data&&<> · <time dateTime={x.data}>{dataBR(x.data)}</time></>}</span><span aria-hidden="true" className="p6-exame-laudo-seta shrink-0">⌄</span></summary>
-  <div className="space-y-2 px-2 pb-2"><p className="whitespace-pre-wrap break-words text-sm">{x.laudo}</p><div className="flex justify-end gap-2"><button type="button" className="p6-acao-excluir rounded border border-red-500/50 px-2 py-1 text-xs text-red-700" onClick={()=>{if(!window.confirm('Excluir este exame de imagem?'))return;if(editId===x.id)limpar();update(st=>({...st,examesImagem:(st.examesImagem||[]).filter(a=>a.id!==x.id),p6Pendencias:(st.p6Pendencias||[]).filter(p=>p.id!=='imagem:'+x.id)}))}}>Excluir</button><button type="button" className="p6-acao-azul rounded border px-2 py-1 text-xs" onClick={()=>editar(x)}>Editar</button></div></div></details>):<p className="text-sm text-muted-foreground">Nenhum exame com laudo salvo.</p>}</div>
+  {!exames.length&&<p className="text-sm text-muted-foreground">Nenhum exame com laudo salvo.</p>}
  </div>
 }
-
-
