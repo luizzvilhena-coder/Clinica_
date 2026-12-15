@@ -79,4 +79,26 @@
     border-color: #ef919b !important;
     color: #ffd0d0 !important;
   }
+
+  /* Preserva o espaço de cada ação no cabeçalho e o centro dos botões. */
+  [data-p6-janela-resumo] > .p6-editor-card-painel > header > .p6-janela-acoes > button {
+    transform-origin: center;
+    transform: scale(.95, .85);
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+
+  [data-p6-janela-resumo] > .p6-editor-card-painel > header > .p6-janela-acoes > button:not([data-p6-x]) {
+    font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif !important;
+    font-size: calc(var(--p6-ui-body, .75rem) * var(--p6-fator-fonte, 1) / var(--p6-janela-escala, 1)) !important;
+    font-weight: 600 !important;
+    line-height: 1.25 !important;
+    white-space: nowrap !important;
+  }
+  /* Mantém a proporção original das letras dentro do botão reduzido. */
+  [data-p6-janela-resumo] > .p6-editor-card-painel > header > .p6-janela-acoes > button > span {
+    font: inherit !important;
+    transform: scale(calc(1 / .95), calc(1 / .85));
+  }
 }
