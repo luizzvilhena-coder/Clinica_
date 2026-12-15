@@ -1,4 +1,3 @@
-import {alinharAcoesDireitaP6} from '../form'
 import {useState} from 'react'
 import {InclusaoRegistroP6} from '../inclusao-registro-p6'
 import {imagensPorDataP6,FaixaPreviasP6,PreviaRegistroP6} from '../previas-registros-p6'
@@ -94,7 +93,7 @@ export function ExamesImagem({s,update,confirmarSalvamento,hoje}:SectionProps){
    {(tipo==='TC'||tipo==='RM')&&<label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={contraste} onChange={e=>setContraste(e.target.checked)}/> Com contraste</label>}
    {tipo==='Outro'&&<label className="block text-xs font-semibold">Qual exame?<input aria-label="Nome do exame" value={outro} onChange={e=>setOutro(e.target.value)} className="mt-1 w-full rounded border bg-background p-2" placeholder="Escreva o exame"/></label>}
    <label className="block text-xs font-semibold">Laudo<textarea aria-label="Laudo" value={laudo} onChange={e=>setLaudo(e.target.value)} rows={5} className="mt-1 w-full rounded border bg-background p-2" placeholder="Descreva o laudo do exame"/></label>
-   <div ref={editId?undefined:alinharAcoesDireitaP6} className={editId?"p6-especialista-acoes ml-auto flex flex-wrap items-center justify-end gap-2":"p6-imagem-salvar-acoes flex justify-end gap-2"}>
+   <div className="p6-acoes-registro">
     {editId&&<button type="button" className="p6-acao-excluir rounded border border-red-500/50 px-3 py-2 text-sm text-red-700" onClick={excluir}>Excluir</button>}
     <button type="button" className="rounded border px-3 py-2 text-sm" onClick={limpar}>Cancelar</button><button type="button" disabled={!podeSalvar} className="rounded bg-primary px-3 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50" onClick={salvar}>{editId?'Salvar alterações':'Salvar exame'}</button></div>
   </div>}

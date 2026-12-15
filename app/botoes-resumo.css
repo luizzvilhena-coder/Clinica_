@@ -102,3 +102,73 @@
     transform: scale(calc(1 / .95), calc(1 / .85));
   }
 }
+
+@layer p6-botoes-resumo {
+  /* A margem automática pertence ao grupo, inclusive quando o app marca o botão Salvar. */
+  .p6-acoes-registro {
+    display: flex !important;
+    flex-flow: row wrap !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: .5rem !important;
+    margin-inline: auto 0 !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    grid-column: 1 / -1;
+  }
+  .p6-acoes-registro > button {
+    width: auto !important;
+    min-width: 0 !important;
+    flex: 0 0 auto !important;
+    margin: 0 !important;
+    margin-inline: 0 !important;
+    order: 0 !important;
+    white-space: nowrap !important;
+  }
+  @media (max-width: 767px) {
+    .p6-acoes-registro { gap: .375rem !important; }
+    .p6-acoes-registro > button { padding-inline: .5rem !important; }
+  }
+
+  .p6-registros-resumo > div + div { border-top: 1px solid var(--border); }
+  .p6-registros-resumo .p6-registro-linha {
+    display: grid !important;
+    grid-template-columns: minmax(0,1fr) auto auto !important;
+    align-items: center !important;
+    gap: .45em !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: 2em !important;
+    padding: .3em .2em !important;
+    text-align: left !important;
+    background: transparent !important;
+    color: inherit !important;
+    border: 0 !important;
+    font: inherit !important;
+    cursor: pointer;
+  }
+  .p6-registro-linha > strong, .p6-registro-linha > span {
+    white-space: nowrap !important;
+    font-size: inherit !important;
+    line-height: inherit !important;
+  }
+  .p6-registro-linha > strong {
+    min-width: 0 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  .p6-registro-linha[aria-expanded="true"] > strong {
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere !important;
+    overflow: visible !important;
+  }
+  .p6-registro-linha[aria-expanded="true"] > svg { transform: rotate(180deg); }
+  .p6-registro-inteiro[hidden] { display: none !important; }
+  .p6-registro-inteiro {
+    padding: .25em .3em .6em;
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere !important;
+  }
+}

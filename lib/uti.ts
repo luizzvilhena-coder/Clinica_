@@ -221,7 +221,7 @@ export type LeitoState = {
  camIcu?:Array<{id:string;data:string;turno:string;rass:string;f1:boolean;f2:boolean;f3:boolean;f4?:boolean;resultado:string}>;
   p6Problemas?:Array<{id:string;nome:string;detalhe:string;status:string}>;
   pendenciasAjustesP6?:Record<string,{texto:string;excluida?:boolean}>;
-  p6Pendencias?:Array<{id:string;nome:string;detalhe:string;prazo:string;status:string}>;
+  p6Pendencias?:Array<{id:string;nome:string;detalhe:string;prazo:string;dataCriacao?:string;status:string}>;
   condutasEditadas?:Record<string,string>;
   p6Integracoes?: { controlesHoras?:string; culturasAtb?:string; revisaoSedacao?:string; acessoHd?:string; hdData?:string; hdStatus?:string; evacData?:string; dispositivos?: Array<{id:string;nome:string;data:string;local:string;debito:string;debitoHoras?:string;aspecto:string;revisao:string;justificativa:string;retirado?:string}>; viaUrinaria?:string;padraoUrinario?:string;aspectoUrinario?:string;diureseMl?:string;diureseHoras?:string;choque?:string;metaPam?:string;lactatoAnterior?:string;extremidades?:string;reavaliarPerfusao?:string;rassMeta?:string;indicacaoProfunda?:string;despertar?:string;tre?:string;resultadoTre?:string;viaAereaPosTre?:string;atbRevisoes?:Record<string,{culturas:string;conduta:string;duracao:string;renal:string;justificativa:string}>; atbEscalonamentos?:Record<string,{decisao:'Sim'|'Não';adicionados:string[]}> }
   desfecho: Desfecho
