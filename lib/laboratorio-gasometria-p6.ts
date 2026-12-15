@@ -1,5 +1,6 @@
 import {separarExameResultadoCatalogoP6} from './catalogo-importacao-laboratorio-p6'
-import {LAB_FIELDS,ehMetodoLaboratorialP6,compararColetasLabP6,separarLaboratoriosPorData,parseLabText,type LabExtraValue,type LabField,type LabImportBlock} from './lab-history'
+import {mesmoConteudo} from './confirmar-salvamento'
+import {agruparPaineisLabP6,valoresDaColetaP6,type LabSnapshot,LAB_FIELDS,ehMetodoLaboratorialP6,compararColetasLabP6,separarLaboratoriosPorData,parseLabText,type LabExtraValue,type LabField,type LabImportBlock} from './lab-history'
 import {lerGasometria,separarGasometrias,atualizarGasometrias,type GasometriaImportada} from './gasometria'
 import {type TrechoRevisaoLabP6,CAMPOS_HEMOGRAMA,campoExato,desdobrarMedidas,extrairLaudoPontilhado} from './laudo-laboratorio-pontilhado'
 import type {LeitoState} from './uti'
@@ -118,19 +119,72 @@ export function temResultadosLabGasoP6(b:BlocoLabGasoP6){return Object.keys(b.va
 export function datasLabGasoValidasP6(b:BlocoLabGasoP6){
  const d=new Date(b.date+'T00:00:00Z');return /^\d{4}-\d{2}-\d{2}$/.test(b.date)&&(!b.horaColeta||/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(b.horaColeta))&&Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===b.date&&!b.gasometrias?.some(g=>g.data&&g.data!==b.date)
 }
+// Manter os painéis originais permite confirmar cada envio e repetir uma gravação
+// ou editar um único painel sem apagar os demais exames da coleta.
+const paineisDe=(item:LabSnapshot)=>item.partesColeta?.length?item.partesColeta:[item]
+function consolidarColeta(partes:LabSnapshot[]):LabSnapshot{
+ if(partes.length===1)return partes[0]
+ const partesColeta=partes.flatMap(paineisDe)
+ const date=partes[0].date
+ const horaColeta=partes.find(p=>p.horaColeta)?.horaColeta||''
+ const values=valoresDaColetaP6(partes)
+ const prefixo=date.split('-').reverse().join('/')+(horaColeta?' ('+horaColeta+')':'')+': '
+ // Preservar rótulos, observações e a escolha de detalhes feita na revisão.
+ const texto=partesColeta.map(p=>(p.text?.trim()||textoResumoLabGasoP6(p,true)).replace(formatoColeta,'$4')).filter(Boolean).join(' / ')
+ return {id:partesColeta.find(p=>p.id)?.id,date,horaColeta,values,text:prefixo+texto,partesColeta}
+}
+
+// A consulta de registros legados não grava nem apaga dados do prontuário.
+export function linhasHistoricoLabP6(historico:LabSnapshot[]){
+ return agruparPaineisLabP6(historico,'historico').map(origens=>({item:consolidarColeta(origens),origens}))
+  .sort((a,b)=>compararColetasLabP6(b.item,a.item))
+}
+
+export function excluirLinhaLabP6(historico:LabSnapshot[],origens:LabSnapshot[]){
+ // Se outra edição mudou algum dos painéis durante a confirmação, preservar a coleta.
+ const indices=new Set<number>()
+ for(const origem of origens){
+  const i=historico.findIndex((x,j)=>!indices.has(j)&&x.id===origem.id&&mesmoConteudo(x,origem))
+  if(i<0)return historico
+  indices.add(i)
+ }
+ return historico.filter((_,i)=>!indices.has(i))
+}
+
+function salvarPaineis(historico:LabSnapshot[],novos:Map<string,LabSnapshot>){
+ const alterados=new Set(novos.keys())
+ const anteriores=historico.flatMap(item=>{
+  const paineis=paineisDe(item)
+  if(!paineis.some(p=>p.id&&alterados.has(p.id)))return [item]
+  const atualizados=paineis.map(p=>{
+   if(!p.id||!novos.has(p.id))return p
+   const novo=novos.get(p.id)!
+   novos.delete(p.id)
+   return novo
+  })
+  return agruparPaineisLabP6(atualizados,'historico').map(consolidarColeta)
+ })
+ // Considerar todos os horários do lote antes de associar painéis sem hora.
+ // Só consolidar fisicamente as coletas que receberam resultados nesta gravação.
+ return agruparPaineisLabP6([...novos.values()].reverse().concat(anteriores),'historico')
+  .flatMap(grupo=>grupo.some(item=>paineisDe(item).some(p=>p.id&&alterados.has(p.id)))?[consolidarColeta(grupo)]:grupo)
+  .sort((a,b)=>a.date.localeCompare(b.date)||compararColetasLabP6(b,a))
+}
+
 export function salvarLabGasoP6(s:LeitoState,blocos:BlocoLabGasoP6[]){
  let st=s
+ const novos=new Map<string,LabSnapshot>()
  for(const b of blocos){
   if(!datasLabGasoValidasP6(b)||!temResultadosLabGasoP6(b))continue
   if(Object.keys(b.values).length){
-   // Each confirmed collection has its own ID, including collections on the same day.
-   st={...st,labHistory:[{id:b.id,date:b.date,horaColeta:b.horaColeta,dataLiberacao:b.dataLiberacao,horaLiberacao:b.horaLiberacao,text:b.text,values:b.values},...(st.labHistory||[]).filter(x=>x.id!==b.id)].sort((a,b)=>a.date.localeCompare(b.date)||compararColetasLabP6(b,a))}
+   novos.set(b.id,{id:b.id,date:b.date,horaColeta:b.horaColeta,dataLiberacao:b.dataLiberacao,horaLiberacao:b.horaLiberacao,text:b.text,values:b.values})
   }
   st=atualizarGasometrias(st,(b.gasometrias||[]).map((g,i)=>({...g,id:g.id||b.id+':gaso:'+i,data:b.date,horaColeta:b.horaColeta,dataLiberacao:b.dataLiberacao,horaLiberacao:b.horaLiberacao})))
  }
- return st
+ return novos.size?{...st,labHistory:salvarPaineis(st.labHistory||[],novos)}:st
 }
 export function labGasoSalvoP6(s:LeitoState,b:BlocoLabGasoP6){
- const lab=s.labHistory?.find(x=>x.id===b.id)
- return (!Object.keys(b.values).length||!!lab&&lab.date===b.date&&(lab.horaColeta||'')===(b.horaColeta||'')&&Object.entries(b.values).every(([k,v])=>k==='outrosExames'?(b.values.outrosExames||[]).every(e=>lab.values.outrosExames?.some(x=>x.nome===e.nome&&x.valor===e.valor)):lab.values[k as keyof typeof lab.values]===v))&&(b.gasometrias||[]).every((g,i)=>s.gasometriasP6?.some(x=>x.id===(g.id||b.id+':gaso:'+i)&&x.data===b.date&&(x.horaColeta||'')===(b.horaColeta||'')&&x.tipo===g.tipo&&JSON.stringify(x.valores)===JSON.stringify(g.valores)&&JSON.stringify(x.complementares)===JSON.stringify(g.complementares)))
+ const lab=s.labHistory?.find(x=>paineisDe(x).some(p=>p.id===b.id))
+ const origem=lab&&paineisDe(lab).find(p=>p.id===b.id)
+ return (!Object.keys(b.values).length||!!lab&&!!origem&&lab.date===b.date&&origem.date===b.date&&(origem.horaColeta||'')===(b.horaColeta||'')&&(!b.horaColeta||lab.horaColeta===b.horaColeta)&&Object.entries(b.values).every(([k,v])=>k==='outrosExames'?(b.values.outrosExames||[]).every(e=>lab.values.outrosExames?.some(x=>x.nome===e.nome&&x.valor===e.valor)):lab.values[k as keyof typeof lab.values]===v))&&(b.gasometrias||[]).every((g,i)=>s.gasometriasP6?.some(x=>x.id===(g.id||b.id+':gaso:'+i)&&x.data===b.date&&(x.horaColeta||'')===(b.horaColeta||'')&&x.tipo===g.tipo&&JSON.stringify(x.valores)===JSON.stringify(g.valores)&&JSON.stringify(x.complementares)===JSON.stringify(g.complementares)))
 }

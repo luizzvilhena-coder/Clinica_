@@ -91,10 +91,62 @@ export type LabField = typeof LAB_FIELDS[number][0]
 export type LabExtraValue = { nome:string; valor:string }
 export type LabValues = Partial<Record<LabField,string>> & { outrosExames?:LabExtraValue[]; observacaoHemograma?:string }
 export type HorariosLaboratorioP6 = {horaColeta?:string;dataLiberacao?:string;horaLiberacao?:string}
-export type LabSnapshot = HorariosLaboratorioP6 & { id?:string; date:string; values:LabValues; text:string }
+type PainelLab = HorariosLaboratorioP6 & { id?:string; date:string; values:LabValues; text:string }
+export type LabSnapshot = PainelLab & { partesColeta?:PainelLab[] }
 
 export type LabImportBlock = HorariosLaboratorioP6 & { id:string; date:string; text:string; values:LabValues }
 export const compararColetasLabP6=(a:{date:string;horaColeta?:string},b:{date:string;horaColeta?:string})=>a.date.localeCompare(b.date)||(a.horaColeta&&b.horaColeta?a.horaColeta.localeCompare(b.horaColeta):0)
+
+// Um horário ausente só pode acompanhar um único horário de coleta da data.
+// Na colagem, uma página sem data pode herdar a data única do laudo. No histórico, nunca.
+export function agruparPaineisLabP6<T extends PainelLab & {gasometrias?:unknown[]}>(itens:T[],origem:'colagem'|'historico'){
+  const datas=new Set(itens.map(b=>b.date).filter(Boolean))
+  const dataUnica=origem==='colagem'&&datas.size===1?[...datas][0]:''
+  const horas=new Map<string,Set<string>>()
+  for(const b of itens){
+    const data=b.date||dataUnica
+    if(!horas.has(data))horas.set(data,new Set())
+    if(b.horaColeta)horas.get(data)!.add(b.horaColeta)
+  }
+  const grupos=new Map<string,T[]>()
+  itens.forEach((b,i)=>{
+    const data=b.date||dataUnica
+    const horarios=horas.get(data)!
+    const hora=b.horaColeta||(horarios.size===1?[...horarios][0]:'')
+    const ambiguo=(!data&&(origem==='historico'||datas.size>1))||(!hora&&horarios.size>1)
+    const chave=ambiguo?'isolado:'+i:data+'|'+hora
+    const grupo=grupos.get(chave)||[]
+    grupo.push(b)
+    grupos.set(chave,grupo)
+  })
+  const saida:T[][]=[]
+  for(const partes of grupos.values()){
+    // Dois controles do mesmo exame, mesmo com valor igual, não se sobrescrevem.
+    const vistos=new Set<string>()
+    const repetido=partes.length>1&&partes.some(b=>{
+      const chaves=Object.entries(b.values||{}).filter(([k,v])=>k!=='outrosExames'&&String(v??'').trim()).map(([k])=>k)
+      for(const e of b.values?.outrosExames||[])chaves.push('extra:'+e.nome.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase())
+      if(b.gasometrias?.length)chaves.push('gasometria')
+      if(!chaves.length&&origem==='historico')return true
+      if(chaves.some(k=>vistos.has(k)))return true
+      chaves.forEach(k=>vistos.add(k))
+      return false
+    })
+    if(repetido)for(const b of partes)saida.push([b])
+    else saida.push(partes)
+  }
+  return saida
+}
+
+export function valoresDaColetaP6(partes:PainelLab[]){
+  const values:LabValues={}
+  for(const b of partes){
+    const {outrosExames,...campos}=b.values
+    for(const [k,v] of Object.entries(campos))if(String(v??'').trim())values[k as keyof typeof campos]=v
+    if(outrosExames?.length)(values.outrosExames??=[]).push(...outrosExames)
+  }
+  return values
+}
 
 const detalhesHemograma = new Set<LabField>([
   'hemacias','neutrofilos','linfocitos','monocitos','eosinofilos','basofilos','bastonetes','vcm','hcm','chcm','rdw','vpm','pdw',

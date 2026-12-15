@@ -3,16 +3,15 @@ import {InclusaoRegistroP6} from '../inclusao-registro-p6'
 import {FaixaCartoesP6} from '../faixa-cartoes-p6'
 import {LaboratorioManualRapidoP6} from '../laboratorio-manual-rapido-p6'
 import { Clock } from 'lucide-react'
-import { useEffect,useRef,useState } from 'react'
+import { useEffect,useMemo,useRef,useState } from 'react'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 import {juntarColetaRevisadaP6} from '@/lib/importacao-laboratorio-local-p6'
 import {ConferenciaLaboratorioP6} from '../conferencia-laboratorio-p6'
 import {lerLaboratorioComIAP6} from '@/lib/laboratorio-ia-cliente-p6'
 import {useDicionarioClinicoP6} from '@/lib/dicionario-clinico-cliente-p6'
 import {aplicarAliasesLaboratorioP6,catalogoCadastroP6,canonicoCadastroP6,chaveCadastroP6} from '@/lib/dicionario-clinico-p6'
-import {lerBlocoLabGasoP6,temResultadosLabGasoP6,datasLabGasoValidasP6,salvarLabGasoP6,labGasoSalvoP6,textoResumoLabGasoP6,type BlocoLabGasoP6} from '@/lib/laboratorio-gasometria-p6'
-import { currentLab, LAB_FIELDS, previousLab,compararColetasLabP6 } from '@/lib/lab-history'
-import { mesmoConteudo } from '@/lib/confirmar-salvamento'
+import {linhasHistoricoLabP6,excluirLinhaLabP6,lerBlocoLabGasoP6,temResultadosLabGasoP6,datasLabGasoValidasP6,salvarLabGasoP6,labGasoSalvoP6,textoResumoLabGasoP6,type BlocoLabGasoP6} from '@/lib/laboratorio-gasometria-p6'
+import { currentLab, LAB_FIELDS, previousLab } from '@/lib/lab-history'
 import { formatarTextoImportado } from '@/lib/formatar-texto-importado'
 import { hbBaixa, CULTURAS, PATOGENOS, type LeitoState, type ColetaCulturaP6, type Cultura } from '@/lib/uti'
 import { AutoCompleteInput, Checkbox, Field, Grid, Result, Section, SelectInput, TextArea, TextInput, YesNo } from '../form'
@@ -66,6 +65,9 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
   const [culturaPersonalizada,setCulturaPersonalizada] = useState('')
   const valores=currentLab(s)
   const historico=s.labHistory||[]
+  const linhas=useMemo(()=>linhasHistoricoLabP6(s.labHistory||[]),[s.labHistory])
+  const colunas=LAB_FIELDS.filter(([key])=>valores[key]||linhas.some(({item})=>item.values[key]))
+  const temOutros=Boolean(valores.outrosExames?.length||linhas.some(({item})=>item.values.outrosExames?.length))
   // Registros antigos guardavam o mesmo texto salvo no campo de importação.
   // Mostrar apenas rascunhos novos sem alterar o histórico clínico persistido.
   const textoImportacao=historico.some(item=>item.text?.trim()&&item.text.trim()===s.outrosLaboratorios?.trim())?'':s.outrosLaboratorios||''
@@ -241,7 +243,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
             <span>Se os resultados forem da mesma coleta, reúna-os e confira o horário.</span>
             <button type="button" disabled={salvando} className="rounded border px-3 py-2 font-semibold" onClick={()=>{
               setBlocosImportados([paraRevisao(coletaReunida)])
-              setAviso('Confira a data e os resultados antes de salvar. O horário ficou em branco.')
+              setAviso('Confira a data e os resultados antes de salvar.'+(coletaReunida.horaColeta?'':' O horário ficou em branco.'))
             }}>Reunir em uma coleta</button>
           </div>}
           {blocosImportados.map((bloco,i)=><article key={bloco.id} className="space-y-2 rounded border bg-muted/20 p-2">
@@ -266,7 +268,28 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
           <strong className="min-w-0 text-sm text-primary">Laboratórios recentes</strong>
           <button type="button" className={'rounded-md border px-3 py-2 text-sm font-bold '+(mostrarHistorico?'border-red-600 bg-red-600 text-white':'border-emerald-600 bg-emerald-600 text-white')} onClick={()=>setMostrarHistorico(v=>!v)}><Clock aria-hidden="true" className="p6-historico-icone"/>{mostrarHistorico?'Fechar histórico':'Abrir histórico'}</button>
         </div>
-        {mostrarHistorico&&<div data-p6-frame="none" className="max-h-64 overflow-auto p-2 text-xs">{historico.length?<table className="w-max min-w-full border-collapse text-left text-[11px]"><thead><tr className="sticky top-0 bg-card"><th className="sticky left-0 z-10 border-b bg-card px-2 py-1">Data</th>{LAB_FIELDS.filter(([key])=>Boolean(valores[key])||historico.some(item=>Boolean(item.values[key]))).map(([key,label])=><th key={key} className="border-b px-2 py-1 whitespace-nowrap">{label}</th>) }{Boolean(valores.outrosExames?.length||historico.some(item=>item.values.outrosExames?.length))&&<th className="border-b px-2 py-1 whitespace-nowrap">Outros exames</th>}</tr></thead><tbody>{historico.slice().sort((a,b)=>compararColetasLabP6(b,a)).map(item=><tr key={item.id||item.date} className="border-b"><th className="sticky left-0 bg-card px-2 py-1 whitespace-nowrap">{item.date.split('-').reverse().join('/')}{item.horaColeta?' · '+item.horaColeta:''}<button type="button" disabled={salvando} className="p6-acao-excluir ml-2 rounded border border-red-500/50 px-1.5 py-0.5 text-[10px] text-red-600 disabled:opacity-50" onClick={()=>{if(!window.confirm('Excluir o laboratório de '+item.date.split('-').reverse().join('/')+' deste paciente? As outras coletas, inclusive desta data, serão preservadas.'))return;update(st=>({...st,labHistory:(st.labHistory||[]).filter(x=>item.id?x.id!==item.id:x.id||x.date!==item.date)}));setAviso('Exclusão solicitada. Aguarde a confirmação SALVO NO BANCO.')}}>Excluir</button></th>{LAB_FIELDS.filter(([key])=>Boolean(valores[key])||historico.some(row=>Boolean(row.values[key]))).map(([key])=><td key={key} className="px-2 py-1 whitespace-nowrap">{item.values[key]||'—'}</td>)}{Boolean(valores.outrosExames?.length||historico.some(row=>row.values.outrosExames?.length))&&<td className="max-w-[24rem] whitespace-normal px-2 py-1">{(item.values.outrosExames||[]).map(x=>x.nome+' '+x.valor).join(' · ')||'—'}</td>}</tr>)}</tbody></table>:'Nenhum laboratório salvo neste leito.'}</div>}
+        {mostrarHistorico&&<div data-p6-frame="none" className="max-h-64 overflow-auto p-2 text-xs">{linhas.length?<table className="w-max min-w-full border-collapse text-left text-[11px]">
+          <thead><tr className="sticky top-0 bg-card">
+            <th className="sticky left-0 z-10 border-b bg-card px-2 py-1">Data</th>
+            {colunas.map(([key,label])=><th key={key} className="border-b px-2 py-1 whitespace-nowrap">{label}</th>)}
+            {temOutros&&<th className="border-b px-2 py-1 whitespace-nowrap">Outros exames</th>}
+          </tr></thead>
+          <tbody>{linhas.map(({item,origens},i)=>{
+            const quando=dataBR(item.date)+(item.horaColeta?' · '+item.horaColeta:'')
+            const quantidade=item.partesColeta?.length||1
+            return <tr key={item.id||quando+'-'+i} className="border-b">
+              <th className="sticky left-0 bg-card px-2 py-1 whitespace-nowrap">{quando}
+                <button type="button" disabled={salvando} className="p6-acao-excluir ml-2 rounded border border-red-500/50 px-1.5 py-0.5 text-[10px] text-red-600 disabled:opacity-50" onClick={()=>{
+                  if(!window.confirm('Excluir todos os resultados da coleta de '+quando+' deste paciente? '+(quantidade>1?'A linha reúne '+quantidade+' registros. ':'')+'As outras coletas, inclusive desta data, serão preservadas.'))return
+                  update(st=>({...st,labHistory:excluirLinhaLabP6(st.labHistory||[],origens)}))
+                  setAviso('Exclusão solicitada. Aguarde a confirmação SALVO NO BANCO.')
+                }}>Excluir</button>
+              </th>
+              {colunas.map(([key])=><td key={key} className="px-2 py-1 whitespace-nowrap">{item.values[key]||'—'}</td>)}
+              {temOutros&&<td className="max-w-[24rem] whitespace-normal px-2 py-1">{(item.values.outrosExames||[]).map(x=>x.nome+' '+x.valor).join(' · ')||'—'}</td>}
+            </tr>
+          })}</tbody>
+        </table>:'Nenhum laboratório salvo neste leito.'}</div>}
       </div>
       </>}
     </Section>

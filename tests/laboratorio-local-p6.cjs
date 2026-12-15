@@ -201,3 +201,76 @@ test('a revisão identifica o exame, aceita só o valor informado e não mistura
  assert.equal(tarde.values.potassio,'4,7')
  assert.equal(conferir(tarde).length,0)
 })
+
+// Dados sintéticos com dois painéis sem horário e um com horário.
+const paineisDaColeta=()=>[
+ {id:'coag',date:'2026-04-10',text:'10/04/2026: COAGULOGRAMA: INR 1,05',values:{inr:'1,05'}},
+ {id:'hemo',date:'2026-04-10',text:'10/04/2026: HEMOGRAMA: HB 12,1 / HT 35,8 / LEUCO 8.120 / PLAQ 242.000',values:{hb:'12,1',ht:'35,8',leuco:'8.120',plaquetas:'242.000'}},
+ {id:'bio',date:'2026-04-10',horaColeta:'17:20',text:'10/04/2026 (17:20): BIOQUÍMICA: CR 1,1 / UR 26 / NA 141 / K 4,10',values:{creat:'1,1',ureia:'26',sodio:'141',potassio:'4,10'}}
+]
+const {linhasHistoricoLabP6:linhas,excluirLinhaLabP6:excluir}=load('lib/laboratorio-gasometria-p6')
+const reabrir=s=>JSON.parse(JSON.stringify(s))
+test('Laboratórios recentes exibe uma linha e uma exclusão para três painéis já salvos, sem regravar o histórico',()=>{
+ const React=require('react'),{renderToStaticMarkup}=require('react-dom/server')
+ const {Laboratorio}=load('components/uti/sections/laboratorio')
+ const s={...load('lib/uti').createLeito(),labHistory:paineisDaColeta()}
+ const html=renderToStaticMarkup(React.createElement(Laboratorio,{s,hoje:'2026-04-10',numero:1,parte:'separado',set:()=>{},update:()=>{}}))
+ const tabela=html.match(/<tbody>(.*?)<\/tbody>/s)[1]
+ assert.equal(tabela.match(/<tr\b/g).length,1)
+ assert.equal(tabela.match(/Excluir/g).length,1)
+ assert.ok(tabela.includes('10/04/2026 · 17:20'))
+ for(const b of s.labHistory)for(const v of Object.values(b.values))assert.ok(tabela.includes('>'+v+'<'),v)
+ assert.deepEqual(s.labHistory,paineisDaColeta())
+})
+test('a mesma coleta fica em um registro após colar, salvar tudo, salvar em etapas, reabrir e corrigir um painel',()=>{
+ const paineis=paineisDaColeta()
+ const esperado=Object.assign({},...paineis.map(b=>b.values))
+ const {blocos}=ler(paineis.map(p=>p.text).join('\n'),[],2026)
+ assert.equal(blocos.length,1)
+ assert.equal(blocos[0].horaColeta,'17:20')
+ assert.deepEqual(blocos[0].values,esperado)
+ for(const lotes of [[paineis],paineis.map(p=>[p]),[...paineis].reverse().map(p=>[p])]){
+  let s={labHistory:[]}
+  for(const lote of lotes)s=reabrir(salvar(s,lote))
+  assert.equal(s.labHistory.length,1)
+  const [item]=s.labHistory
+  assert.equal(item.horaColeta,'17:20')
+  assert.equal(item.text.match(/10\/04\/2026/g).length,1)
+  assert.deepEqual(item.values,esperado)
+  for(const p of paineis)assert.ok(labGasoSalvoP6(s,p))
+  const edicao={...paineis[0],values:{inr:'1,02'},text:'INR 1,02'}
+  s=reabrir(salvar(s,[edicao]))
+  assert.equal(s.labHistory.length,1)
+  assert.deepEqual(s.labHistory[0].values,{...esperado,inr:'1,02'})
+  assert.ok(labGasoSalvoP6(s,edicao))
+  assert.ok(!labGasoSalvoP6(s,paineis[0]))
+  assert.equal(s.labHistory[0].partesColeta.length,3)
+ }
+})
+test('não atribui uma hora ambígua, não combina controles repetidos nem altera outras datas',()=>{
+ const [coag,hemo,bio]=paineisDaColeta()
+ const cedo={...hemo,horaColeta:'07:30'}
+ const lotes=[coag,cedo,bio]
+ assert.equal(linhas(lotes).length,3)
+ assert.equal(salvar({},lotes).labHistory.length,3)
+ assert.equal(linhas([hemo,{...hemo,id:'controle'}]).length,2)
+ assert.equal(linhas([hemo,{...hemo,id:'controle',values:{hb:'10'}}]).length,2)
+ assert.equal(linhas([hemo,{...bio,date:'2026-04-11'}]).length,2)
+ const outro={...coag,date:'2026-04-11',id:'outro',text:'INR 1,05'}
+ const s=salvar({labHistory:[hemo,bio]},[outro])
+ assert.equal(s.labHistory.length,3)
+ assert.equal(linhas(s.labHistory).length,2)
+ const junto=salvar(s,[coag])
+ assert.equal(junto.labHistory.length,2)
+ assert.deepEqual(reabrir(junto).labHistory[1],outro)
+})
+test('exclusão só alcança a linha confirmada, inclusive nos históricos sem identificadores',()=>{
+ const origens=paineisDaColeta().map(({id,...resto})=>resto)
+ const outro={...origens[2],horaColeta:'10:00'}
+ const salvo=[...reabrir(origens),outro]
+ assert.deepEqual(excluir(salvo,origens),[outro])
+ assert.equal(excluir(salvo,[{...origens[0],values:{inr:'1,1'}},origens[1]]),salvo)
+ const s=salvar({},paineisDaColeta())
+ const [linha]=linhas(s.labHistory)
+ assert.deepEqual(excluir([...s.labHistory,outro],linha.origens),[outro])
+})

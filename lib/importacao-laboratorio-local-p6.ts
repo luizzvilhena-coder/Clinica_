@@ -1,4 +1,4 @@
-import {LAB_FIELDS,type LabField} from './lab-history'
+import {agruparPaineisLabP6,valoresDaColetaP6,LAB_FIELDS,type LabField} from './lab-history'
 import {CATALOGO_IMPORTACAO_LABORATORIO_P6} from './catalogo-importacao-laboratorio-p6'
 import {aplicarAliasesLaboratorioP6,type AliasClinicoP6} from './dicionario-clinico-p6'
 import {separarLabGasoP6,temResultadosLabGasoP6,textoResumoLabGasoP6,type BlocoLabGasoP6} from './laboratorio-gasometria-p6'
@@ -6,47 +6,14 @@ import {separarLabGasoP6,temResultadosLabGasoP6,textoResumoLabGasoP6,type BlocoL
 // Uma seção do laudo não é uma nova coleta. A data e o horário só podem
 // completar trechos da mesma colagem quando há um único destino possível.
 function reunirColetas(blocos:BlocoLabGasoP6[]){
- const datas=new Set(blocos.map(b=>b.date).filter(Boolean))
- const dataUnica=datas.size===1?[...datas][0]:''
- const horas=new Map<string,Set<string>>()
- for(const b of blocos){
-  const data=b.date||dataUnica
-  if(!horas.has(data))horas.set(data,new Set())
-  if(b.horaColeta)horas.get(data)!.add(b.horaColeta)
- }
- const grupos=new Map<string,BlocoLabGasoP6[]>()
- for(const b of blocos){
-  const data=b.date||dataUnica
-  const horarios=horas.get(data)!
-  const hora=b.horaColeta||(horarios.size===1?[...horarios][0]:'')
-  const ambiguo=(!data&&datas.size>1)||(!hora&&horarios.size>1)
-  const chave=ambiguo?b.id:data+'|'+hora
-  const grupo=grupos.get(chave)||[]
-  grupo.push(b)
-  grupos.set(chave,grupo)
- }
- return [...grupos.values()].flatMap(partes=>{
+ return agruparPaineisLabP6(blocos,'colagem').flatMap(partes=>{
   if(partes.length===1)return partes
-  // Não sobrescrever dois controles do mesmo exame, mesmo sem horário.
-  const vistos=new Set<string>()
-  for(const b of partes){
-   const chaves=Object.keys(b.values).filter(c=>c!=='outrosExames')
-   for(const e of b.values.outrosExames||[])chaves.push('extra:'+e.nome.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase())
-   if(b.gasometrias?.length)chaves.push('gasometria')
-   for(const chave of chaves){
-    if(vistos.has(chave))return partes
-    vistos.add(chave)
-   }
-  }
   const date=partes.find(b=>b.date)?.date||''
   const horaColeta=partes.find(b=>b.horaColeta)?.horaColeta||''
-  const unico:BlocoLabGasoP6={...partes[0],date,horaColeta,values:{},rotulos:{},pendencias:[...new Set(partes.flatMap(b=>b.pendencias||[]))]}
+  const unico:BlocoLabGasoP6={...partes[0],date,horaColeta,values:valoresDaColetaP6(partes),rotulos:{},pendencias:[...new Set(partes.flatMap(b=>b.pendencias||[]))]}
   const trechos=partes.flatMap(b=>b.trechosRevisao||[])
   if(trechos.length)unico.trechosRevisao=trechos
   for(const b of partes){
-   const {outrosExames,...valores}=b.values
-   Object.assign(unico.values,valores)
-   if(outrosExames?.length)(unico.values.outrosExames??=[]).push(...outrosExames)
    Object.assign(unico.rotulos!,b.rotulos)
    if(b.gasometrias?.length)unico.gasometrias=b.gasometrias.map(g=>({...g,data:date,horaColeta}))
   }
@@ -60,7 +27,8 @@ function reunirColetas(blocos:BlocoLabGasoP6[]){
 export function juntarColetaRevisadaP6(blocos:BlocoLabGasoP6[]){
  if(blocos.length<2||blocos.some(b=>b.gasometrias?.length||!temResultadosLabGasoP6(b)))return
  if(new Set(blocos.map(b=>b.date).filter(Boolean)).size!==1)return
- const reunidos=reunirColetas(blocos.map(b=>({...b,horaColeta:''})))
+ const horas=new Set(blocos.map(b=>b.horaColeta).filter(Boolean))
+ const reunidos=reunirColetas(horas.size>1?blocos.map(b=>({...b,horaColeta:''})):blocos)
  return reunidos.length===1?reunidos[0]:undefined
 }
 
