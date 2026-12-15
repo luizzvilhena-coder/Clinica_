@@ -1,3 +1,4 @@
+import {mesmoConteudo} from './confirmar-salvamento'
 import {preservarRegistrosMedicosP6} from './preservar-registros-medicos-p6'
 import {NextResponse} from 'next/server'
 import {supabaseServer} from '@/lib/supabase-server'
@@ -47,11 +48,11 @@ export async function leitoExtra(req:Request,setor:string){
   if(!Number.isInteger(numero)||numero<1||numero>10||!dados||typeof dados!=='object'||!Number.isInteger(versao)||versao<0)return NextResponse.json({error:'Dados inválidos'},{status:400})
   if(geracao!==g)return NextResponse.json({error:'painel_atualizado',geracao:g},{status:410})
   if(versao>0){const anterior=await db.from(table).select('dados').eq('setor',setor).eq('numero',numero).eq('versao',versao).maybeSingle();if(anterior.error)throw anterior.error;if(anterior.data?.dados)dados=preservarRegistrosMedicosP6(anterior.data.dados,dados)}
-  const r=versao===0?await db.from(table).insert({setor,numero,dados,saved_at:Number(savedAt)||Date.now(),versao:1}).select('versao,updated_at').maybeSingle():await db.from(table).update({dados,saved_at:Number(savedAt)||Date.now(),versao:versao+1,updated_at:new Date().toISOString()}).eq('setor',setor).eq('numero',numero).eq('versao',versao).select('versao,updated_at').maybeSingle()
+  const r=versao===0?await db.from(table).insert({setor,numero,dados,saved_at:Number(savedAt)||Date.now(),versao:1}).select('versao,updated_at,dados').maybeSingle():await db.from(table).update({dados,saved_at:Number(savedAt)||Date.now(),versao:versao+1,updated_at:new Date().toISOString()}).eq('setor',setor).eq('numero',numero).eq('versao',versao).select('versao,updated_at,dados').maybeSingle()
   if(r.error)return NextResponse.json({error:r.error.code==='23505'?'conflito':r.error.message},{status:r.error.code==='23505'?409:500})
   if(!r.data)return NextResponse.json({error:'conflito'},{status:409})
   let historicoSincronizado=true;try{await archive(db,setor,numero,dados)}catch{historicoSincronizado=false}
-  return resp({ok:true,versao:r.data.versao,updated_at:r.data.updated_at,geracao:g,historicoSincronizado})
+  return resp({ok:true,versao:r.data.versao,updated_at:r.data.updated_at,geracao:g,historicoSincronizado,conteudoConfirmado:mesmoConteudo(r.data.dados,corpo.dados)})
  }
  if(req.method==='DELETE'){
   if(url.searchParams.get('todos')==='1')return NextResponse.json({error:'Encerre cada leito individualmente'},{status:400})

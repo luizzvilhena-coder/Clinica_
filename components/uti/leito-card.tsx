@@ -356,7 +356,10 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
   const versionRef = useRef(0)
   const serverSnapshotRef = useRef<LeitoState|null>(null)
   const generationRef = useRef<number|null>(null)
-  const sendingRef = useRef(false)
+  // Uma gravação por leito. Confirmações simultâneas aguardam a mesma resposta.
+  const sendingRef = useRef<Promise<boolean>|null>(null)
+  const reciboRef = useRef<{seq:number;versao:number;geracao:number|null;dados:LeitoState;arquivado:boolean}|null>(null)
+  const leituraConfirmacaoRef = useRef<Promise<{dados?:LeitoState;versao:number;geracao:number}|null>|null>(null)
   const limpandoRef = useRef(false)
   const revisaoLimpezaRef = useRef(0)
   const readyRef = useRef(false)
@@ -371,12 +374,15 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
   const rascunhoIsoladoRef=useRef(false)
   const snapshotIsoladoRef=useRef<{salvoEm:number|null;modificado:number}|null>(null)
 
-  const receberSnapshot = useCallback((remote:{dados?:Partial<LeitoState>|null;versao:number;geracao:number;saved_at?:number|null;updated_at?:string|null}, preservarEdicoes=true) => {
+  const receberSnapshot = useCallback((remote:{dados?:Partial<LeitoState>|null;versao:number;geracao:number;saved_at?:number|null;updated_at?:string|null}, preservarEdicoes=true, retomarAba=false) => {
     const remoto=normalizarLeito(remote.dados)
     const base=serverSnapshotRef.current
     const geracaoInvalida=geracaoInvalidaEdicoesLeitoP6(setor,generationRef.current,versionRef.current,base,Number(remote.geracao),Number(remote.versao),remoto)
+    // Ao retomar uma aba desatualizada, conservar a edição local em resgate
+    // e priorizar o banco somente nos campos alterados nos dois aparelhos.
+    const baseAntiga=retomarAba&&!!base&&dirtyRef.current&&remote.versao>versionRef.current
     const resultado=reconciliarSnapshot(base,stateRef.current,remoto,
-      preservarEdicoes&&dirtyRef.current,geracaoInvalida,cacheRestauradoRef.current)
+      preservarEdicoes&&dirtyRef.current,geracaoInvalida,cacheRestauradoRef.current||baseAntiga)
     const storageKey=(chave:string)=>(setor==='UTI'?'uti-painel:'+chave+'-':'uti-painel:'+setor+':'+chave+'-')+numero
     try{
       if(resultado.resgatar&&leitoOcupado(stateRef.current))localStorage.setItem(storageKey('resgate'),JSON.stringify({dados:stateRef.current,em:Date.now(),motivo:'atualizacao_remota'}))
@@ -436,10 +442,11 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
       const raw=localStorage.getItem((setor==='UTI'?'uti-painel:server-base-':'uti-painel:'+setor+':server-base-')+numero)
       serverSnapshotRef.current=pendingFromPreviousPage?(raw?normalizarLeito(JSON.parse(raw)):null):initialData?normalizarLeito(initialData):null
     }catch{serverSnapshotRef.current=null}
-    const pull=async()=>{
+    const pull=async(retomarAba=false)=>{
       if(cancelled||consultando||limpandoRef.current||sendingRef.current||sincronizacaoEmPausaP6())return
       consultando=true
       const revisao=revisaoLimpezaRef.current
+      const edicaoAoIniciar=editSeqRef.current
       const versaoAoIniciar=versionRef.current,geracaoAoIniciar=generationRef.current
       try{
         const remote=await lerLeitoEmLoteP6(rotaSetor('/api/leito?numero='+numero,setor),numero)
@@ -448,7 +455,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
         const mesmaGeracao=generationRef.current===Number(remote.geracao)
         if(readyRef.current&&mesmaGeracao&&remote.dados&&remote.versao<=versionRef.current&&!mudouPaciente(serverSnapshotRef.current,remote.dados))return
         if(readyRef.current&&mesmaGeracao&&!remote.dados&&remote.versao===versionRef.current&&!dirtyRef.current&&!leitoOcupado(stateRef.current))return
-        receberSnapshot(remote)
+        receberSnapshot(remote,true,retomarAba&&edicaoAoIniciar===editSeqRef.current)
       }catch(e){if(!cancelled&&!sincronizacaoEmPausaP6()&&revisao===revisaoLimpezaRef.current){setSyncErro(e instanceof Error?e.message:'Não foi possível consultar o banco');setSyncStatus('erro')}}
       finally{consultando=false}
     }
@@ -463,7 +470,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
     },3000+numero*80)
     const retomar=()=>{window.clearTimeout(retomarTimer);retomarTimer=window.setTimeout(consultarPeriodico,numero*80)}
     window.addEventListener('uti:retomar-painel',retomar)
-    const onFocus=()=>{if(document.visibilityState==='visible'){void pull()}}
+    const onFocus=()=>{if(document.visibilityState==='visible'){void pull(true)}}
     window.addEventListener('focus',onFocus)
     window.addEventListener('online',onFocus)
     document.addEventListener('visibilitychange',onFocus)
@@ -473,103 +480,112 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
   const sincronizarLeito = useCallback(async (duranteLimpeza=false):Promise<boolean>=>{
     sincronizarCamposTexto()
     if(!dirtyRef.current)return true
-    if(sendingRef.current||limpandoRef.current&&!duranteLimpeza)return false
-    sendingRef.current=true
-    let seq=editSeqRef.current
-    try{
-      const leitura=await fetch(rotaSetor('/api/leito?numero='+numero,setor),{cache:'no-store'})
-      if(!leitura.ok)throw Error('Não foi possível consultar a versão atual do leito ('+leitura.status+')')
-      const remote=await leitura.json()
-      if(!Number.isInteger(Number(remote?.geracao))||!Number.isInteger(Number(remote?.versao)))
-        throw Error('Resposta incompleta do banco; nenhuma substituição realizada.')
-      const versao=Number(remote.versao)
-      const remoto=normalizarLeito(remote.dados)
-      const base=serverSnapshotRef.current
-      if(geracaoInvalidaEdicoesLeitoP6(setor,generationRef.current,versionRef.current,base,Number(remote.geracao),versao,remoto)){
-        receberSnapshot(remote,false)
-        return false
-      }
-      generationRef.current=Number(remote.geracao)
-      if(seq!==editSeqRef.current)return false
-      if((base&&mudouPaciente(base,remote.dados))||(!base&&leitoOcupado(remote.dados))){
-        receberSnapshot(remote,false)
-        return false
-      }
-      if(recuperarSubstituindoRef.current&&leitoOcupado(remote.dados)&&mudouPaciente(stateRef.current,remote.dados))
-        throw Error('Libere o leito ocupado antes de recuperar outro paciente.')
-      if(!recuperarSubstituindoRef.current&&base&&versao!==versionRef.current){
-        const mesclado=mesclarAlteracoesLocais(base,stateRef.current,remoto,cacheRestauradoRef.current)
-        stateRef.current=mesclado
-        if(document.documentElement.dataset.p6ResumoPausado==='true')rascunhoIsoladoRef.current=true
-        else setState(mesclado)
-        seq=++editSeqRef.current
-      }
-      cacheRestauradoRef.current=false
-      versionRef.current=versao
-      serverSnapshotRef.current=remoto
-      readyRef.current=true
-      let snapshot=stateRef.current
-      snapshot=atualizarEvolucaoConfirmadaP6(base||remoto,snapshot,chaveAutorEvolucaoP6(profissional),hoje,dados=>gerarBaseCardsEvolucaoP6(dados,hoje,setor,numero,hospital,!!premium))
-      if(snapshot!==stateRef.current){
-        stateRef.current=snapshot
-        if(document.documentElement.dataset.p6ResumoPausado==='true')rascunhoIsoladoRef.current=true
-        else setState(snapshot)
-      }
-      if(!mesmoConteudo(snapshot.condutas||[],remote.dados?.condutas||[])){
-        snapshot={...snapshot,_edicaoCondutasP6:{nonce:crypto.randomUUID(),contexto:JSON.parse(identidadeCondutas(numero,setor,snapshot))}} as LeitoState
-        stateRef.current=snapshot
-        if(document.documentElement.dataset.p6ResumoPausado==='true')rascunhoIsoladoRef.current=true
-        else setState(snapshot)
-      }
-      const gravacao=await fetch(rotaSetor('/api/leito',setor),{
-        method:'PUT',keepalive:document.visibilityState==='hidden'&&new Blob([JSON.stringify(snapshot)]).size<50000,headers:{'content-type':'application/json'},
-        body:JSON.stringify({numero,dados:snapshot,savedAt:Date.now(),versao,geracao:generationRef.current,hospital,data:hoje,turno})
-      })
-      if(!gravacao.ok){
-        const info=await gravacao.json().catch(()=>({}))
-        if(gravacao.status===409) {
-          // Outro dispositivo gravou antes. Na próxima tentativa, mesclar novamente.
-          setSyncStatus('pendente')
-          throw Error('Conflito de versão com outra aba; tentando novamente sem descartar as alterações.')
+    if(sendingRef.current)return sendingRef.current
+    if(limpandoRef.current&&!duranteLimpeza)return false
+    reciboRef.current=null
+    const enviar=async()=>{
+      let seq=editSeqRef.current
+      try{
+        const leitura=await fetch(rotaSetor('/api/leito?numero='+numero,setor),{cache:'no-store'})
+        if(!leitura.ok)throw Error('Não foi possível consultar a versão atual do leito ('+leitura.status+')')
+        const remote=await leitura.json()
+        if(!Number.isInteger(Number(remote?.geracao))||!Number.isInteger(Number(remote?.versao)))
+          throw Error('Resposta incompleta do banco; nenhuma substituição realizada.')
+        const versao=Number(remote.versao)
+        const remoto=normalizarLeito(remote.dados)
+        const base=serverSnapshotRef.current
+        if(geracaoInvalidaEdicoesLeitoP6(setor,generationRef.current,versionRef.current,base,Number(remote.geracao),versao,remoto)){
+          receberSnapshot(remote,false)
+          return false
         }
-        throw Error(String(info?.error||'Falha ao salvar ('+gravacao.status+')'))
+        generationRef.current=Number(remote.geracao)
+        if(seq!==editSeqRef.current)return false
+        if((base&&mudouPaciente(base,remote.dados))||(!base&&leitoOcupado(remote.dados))){
+          receberSnapshot(remote,false)
+          return false
+        }
+        if(recuperarSubstituindoRef.current&&leitoOcupado(remote.dados)&&mudouPaciente(stateRef.current,remote.dados))
+          throw Error('Libere o leito ocupado antes de recuperar outro paciente.')
+        if(!recuperarSubstituindoRef.current&&base&&versao!==versionRef.current){
+          const mesclado=mesclarAlteracoesLocais(base,stateRef.current,remoto,cacheRestauradoRef.current)
+          stateRef.current=mesclado
+          if(document.documentElement.dataset.p6ResumoPausado==='true')rascunhoIsoladoRef.current=true
+          else setState(mesclado)
+          seq=++editSeqRef.current
+        }
+        cacheRestauradoRef.current=false
+        versionRef.current=versao
+        serverSnapshotRef.current=remoto
+        readyRef.current=true
+        let snapshot=stateRef.current
+        snapshot=atualizarEvolucaoConfirmadaP6(base||remoto,snapshot,chaveAutorEvolucaoP6(profissional),hoje,dados=>gerarBaseCardsEvolucaoP6(dados,hoje,setor,numero,hospital,!!premium))
+        if(snapshot!==stateRef.current){
+          stateRef.current=snapshot
+          if(document.documentElement.dataset.p6ResumoPausado==='true')rascunhoIsoladoRef.current=true
+          else setState(snapshot)
+        }
+        if(!mesmoConteudo(snapshot.condutas||[],remote.dados?.condutas||[])){
+          snapshot={...snapshot,_edicaoCondutasP6:{nonce:crypto.randomUUID(),contexto:JSON.parse(identidadeCondutas(numero,setor,snapshot))}} as LeitoState
+          stateRef.current=snapshot
+          if(document.documentElement.dataset.p6ResumoPausado==='true')rascunhoIsoladoRef.current=true
+          else setState(snapshot)
+        }
+        const body=JSON.stringify({numero,dados:snapshot,savedAt:Date.now(),versao,geracao:generationRef.current,hospital,data:hoje,turno})
+        const gravacao=await fetch(rotaSetor('/api/leito',setor),{
+          method:'PUT',keepalive:document.visibilityState==='hidden'&&new Blob([body]).size<50000,headers:{'content-type':'application/json'},body
+        })
+        if(!gravacao.ok){
+          const info=await gravacao.json().catch(()=>({}))
+          if(gravacao.status===409) {
+            // Outro dispositivo gravou antes. Na próxima tentativa, mesclar novamente.
+            setSyncStatus('pendente')
+            throw Error('Conflito de versão com outra aba; tentando novamente sem descartar as alterações.')
+          }
+          throw Error(String(info?.error||'Falha ao salvar ('+gravacao.status+')'))
+        }
+        const result=await gravacao.json()
+        if(!result?.ok || !Number.isSafeInteger(Number(result.versao)) || Number(result.versao)<=versao)
+          throw Error('O banco não confirmou a gravação.')
+        invalidarLeitosEmLoteP6()
+        versionRef.current=Number(result.versao)
+        const enviado:LeitoState=result.conteudoConfirmado===true?JSON.parse(body).dados:snapshot
+        serverSnapshotRef.current=enviado
+        if(result.conteudoConfirmado===true){
+          reciboRef.current={seq,versao:Number(result.versao),geracao:generationRef.current,dados:enviado,arquivado:result.historicoSincronizado===true}
+        }
+        localStorage.setItem((setor==='UTI'?'uti-painel:server-base-':'uti-painel:'+setor+':server-base-')+numero,JSON.stringify(enviado))
+        const hora=Date.now()
+        window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:stateRef.current,salvoEm:seq===editSeqRef.current?hora:undefined,forcarResumo:true}}))
+        if(document.documentElement.dataset.p6ResumoPausado==='true'){
+          rascunhoIsoladoRef.current=true
+          snapshotIsoladoRef.current={salvoEm:hora,modificado:hora}
+        }else setSavedAt(hora)
+        retryRef.current=0
+        recuperarSubstituindoRef.current=false
+        setSyncErro('')
+        if(seq===editSeqRef.current){
+          dirtyRef.current=false
+          localStorage.removeItem((setor==='UTI'?'uti-painel:pending-':'uti-painel:'+setor+':pending-')+numero)
+          localStorage.setItem((setor==='UTI'?'uti-painel:modified-':'uti-painel:'+setor+':modified-')+numero,String(hora))
+          setSyncStatus('salvo')
+        }else setSyncStatus('pendente')
+        return true
+      }catch(e){
+        const msg=e instanceof Error?e.message:'Erro desconhecido ao gravar'
+        ultimoErroGravacao.current=msg
+        setSyncErro(msg)
+        setSyncStatus('erro')
+        retryRef.current++
+        return false
+      }finally{
+        // Reagendar imediatamente só se houve uma nova edição durante a requisição.
+        // Falhas comuns aguardam a próxima tentativa automática.
+        if(dirtyRef.current && seq!==editSeqRef.current)setModifiedAt(prev=>Math.max(Date.now(),prev+1))
       }
-      const result=await gravacao.json()
-      if(!result?.ok || !Number.isFinite(Number(result.versao)))
-        throw Error('O banco não confirmou a gravação.')
-      invalidarLeitosEmLoteP6()
-      versionRef.current=Number(result.versao)
-      serverSnapshotRef.current=snapshot
-      localStorage.setItem((setor==='UTI'?'uti-painel:server-base-':'uti-painel:'+setor+':server-base-')+numero,JSON.stringify(snapshot))
-      const hora=Date.now()
-      window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:stateRef.current,salvoEm:hora,forcarResumo:true}}))
-      if(document.documentElement.dataset.p6ResumoPausado==='true'){
-        rascunhoIsoladoRef.current=true
-        snapshotIsoladoRef.current={salvoEm:hora,modificado:hora}
-      }else setSavedAt(hora)
-      retryRef.current=0
-      recuperarSubstituindoRef.current=false
-      setSyncErro('')
-      if(seq===editSeqRef.current){
-        dirtyRef.current=false
-        localStorage.removeItem((setor==='UTI'?'uti-painel:pending-':'uti-painel:'+setor+':pending-')+numero)
-        localStorage.setItem((setor==='UTI'?'uti-painel:modified-':'uti-painel:'+setor+':modified-')+numero,String(hora))
-        setSyncStatus('salvo')
-      }else setSyncStatus('pendente')
-      return true
-    }catch(e){
-      const msg=e instanceof Error?e.message:'Erro desconhecido ao gravar'
-      ultimoErroGravacao.current=msg
-      setSyncErro(msg)
-      setSyncStatus('erro')
-      retryRef.current++
-      return false
-    }finally{
-      sendingRef.current=false
-      // Reagendar imediatamente só se houve uma nova edição durante a requisição.
-      // Falhas comuns aguardam a próxima tentativa automática.
-      if(dirtyRef.current && seq!==editSeqRef.current)setModifiedAt(prev=>Math.max(Date.now(),prev+1))
     }
+    const envio=enviar().finally(()=>{sendingRef.current=null})
+    sendingRef.current=envio
+    return envio
   },[numero,hospital,hoje,turno,setor,receberSnapshot,profissional,premium])
 
   useEffect(()=>{
@@ -583,7 +599,14 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
     const localTimer=window.setTimeout(persistirLocal,300)
     const aoSair=()=>{persistirLocal();if(dirtyRef.current)void sincronizarLeito()}
     const aoOcultar=()=>{if(document.visibilityState==='hidden'){persistirLocal();if(dirtyRef.current)void sincronizarLeito()}}
-    const aoDeixarCampo=()=>{queueMicrotask(()=>{if(dirtyRef.current){persistirLocal();void sincronizarLeito()}})}
+    // Um clique em Confirmar também tira o foco do campo. Deixar o clique incluir
+    // seus dados antes de iniciar um segundo envio automático.
+    let timerFoco:number|undefined
+    const aoDeixarCampo=()=>{
+      if(!dirtyRef.current)return
+      window.clearTimeout(timerFoco)
+      timerFoco=window.setTimeout(()=>{if(dirtyRef.current){persistirLocal();void sincronizarLeito()}},120)
+    }
     document.addEventListener('focusout',aoDeixarCampo)
     window.addEventListener('pagehide',aoSair)
     document.addEventListener('visibilitychange',aoOcultar)
@@ -592,6 +615,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
     return()=>{
       window.clearTimeout(localTimer)
       window.clearTimeout(remotoTimer)
+      window.clearTimeout(timerFoco)
       document.removeEventListener('focusout',aoDeixarCampo)
       window.removeEventListener('pagehide',aoSair)
       document.removeEventListener('visibilitychange',aoOcultar)
@@ -616,8 +640,13 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
   const confirmarLeitoNoBanco=useCallback(async ():Promise<boolean>=>{
     const limite=Date.now()+21000
     while(Date.now()<limite){
-      if(dirtyRef.current && readyRef.current && !sendingRef.current)
-        await sincronizarLeito()
+      if((dirtyRef.current&&readyRef.current)||sendingRef.current){
+        const ok=await (sendingRef.current||sincronizarLeito())
+        const recibo=reciboRef.current
+        if(ok&&setor==='UTI'&&recibo?.arquivado&&!dirtyRef.current&&recibo.seq===editSeqRef.current&&
+          recibo.versao===versionRef.current&&recibo.geracao===generationRef.current&&
+          mesmoConteudo(recibo.dados,stateRef.current))return true
+      }
       if(readyRef.current && !dirtyRef.current && !sendingRef.current){
         try{
           const response=await fetch(rotaSetor('/api/leito?numero='+numero,setor),{cache:'no-store'})
@@ -739,17 +768,31 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
     return()=>window.removeEventListener('uti:salvar-tudo',listener)
   },[numero,confirmarLeitoNoBanco,adicionarJustificativa])
   const confirmarSalvamento = useCallback(async (confere:(dados:LeitoState)=>boolean):Promise<boolean>=>{
-    if(somenteLeitura)return false
-    const limite=Date.now()+18000
-    while(Date.now()<limite){
-      if(dirtyRef.current && !sendingRef.current)await sincronizarLeito()
-      try{
-        const resposta=await fetch(rotaSetor('/api/leito?numero='+numero,setor),{cache:'no-store'})
-        if(resposta.ok){
-          const banco=await resposta.json()
-          if(banco?.dados && confere(banco.dados as LeitoState))return true
-        }
-      }catch{}
+    if(somenteLeitura||limpandoRef.current)return false
+    sincronizarCamposTexto()
+    const solicitado=editSeqRef.current,limite=Date.now()+18000
+    const paciente=identidadeCondutas(numero,setor,stateRef.current)
+    const mesmoLeito=()=>!limpandoRef.current&&identidadeCondutas(numero,setor,stateRef.current)===paciente
+    const corresponde=(dados?:LeitoState)=>!!dados&&identidadeCondutas(numero,setor,dados)===paciente&&confere(dados)
+    while(Date.now()<limite&&mesmoLeito()){
+      if(dirtyRef.current||sendingRef.current){
+        const seq=editSeqRef.current
+        const ok=await (sendingRef.current||sincronizarLeito())
+        if(!mesmoLeito())return false
+        const recibo=reciboRef.current
+        if(ok&&recibo&&recibo.seq>=solicitado&&recibo.versao===versionRef.current&&
+          recibo.geracao===generationRef.current&&corresponde(recibo.dados))return true
+        // Quem clicou durante o envio anterior não precisa esperar o próximo temporizador.
+        if(dirtyRef.current&&(ok||sendingRef.current||seq!==editSeqRef.current))continue
+      }
+      // API antiga, gravação sem comprovação ou dados já salvos: conferir diretamente no banco.
+      if(!leituraConfirmacaoRef.current){
+        leituraConfirmacaoRef.current=fetch(rotaSetor('/api/leito?numero='+numero,setor),{cache:'no-store'})
+          .then(r=>r.ok?r.json():null).catch(()=>null).finally(()=>{leituraConfirmacaoRef.current=null})
+      }
+      const banco=await leituraConfirmacaoRef.current
+      if(!mesmoLeito())return false
+      if(banco&&Number(banco.versao)>=versionRef.current&&Number(banco.geracao)===generationRef.current&&corresponde(banco.dados))return true
       await new Promise<void>(resolve=>window.setTimeout(resolve,600))
     }
     return false

@@ -47,13 +47,19 @@ async function testarLotes(){
 const fonte=fs.readFileSync('components/uti/leito-card.tsx','utf8')
 const inicio=fonte.indexOf('  const sincronizarLeito = useCallback('),fim=fonte.indexOf('\n  useEffect(()=>{',inicio)
 assert.ok(inicio>0&&fim>inicio)
-const codigo=ts.transpileModule(fonte.slice(inicio,fim)+';globalThis.sincronizar=sincronizarLeito',{compilerOptions:{target:99}}).outputText
+const inicioConfirmar=fonte.indexOf('  const confirmarSalvamento = useCallback(')
+const fimConfirmar=fonte.indexOf('\n  useEffect(',inicioConfirmar)
+assert.ok(inicioConfirmar>0&&fimConfirmar>inicioConfirmar)
+const codigo=ts.transpileModule(fonte.slice(inicio,fim)+fonte.slice(inicioConfirmar,fimConfirmar)+';globalThis.sincronizar=sincronizarLeito;globalThis.confirmar=confirmarSalvamento',{compilerOptions:{target:99}}).outputText
 function cenario(ajustar=()=>{}){
  const base={nomeCompleto:'PACIENTE',peso:'70',creatinina:'1',condutas:[]}
  const ctx={
   useCallback:fn=>fn,numero:1,setor:'UTI',hospital:'HOSPITAL',hoje:'2026-12-05',turno:'DIURNO',
-  sincronizarCamposTexto(){},rotaSetor:url=>url,
-  dirtyRef:{current:true},sendingRef:{current:false},limpandoRef:{current:false},editSeqRef:{current:1},
+  sincronizarCamposTexto(){},rotaSetor:url=>url,profissional:'TESTE',premium:false,somenteLeitura:false,
+  atualizarEvolucaoConfirmadaP6:(_,st)=>st,chaveAutorEvolucaoP6:()=>'',identidadeCondutas:load('lib/identidade-condutas').identidadeCondutas,
+  reciboRef:{current:null},leituraConfirmacaoRef:{current:null},
+  window:{dispatchEvent(){},setTimeout(fn,ms){agora+=ms;fn()}},CustomEvent:class {},Date,
+  dirtyRef:{current:true},sendingRef:{current:null},limpandoRef:{current:false},editSeqRef:{current:1},
   generationRef:{current:2},versionRef:{current:4},serverSnapshotRef:{current:base},
   cacheRestauradoRef:{current:false},readyRef:{current:true},recuperarSubstituindoRef:{current:false},
   stateRef:{current:{...base,peso:'75'}},rascunhoIsoladoRef:{current:false},snapshotIsoladoRef:{current:null},
@@ -112,7 +118,75 @@ async function testarGravacao(){
  assert.equal(ctx.renderizado,undefined,'Resumo aberto não deve reconstruir o prontuário encoberto')
  assert.equal(ctx.rascunhoIsoladoRef.current,true)
 }
+async function testarConfirmacoes(){
+ const resposta=dados=>({ok:true,json:async()=>dados})
+ let pausa,liberar
+ const aguardar=new Promise(r=>{liberar=r})
+ const iniciou=new Promise(r=>{pausa=r})
+ let consultas=0,versao=4,emCurso=0
+ const ctx=cenario(c=>{
+  let banco=c.serverSnapshotRef.current
+  c.fetch=async(url,opt)=>{
+   if(opt?.method!=='PUT'){consultas++;return resposta({dados:banco,versao,geracao:2})}
+   assert.equal(++emCurso,1,'só um PUT por leito')
+   const corpo=JSON.parse(opt.body)
+   c.puts.push(corpo)
+   if(c.puts.length===1){pausa();await aguardar}
+   assert.equal(corpo.versao,versao)
+   banco=corpo.dados
+   emCurso--
+   return resposta({ok:true,versao:++versao,conteudoConfirmado:true,historicoSincronizado:true})
+  }
+ })
+ let finalizou=false
+ const primeira=ctx.confirmar(d=>d.peso==='75').then(ok=>{finalizou=true;return ok})
+ await Promise.race([iniciou,primeira.then(()=>{throw Error('PUT não iniciado')})])
+ const mesma=ctx.confirmar(d=>d.peso==='75')
+ ctx.stateRef.current={...ctx.stateRef.current,creatinina:'3'}
+ ctx.editSeqRef.current++
+ const segunda=ctx.confirmar(d=>d.creatinina==='3')
+ await Promise.resolve()
+ assert.equal(consultas,1,'sem novas consultas enquanto a primeira gravação está pendente')
+ assert.equal(finalizou,false)
+ liberar()
+ assert.deepEqual(await Promise.all([primeira,mesma,segunda]),[true,true,true])
+ assert.equal(consultas,2,'cada PUT verificado dispensa outra leitura de confirmação')
+ assert.equal(ctx.puts.length,2)
+ assert.equal(ctx.puts[1].dados.peso,'75')
+ assert.equal(ctx.puts[1].dados.creatinina,'3')
+ assert.equal(ctx.dirtyRef.current,false)
+ assert.equal(ctx.status,'salvo')
+ const semRecibo=cenario(c=>{
+  let leituras=0
+  c.fetch=async(url,opt)=>{
+   if(opt?.method==='PUT')return resposta({ok:true,versao:5})
+   c.leituras=++leituras
+   return resposta({dados:leituras===1?c.serverSnapshotRef.current:c.stateRef.current,versao:leituras===1?4:5,geracao:2})
+  }
+ })
+ assert.equal(await semRecibo.confirmar(d=>d.peso==='75'),true)
+ assert.equal(semRecibo.leituras,2,'sem comprovação da API, lê novamente o conteúdo do banco')
+ const offline=cenario(c=>{c.fetch=async()=>{throw Error('offline')}})
+ assert.equal(await offline.confirmar(()=>true),false)
+ assert.equal(offline.dirtyRef.current,true)
+ assert.equal(offline.status,'erro')
+ const troca=cenario(c=>{
+  const fetch=c.fetch
+  c.fetch=async(url,opt)=>{
+   if(opt?.method!=='PUT')return fetch(url,opt)
+   c.stateRef.current={nomeCompleto:'OUTRO'}
+   c.editSeqRef.current++
+   return resposta({ok:true,versao:6,conteudoConfirmado:true})
+  }
+ })
+ assert.equal(await troca.confirmar(()=>true),false,'não notificar sucesso no outro paciente')
+ assert.equal(troca.stateRef.current.nomeCompleto,'OUTRO')
+ const divergente=cenario(c=>{
+  c.fetch=async(url,opt)=>opt?.method==='PUT'?resposta({ok:true,versao:5,conteudoConfirmado:false}):resposta({versao:c.versionRef.current,geracao:2,dados:{nomeCompleto:'PACIENTE',peso:'70'}})
+ })
+ assert.equal(await divergente.confirmar(d=>d.peso==='75'),false,'um PUT sem o valor esperado não basta')
+}
 ;(async()=>{
- try{await testarLotes();await testarGravacao();console.log('OK: consultas agrupadas, setores isolados, pausa ao digitar, falha recuperável e preservação de edições concorrentes.')}
+ try{await testarLotes();await testarGravacao();await testarConfirmacoes();console.log('OK: consultas agrupadas, setores isolados, pausa ao digitar, falha recuperável e preservação de edições concorrentes.')}
  finally{global.fetch=originalFetch;global.document=originalDocument;Date.now=originalNow}
 })().catch(e=>{console.error(e);process.exitCode=1})

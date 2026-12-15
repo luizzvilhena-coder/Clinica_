@@ -384,22 +384,28 @@ type CategoriaPrescricaoP6=typeof categoriasPrescricaoP6[number]
 
 function useEditorLinhasPrescricaoP6(identidade:string){
  const [selecao,setSelecao]=useState<{identidade:string;chave:string}|null>(null)
- const bloqueado=useRef(false)
+ const [envios,setEnvios]=useState<{identidade:string;linhas:string[]}>({identidade,linhas:[]})
  const chave=selecao?.identidade===identidade?selecao.chave:null
+ const enviando=envios.identidade===identidade?envios.linhas:[]
  const abrir=(proxima:string)=>{
-  if(bloqueado.current)return false
+  if(enviando.includes(proxima))return false
   setSelecao({identidade,chave:proxima})
   return true
  }
- const fechar=(linha?:string)=>setSelecao(atual=>linha&&atual?.chave!==linha?atual:null)
+ const fechar=(linha?:string)=>setSelecao(atual=>atual?.identidade!==identidade||linha&&atual.chave!==linha?atual:null)
  const props=(linha:string)=>({
   aberto:chave===linha,
   onAbrir:()=>abrir(linha),
   onFechar:()=>fechar(linha),
+  onEnviando:(valor:boolean)=>setEnvios(atual=>{
+   if(!valor&&atual.identidade!==identidade)return atual
+   const outras=atual.identidade===identidade?atual.linhas.filter(l=>l!==linha):[]
+   return {identidade,linhas:valor?[...outras,linha]:outras}
+  }),
  })
- const bloquear=(valor:boolean)=>{bloqueado.current=valor}
- const inclusao=categoriasPrescricaoP6.find(c=>chave==='base-'+c)
- return {chave,abrir,fechar,props,bloquear,pendentes:inclusao?[inclusao]:[]}
+ // Manter a linha montada até a confirmação, mesmo com outro editor aberto.
+ const pendentes=categoriasPrescricaoP6.filter(c=>chave==='base-'+c||enviando.includes('base-'+c))
+ return {chave,abrir,fechar,props,pendentes}
 }
 
 type EditorLinhasPrescricaoP6=ReturnType<typeof useEditorLinhasPrescricaoP6>
@@ -598,9 +604,9 @@ export function GestaoAntibioticosPrescricaoP6(props:PropsBaseP6){return <Seleto
 function SelecoesAcimaPrescricaoP6({editor,...props}:PropsBaseP6&{editor:EditorLinhasPrescricaoP6}){
  const resolvidas=categoriasPrescricaoP6.filter(c=>editor.chave==='selecao-'+c||(!editor.pendentes.includes(c)&&categoriaResolvidaPrescricaoP6(props.s,c)))
  if(!resolvidas.length)return null
- return <div aria-label="Seleções da prescrição" className="p6-prescricao-selecoes mb-2 space-y-1">{resolvidas.map(c=><LinhaBasePrescricaoP6 key={c} {...props} {...editor.props('selecao-'+c)} onBloquear={editor.bloquear} categoria={c}/>)}</div>
+ return <div aria-label="Seleções da prescrição" className="p6-prescricao-selecoes mb-2 space-y-1">{resolvidas.map(c=><LinhaBasePrescricaoP6 key={c} {...props} {...editor.props('selecao-'+c)} categoria={c}/>)}</div>
 }
-function LinhaBasePrescricaoP6({setor,categoria,numero,s,update,hoje,confirmarSalvamento,aberto,onAbrir,onFechar,onBloquear}:{categoria:CategoriaPrescricaoP6;numero?:number;onBloquear:(valor:boolean)=>void}&PropsBaseP6&ReturnType<EditorLinhasPrescricaoP6['props']>){
+function LinhaBasePrescricaoP6({setor,categoria,numero,s,update,hoje,confirmarSalvamento,aberto,onAbrir,onFechar,onEnviando}:{categoria:CategoriaPrescricaoP6;numero?:number}&PropsBaseP6&ReturnType<EditorLinhasPrescricaoP6['props']>){
  const [rascunho,setRascunho]=useState(s),[ocupado,setOcupado]=useState(false),[erro,setErro]=useState('')
  const base=useRef(s),atual=useRef(s),montado=useRef(true),ocupadoRef=useRef(false)
  const identidade=identidadeCondutas(0,'',s),identidadeAtual=useRef(identidade);identidadeAtual.current=identidade
@@ -610,6 +616,7 @@ function LinhaBasePrescricaoP6({setor,categoria,numero,s,update,hoje,confirmarSa
  const alternar=()=>{
   if(aberto){fechar();return}
   if(!onAbrir())return
+  if(erro&&identidadeCondutas(0,'',base.current)===identidade)return
   base.current=s;atual.current=s;setRascunho(s);setErro('')
  }
  const confirmar=async()=>{
@@ -629,23 +636,25 @@ function LinhaBasePrescricaoP6({setor,categoria,numero,s,update,hoje,confirmarSa
   }
   const inicio=base.current,paciente=identidadeCondutas(0,'',inicio)
   let aplicado:LeitoState|undefined,antes:LeitoState|undefined
-  ocupadoRef.current=true;onBloquear(true);setOcupado(true);setErro('')
+  ocupadoRef.current=true;onEnviando(true);setOcupado(true);setErro('')
   try{
    flushSync(()=>update(st=>{antes=st;aplicado=aplicarSelecaoPendenteP6(inicio,draft,st);return aplicado}))
    if(!aplicado)throw Error('Não foi possível incluir o item. Tente novamente.')
    const esperado=aplicado
    const ok=confirmarSalvamento?await confirmarSalvamento(banco=>selecaoConfirmadaP6(antes!,esperado,banco)):true
-   if(!ok)throw Error('A inclusão não foi confirmada. O que você digitou foi mantido; tente confirmar novamente.')
+   if(!ok)throw Error('Inclusão não confirmada. Abra a linha para conferir o rascunho e tente novamente.')
    if(montado.current&&identidadeAtual.current===paciente)onFechar()
   }catch(e){
    if(aplicado&&antes)update(st=>desfazerSelecaoPendenteP6(antes!,aplicado!,st))
    if(montado.current&&identidadeAtual.current===paciente)setErro(e instanceof Error?e.message:'Falha na inclusão. Os dados digitados foram mantidos.')
-  }finally{ocupadoRef.current=false;onBloquear(false);if(montado.current)setOcupado(false)}
+  }finally{ocupadoRef.current=false;onEnviando(false);if(montado.current)setOcupado(false)}
  }
  const Caixa=numero===undefined?'div':'li'
  return <Caixa className={numero===undefined?'p6-prescricao-item flex min-w-0 flex-wrap items-center gap-1 rounded border p-2':classeCardPrescricao(numero-1)} data-selecao-prescricao={numero===undefined?categoria:undefined} data-inclusao-prescricao={numero===undefined?undefined:categoria}>
   {numero!==undefined&&<span className="w-5 shrink-0 text-right font-semibold tabular-nums">{numero}.</span>}
   <button type="button" disabled={ocupado} aria-expanded={aberto} data-p6-ui-keep="true" className="p6-prescricao-selecao-titulo min-w-0 flex-1 whitespace-pre-wrap break-words text-left text-[10px] font-medium uppercase" onClick={alternar}>{tituloBasePrescricaoP6(s,categoria)}</button>
+  {!aberto&&ocupado&&<span role="status" className="text-xs font-semibold text-primary">Salvando…</span>}
+  {!aberto&&erro&&<p role="alert" className="w-full text-xs text-destructive">{erro}</p>}
   {aberto&&<fieldset disabled={ocupado} data-p6-frame="none" className="w-full min-w-0 border-0 p-0 pt-1">
    {categoria==='atb'?<AntibioticosPorQuantidadePrescricaoP6 setor={setor} s={rascunho} update={mudar}/>:<SeletorBasePrescricaoP6 s={rascunho} set={patch=>mudar(st=>({...st,...patch}))} update={mudar} hoje={hoje} categoria={categoria}/>}
    {erro&&<p role="alert" className="mt-1 text-destructive">{erro}</p>}
@@ -675,6 +684,11 @@ function PrescricaoResumoConteudo({ s, set, update, confirmarSalvamento, hoje, n
   const [editando,setEditando]=useState<string|null>(null)
   const [salvando,setSalvando]=useState(false)
   const [status,setStatus]=useState('')
+  useEffect(()=>{
+    if(status!=='PRESCRIÇÃO SALVA')return
+    const id=window.setTimeout(()=>setStatus(''),2500)
+    return ()=>window.clearTimeout(id)
+  },[status])
   const itens=ordenarPrescricaoSOS(prescricaoVisualAtual(s).filter(item=>item.texto?.trim()),s)
   const linhasBase=organizarLinhasPrescricaoP6(s,itens,editor.pendentes)
 
@@ -710,14 +724,25 @@ function PrescricaoResumoConteudo({ s, set, update, confirmarSalvamento, hoje, n
     return old
   })
   const salvar=async()=>{
-    setSalvando(true);setStatus('SALVANDO...')
-    const ok=await confirmarSalvamento?.(()=>true)
-    setSalvando(false);setStatus(ok===false?'Confira a conexão e tente novamente.':'PRESCRIÇÃO SALVA')
-    window.setTimeout(()=>setStatus(''),2500)
+    if(salvando)return
+    flushSync(sincronizarCamposTexto)
+    const campos=(st:LeitoState)=>({
+      itens:prescricaoVisualAtual(st),manuais:st.prescManualDetalhes,automaticos:st.prescEditadosDetalhes,
+      marcadores:st.prescManualMarcadores,marcadoresAuto:st.prescEditadosMarcadores,
+      antibioticos:st.atbs,ocultos:st.prescOcultos,editados:st.prescEditados
+    })
+    const esperado=campos(estadoExclusaoRef.current)
+    setSalvando(true);setStatus('SALVANDO… VOCÊ PODE CONTINUAR EDITANDO.')
+    try{
+      const ok=await confirmarSalvamento?.(banco=>mesmoConteudo(campos(banco),esperado))
+      const mudou=!mesmoConteudo(campos(estadoExclusaoRef.current),esperado)
+      setStatus(!ok?'SALVAMENTO NÃO CONFIRMADO. CONFIRA A PRESCRIÇÃO E TENTE NOVAMENTE.':mudou?'VERSÃO ANTERIOR SALVA. HÁ NOVAS ALTERAÇÕES.':'PRESCRIÇÃO SALVA')
+    }catch{setStatus('FALHA AO CONFIRMAR O SALVAMENTO.')}
+    finally{setSalvando(false)}
   }
   return <div className="p6-prescricao-resumo space-y-1.5">{renalResumo&&<AjusteRenalAtbPopup fixo pediatria={setor==='Pediatria'} medicamento={renalResumo} dados={s} onClose={()=>setRenalResumo(null)}/>}
     <SelecoesAcimaPrescricaoP6 setor={setor} editor={editor} s={s} set={set} update={update} hoje={hoje} confirmarSalvamento={confirmarSalvamento}/><ol className="space-y-1">{linhasBase.map(({item,categoria,numero},i)=>{
-      if(!item&&categoria)return <LinhaBasePrescricaoP6 setor={setor} key={categoria} categoria={categoria} numero={numero} s={s} set={set} update={update} hoje={hoje} confirmarSalvamento={confirmarSalvamento} {...editor.props('base-'+categoria)} onBloquear={editor.bloquear}/>
+      if(!item&&categoria)return <LinhaBasePrescricaoP6 setor={setor} key={categoria} categoria={categoria} numero={numero} s={s} set={set} update={update} hoje={hoje} confirmarSalvamento={confirmarSalvamento} {...editor.props('base-'+categoria)}/>
       if(!item)return null
       if(identificarHemocomponenteP6(item.texto)&&item.index!==undefined)return <LinhaHemocomponentePrescricaoP6 key={'hemo-'+item.index} {...editor.props(chaveItem(item,i))} s={s} update={update} index={item.index} numero={numero} onRemover={()=>excluirItem(item)} onCancelarNovo={()=>excluirItem(item,false)}/>
       if(itemPrescricaoCuidadoP6(item)&&item.index!==undefined)return <LinhaCuidadoPrescricaoP6 key={'cuidado-'+item.index} {...editor.props(chaveItem(item,i))} s={s} update={update} index={item.index} numero={numero} onRemover={()=>excluirItem(item)}/>
@@ -797,11 +822,13 @@ function PrescricaoConteudo({ s, set, update, confirmarSalvamento, hoje, hospita
   const snapshot={prescManual:[...s.prescManual],prescManualMarcadores:s.prescManualMarcadores,prescManualDetalhes:s.prescManualDetalhes,prescEditados:s.prescEditados,prescEditadosMarcadores:s.prescEditadosMarcadores,prescEditadosDetalhes:s.prescEditadosDetalhes,prescOcultos:s.prescOcultos,atbs:[...(s.atbs||[])],atbSim:s.atbSim,tevSim:s.tevSim,tevTxt:s.tevTxt,lamgSim:s.lamgSim,lamgTxt:s.lamgTxt,dietaVia:s.dietaVia,dietaTipo:s.dietaTipo,dietaVazao:s.dietaVazao,dietaNptP6:lerNptPrescricaoP6(s),dietaHorario:s.dietaHorario,dietaDrc:s.dietaDrc,dietaDiabetico:s.dietaDiabetico,dietaHipertenso:s.dietaHipertenso,aporteMeta:s.aporteMeta,aporteUnidade:s.aporteUnidade,aporteConcentracao:s.aporteConcentracao,hidroVenosaDoseMl:s.hidroVenosaDoseMl,hidroVenosaIntervaloMin:s.hidroVenosaIntervaloMin,hidroVenosaDoseUnicaMl:s.hidroVenosaDoseUnicaMl,hidroVenosaIntervaloUnicoMin:s.hidroVenosaIntervaloUnicoMin,hidroVia:s.hidroVia,restricaoHidrica:s.restricaoHidrica,limiteHidrico24h:s.limiteHidrico24h,hidroSol:s.hidroSol,hidroVol:s.hidroVol,hidroMlH:s.hidroMlH,hidroDoseMl:s.hidroDoseMl,hidroIntervaloH:s.hidroIntervaloH,hidroOralSol:s.hidroOralSol,hidroOralDoseMl:s.hidroOralDoseMl,hidroOralIntervaloH:s.hidroOralIntervaloH,hidroVenosaSol:s.hidroVenosaSol,hidroVenosaVol:s.hidroVenosaVol,hidroVenosaMlH:s.hidroVenosaMlH}
   const atual={id:crypto.randomUUID(),data:dataPrescricao,profissional:profissional?.trim()||'Profissional não registrado',salvoEm:new Date().toISOString(),turno:plantaoAtual().turno,itens:todosComMarcadores.map(item=>item.texto),antibioticos:(s.atbs||[]).filter(a=>a.nome.trim()).map(a=>({...a})),snapshot}
   if(!window.confirm('Salvar rascunho da prescrição de '+dataPrescricao+' para '+s.nomeCompleto+'?'))return
-  setSalvandoPrescricao(true);setAvisoPrescricao('SALVANDO NO BANCO...')
-  update(old=>({...old,prescricaoDataAtualP6:dataPrescricao,prescricaoRascunhoP6:atual}))
-  const confirmou=await confirmarSalvamento?.(dados=>Boolean(dados.prescricaoRascunhoP6?.id===atual.id&&mesmoConteudo(dados.prescricaoRascunhoP6,atual)))
-  setSalvandoPrescricao(false)
-  setAvisoPrescricao(confirmou?'RASCUNHO SALVO. A PRESCRIÇÃO ATUAL É REGISTRADA AO GERAR O PDF':'PRESCRIÇÃO AINDA NÃO CONFIRMADA NO BANCO. CONFIRA A CONEXÃO E TENTE NOVAMENTE.')
+  setSalvandoPrescricao(true);setAvisoPrescricao('SALVANDO RASCUNHO… VOCÊ PODE CONTINUAR EDITANDO.')
+  try{
+   update(old=>({...old,prescricaoDataAtualP6:dataPrescricao,prescricaoRascunhoP6:atual}))
+   const confirmou=await confirmarSalvamento?.(dados=>Boolean(dados.prescricaoRascunhoP6?.id===atual.id&&mesmoConteudo(dados.prescricaoRascunhoP6,atual)))
+   setAvisoPrescricao(confirmou?'RASCUNHO DE '+dataPrescricao.split('-').reverse().join('/')+' SALVO. A PRESCRIÇÃO ATUAL É REGISTRADA AO GERAR O PDF':'PRESCRIÇÃO AINDA NÃO CONFIRMADA NO BANCO. CONFIRA A CONEXÃO E TENTE NOVAMENTE.')
+  }catch{setAvisoPrescricao('FALHA AO CONFIRMAR O RASCUNHO. CONFIRA A PRESCRIÇÃO E TENTE NOVAMENTE.')}
+  finally{setSalvandoPrescricao(false)}
  }
  const replicarPrescricao=(ultima:NonNullable<LeitoState['prescricaoHistorico']>[number])=>{
   if(!window.confirm('Replicar a prescrição salva de '+ultima.data+'? Os itens e detalhes atuais serão substituídos.'))return
@@ -1067,7 +1094,7 @@ function PrescricaoConteudo({ s, set, update, confirmarSalvamento, hoje, hospita
 
         {todos.length===0&&<p className="mt-1.5 text-sm text-muted-foreground">Adicione uma medicação ou utilize a prescrição padrão.</p>}
         <SelecoesAcimaPrescricaoP6 setor={setor} editor={editor} s={s} set={set} update={update} hoje={hoje} confirmarSalvamento={confirmarSalvamento}/>
-        <ol className="mt-1 flex flex-col gap-0.5 text-[10px] leading-tight">{linhasVisuais.filter(row=>!row.item).map(({numero,categoria})=>categoria?<LinhaBasePrescricaoP6 setor={setor} key={categoria} categoria={categoria} numero={numero} s={s} set={set} update={update} hoje={hoje} confirmarSalvamento={confirmarSalvamento} {...editor.props('base-'+categoria)} onBloquear={editor.bloquear}/>:null)}</ol>
+        <ol className="mt-1 flex flex-col gap-0.5 text-[10px] leading-tight">{linhasVisuais.filter(row=>!row.item).map(({numero,categoria})=>categoria?<LinhaBasePrescricaoP6 setor={setor} key={categoria} categoria={categoria} numero={numero} s={s} set={set} update={update} hoje={hoje} confirmarSalvamento={confirmarSalvamento} {...editor.props('base-'+categoria)}/>:null)}</ol>
         <h3 className="p6-prescricao-titulo-medico my-3 text-center text-lg font-extrabold text-primary">Prescrição médica</h3>
         <ol className="p6-prescricao-medicacoes mt-1 flex flex-col gap-0.5 text-[10px] leading-tight">{linhasMedicacoes.map(({item},i)=>{const numero=item?i+1-(i>posicaoAdicao?1:0):0;return item?.sourceText?renderAutomatico(item,numero-1):renderManual(item?.index===undefined?'':s.prescManual[item.index],item?.index??(indiceNovo>=0?indiceNovo:s.prescManual.length),numero)})}<AdicionarCuidadosPrescricaoP6 {...editor.props('adicionar-cuidados')} s={s} update={update}/></ol>
 

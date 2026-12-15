@@ -1,3 +1,4 @@
+import {mesmoConteudo} from '@/lib/confirmar-salvamento'
 import {preservarRegistrosMedicosP6} from '@/lib/preservar-registros-medicos-p6'
 import {comAutorRota} from '@/lib/contexto-profissional-server'
 import {setorAtual,setorSolicitado,leitoExtra} from '@/lib/setor-api'
@@ -23,17 +24,19 @@ async function PUTAutenticado(req:Request){
   if(error)throw error
   if(data?.error)return NextResponse.json(data,{status:data.error==='painel_atualizado'?410:409})
   // Arquivar apenas uma versão confirmada, não a cópia possivelmente antiga do cliente.
-  let historicoSincronizado=true
+  let historicoSincronizado=true,conteudoConfirmado=false
   if(typeof dados.nomeCompleto==='string' && dados.nomeCompleto.trim()){
     const {data:atual,error:erroLeitura}=await db.from('uti_leitos')
       .select('dados,versao').eq('numero',numero).maybeSingle()
     if(erroLeitura){historicoSincronizado=false}
     else if(atual?.dados && Number(atual.versao)===Number(data.versao)){
+      // Reutiliza a leitura desta versão sem enviar o prontuário de volta ao cliente.
+      conteudoConfirmado=mesmoConteudo(atual.dados,dados)
       try { await guardarHistoricoUnico(db,numero,atual.dados,String(hospital||''),String(plantaoData||''),String(turno||'')) }
       catch { historicoSincronizado=false }
     }
   }
-  return NextResponse.json({...(data && typeof data==='object' ? data : {}),historicoSincronizado},{headers:{'Cache-Control':'no-store'}})
+  return NextResponse.json({...(data && typeof data==='object' ? data : {}),historicoSincronizado,conteudoConfirmado},{headers:{'Cache-Control':'no-store'}})
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Erro'},{status:500})}
 }
 async function DELETEAutenticado(req:NextRequest){if(!setorSolicitado(req))return NextResponse.json({error:'Atualize a aba para vincular o salvamento ao setor correto.'},{status:409});if(setorAtual(req)!=='UTI')return leitoExtra(req,setorAtual(req));try{
