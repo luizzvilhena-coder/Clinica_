@@ -7,14 +7,18 @@ const render=()=>{cursor=0;return evolucao.EvolucaoClinicaP6({s:{},update:()=>{}
 for(const title of ['HDA e admissões','Exame físico','Evolução']){open(title);const wrappers=all(render(),n=>n.props?.className?.includes('p6-prontuario-secao'));assert.equal(wrappers.length,3);for(const w of wrappers){const kids=React.Children.toArray(w.props.children),btn=kids[0],selected=!!walk(btn,c=>c.type==='span'&&c.props.children===title);assert.equal(kids.length,selected?2:1,'conteúdo somente sob '+title);} }
 open('Evolução');assert.equal(all(render(),n=>n.props?.className?.includes('p6-prontuario-secao')).every(w=>React.Children.toArray(w.props.children).length===1),true);
 console.log('OK: HDA, exame e evolução abrem logo abaixo do próprio título e fecham ao alternar.');
-const helpers={};new Function('exports',compile('components/uti/pendencias-alertas-p6.ts'))(helpers);
+const load=require('./helpers/carregar-ts.cjs')()
+const helpers=load('components/uti/pendencias-alertas-p6');
 const pendencia={};new Function('exports','require',compile('components/uti/pendencia-texto.tsx'))(pendencia,k=>k==='react'?hooks:k==='./pendencias-alertas-p6'?helpers:require(k));
 (async()=>{for(const origem of ['registro','cultura']){states=[];let s={p6Pendencias:origem==='registro'?[{id:'manual',nome:'Aguarda laudo',detalhe:'Metadado preservado',prazo:'2026-11-23',status:'Pendente'}]:[],culturas:origem==='cultura'?{Hemocultura:{on:true,data:'2026-11-23',detalhe:''}}:{}};
 const get=()=>helpers.pendenciasVisiveisP6(s)[0],renderP=()=>{cursor=0;return pendencia.PendenciaTexto({item:get(),update:fn=>{s=fn(s)},confirmarSalvamento:async check=>check(s)})};
-let tree=renderP();const input=walk(tree,n=>n.type==='input');input.props.onChange({target:{value:'Aguarda cultura de secreção traqueal'}});tree=renderP();await walk(tree,n=>n.type==='button'&&n.props.children==='Salvar').props.onClick();assert.equal(get().nome,'Aguarda cultura de secreção traqueal');assert.ok(states.includes('Salvo no banco'));assert.equal(all(renderP(),n=>n.type==='input').length,1,'somente o texto é editável');if(origem==='registro'){assert.equal(s.p6Pendencias[0].detalhe,'Metadado preservado');assert.equal(s.p6Pendencias[0].prazo,'2026-11-23')};walk(renderP(),n=>n.type==='button'&&n.props.children==='Remover').props.onClick();assert.equal(helpers.pendenciasVisiveisP6(s).length,0);}
+let tree=renderP();const input=walk(tree,n=>n.type==='input');input.props.onChange({target:{value:'Aguarda cultura de secreção traqueal'}});tree=renderP();await walk(tree,n=>n.type==='button'&&n.props.children==='Salvar').props.onClick();assert.equal(get().nome,'Aguarda cultura de secreção traqueal');assert.ok(states.includes('Salvo no banco'));assert.equal(all(renderP(),n=>n.type==='input').length,1,'somente o texto é editável');if(origem==='registro'){assert.equal(s.p6Pendencias[0].detalhe,'Metadado preservado');assert.equal(s.p6Pendencias[0].prazo,'2026-11-23')};
+const excluir=()=>walk(renderP(),n=>n.type==='button'&&n.props.children==='Excluir').props.onClick();
+global.window={confirm:()=>false};excluir();assert.equal(helpers.pendenciasVisiveisP6(s).length,1);
+global.window.confirm=()=>true;excluir();delete global.window;assert.equal(helpers.pendenciasVisiveisP6(s).length,0);}
 console.log('OK: pendências manuais e automáticas permitem editar texto, confirmar salvamento e remover, sem expor prazo/status/detalhes.');})().catch(e=>{console.error(e);process.exitCode=1});
 
-const problemas={};new Function('exports','require',compile('components/uti/sections/problemas.tsx'))(problemas,k=>k==='react'?hooks:k==='react/jsx-runtime'?require(k):k==='../form'?{Section:fake}:{});
+const problemas={};new Function('exports','require',compile('components/uti/sections/problemas.tsx'))(problemas,k=>k==='react'?hooks:k==='react/jsx-runtime'?require(k):k==='../form'?{Section:fake}:k==='@/lib/uti'?load('lib/uti'):{});
 let planos={metasHistoricoP6:[{id:'p1',descricao:'Plano registrado',data:'2026-11-23',alcancada:false}]};
 const renderM=()=>problemas.Metas({s:planos,update:fn=>{planos=fn(planos)}});
 assert.equal(all(renderM(),n=>n.type==='details').length,0,'plano de cuidado não exige abertura interna');

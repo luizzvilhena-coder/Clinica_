@@ -14,8 +14,6 @@ import {
   ESPECIALIDADES,
   PENDENCIAS,
   PROBLEMAS,
-  atbsFinalizando,
-  computeAutoPendencias,
   pendenciasAutomaticasP6,
   computeAutoProblems,
   isPendenciaAtiva,
@@ -29,8 +27,16 @@ import { cn } from '@/lib/utils'
 import { AutoCompleteInput, Field, Section, TextInput } from '../form'
 import type { SectionProps } from '../types'
 import { NumberedList } from './prescricao'
-import { pendenciasVisiveisP6 } from '../pendencias-alertas-p6'
+import { pendenciasVisiveisP6, type PendenciaVisivelP6 } from '../pendencias-alertas-p6'
 import { CondutasEditor } from '../condutas-editor'
+
+const especialidades=Array.from(new Set([...ESPECIALIDADES,'Pneumologia','Neurocirurgia','Cirurgia Vascular','Cirurgia Cardíaca','Gastroenterologia','Hepatologia','Endocrinologia','Oncologia','Ortopedia','Psiquiatria','Geriatria','Nutrologia','Fonoaudiologia','Fisioterapia','Nutrição','Estomaterapia','Outra especialidade']))
+
+function nomeCartaoPendencia(item:PendenciaVisivelP6){
+  if(item.resumoCultura)return item.resumoCultura.nome
+  const nome=item.nome.trim().replace(/^(?:aguarda(?:ndo|r)?\s+)?(?:(?:re)?avaliação|parecer)\s+d[aoe]\s+/i,'')
+  return especialidades.find(e=>e.localeCompare(nome,'pt-BR',{sensitivity:'base'})===0)||item.nome
+}
 
 export function AvaliacaoPreviaEspecialistas({s,update,confirmarSalvamento,hoje,numero,setor='UTI'}:SectionProps&{setor?:string}) {
   const [esp,setEsp]=useState<string>('')
@@ -45,8 +51,6 @@ export function AvaliacaoPreviaEspecialistas({s,update,confirmarSalvamento,hoje,
   const limparFotos=()=>{pendentesRef.current.forEach(p=>URL.revokeObjectURL(p.url));setPendentes([]);setFotos([])}
   useEffect(()=>()=>{pendentesRef.current.forEach(p=>URL.revokeObjectURL(p.url))},[])
   useEffect(()=>{limparFotos();setEdit(null)},[identidade])
-  const adicionais=['Pneumologia','Neurocirurgia','Cirurgia Vascular','Cirurgia Cardíaca','Gastroenterologia','Hepatologia','Endocrinologia','Oncologia','Ortopedia','Psiquiatria','Geriatria','Nutrologia','Fonoaudiologia','Fisioterapia','Nutrição','Estomaterapia','Outra especialidade']
-  const lista=Array.from(new Set([...ESPECIALIDADES,...adicionais]))
   const avaliacoes=Array.isArray(s.avaliacoesEspecialistasP6)?s.avaliacoesEspecialistasP6:[]
   const registros=avaliacoesPorDataP6(s)
   // O importador salva o parecer na lista, mas nunca abre um parecer antigo
@@ -59,7 +63,7 @@ export function AvaliacaoPreviaEspecialistas({s,update,confirmarSalvamento,hoje,
   return <Section index={6} title={TITULO_ESPECIALISTAS_P6}>
     <div ref={editorRef} className="space-y-2 rounded-md border border-border p-2 text-xs">
       <InclusaoRegistroP6 rotulo="Adicionar avaliação de especialista" desabilitado={!esp.trim()} onAdicionar={abrirNova}>
-        <input aria-label="Especialidade da avaliação" list={`p6-especialidades-${numero}-${setor}`} placeholder="Selecionar ou escrever a especialidade" className="w-full min-w-0 rounded border bg-background px-2 py-1.5" value={esp} onChange={e=>setEsp(e.target.value)}/><datalist id={`p6-especialidades-${numero}-${setor}`}>{lista.map(e=><option key={e} value={e}/>)}</datalist>
+        <input aria-label="Especialidade da avaliação" list={`p6-especialidades-${numero}-${setor}`} placeholder="Selecionar ou escrever a especialidade" className="w-full min-w-0 rounded border bg-background px-2 py-1.5" value={esp} onChange={e=>setEsp(e.target.value)}/><datalist id={`p6-especialidades-${numero}-${setor}`}>{especialidades.map(e=><option key={e} value={e}/>)}</datalist>
       </InclusaoRegistroP6>
       {registros.length>0&&<FaixaPreviasP6 rotulo="Avaliações de especialistas">
         {registros.map(registro=><PreviaRegistroP6 key={(registro.legado?'legado-':'')+registro.id}
@@ -72,8 +76,7 @@ export function AvaliacaoPreviaEspecialistas({s,update,confirmarSalvamento,hoje,
         <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold">Avaliação / recomendações<textarea aria-label="Avaliação e recomendações do especialista" value={rascunho.conduta} onChange={e=>setRascunho(v=>({...v,conduta:e.target.value}))} placeholder="Descreva a avaliação..." rows={8} className="min-h-48 w-full resize-y rounded-md border border-input bg-background px-2 py-2 text-sm font-normal leading-relaxed"/></label>
         <div className="flex w-full flex-wrap items-end justify-end gap-2">
         {fotosPermitidas&&<div className="mr-auto"><label className="flex shrink-0 flex-col gap-0.5 text-[10px] font-semibold">Data<input type="date" value={rascunho.data} onChange={e=>setRascunho(v=>({...v,data:e.target.value}))} className="h-8 w-36 rounded border border-input bg-background px-1.5 text-xs font-normal"/></label></div>}
-        <div className="p6-acoes-registro p6-especialista-acoes">{(avaliacoes.some(item=>item.id===edit.id)||edit.legado)&&<button type="button" className="rounded border px-3 py-1.5 text-destructive" onClick={()=>{const atual=edit;update(st=>{const extras=(st as LeitoState&{avaliacoesEspecialistasP6?:typeof avaliacoes}).avaliacoesEspecialistasP6||[];const detalhes={...(st.avaliacaoPreviaDetalhes||{})};if(atual.legado)delete detalhes[atual.especialidade];return {...st,avaliacoesEspecialistasP6:extras.filter(item=>item.id!==atual.id),avaliacaoPreviaEspecialistas:atual.legado?{...st.avaliacaoPreviaEspecialistas,[atual.especialidade]:false}:st.avaliacaoPreviaEspecialistas,avaliacaoPreviaDetalhes:detalhes,p6Pendencias:(st.p6Pendencias||[]).filter(p=>p.id!=='especialista:'+atual.especialidade)} as LeitoState});setEdit(null)}}>Excluir</button>}
-        <button type="button" className="rounded border px-3 py-1.5" disabled={salvando} onClick={()=>{limparFotos();setEdit(null)}}>Cancelar</button>
+        <div className="p6-acoes-registro p6-especialista-acoes">{(avaliacoes.some(item=>item.id===edit.id)||edit.legado)&&<button type="button" className="p6-acao-excluir rounded border px-3 py-1.5 text-destructive" disabled={salvando} onClick={()=>{if(!window.confirm('Excluir esta avaliação de especialista?'))return;const atual=edit;update(st=>{const extras=(st as LeitoState&{avaliacoesEspecialistasP6?:typeof avaliacoes}).avaliacoesEspecialistasP6||[];const detalhes={...(st.avaliacaoPreviaDetalhes||{})};if(atual.legado)delete detalhes[atual.especialidade];return {...st,avaliacoesEspecialistasP6:extras.filter(item=>item.id!==atual.id),avaliacaoPreviaEspecialistas:atual.legado?{...st.avaliacaoPreviaEspecialistas,[atual.especialidade]:false}:st.avaliacaoPreviaEspecialistas,avaliacaoPreviaDetalhes:detalhes,p6Pendencias:(st.p6Pendencias||[]).filter(p=>p.id!=='especialista:'+atual.especialidade)} as LeitoState});limparFotos();setEdit(null)}}>Excluir</button>}
         <button type="button" className="shrink-0 rounded bg-primary px-3 py-1.5 text-primary-foreground" disabled={(!rascunho.conduta.trim()&&!(fotosPermitidas&&(fotos.length||pendentes.length)))||salvando} onClick={async()=>{const atual=edit;setSalvando(true);setErroSalvar('');try{const anexos=numero?[...fotos,...await enviarFotosEspecialistaP6(s,numero,rascunho.data,pendentes,setor)]:fotos;if(identidadeRef.current!==identidade)throw Error('Paciente alterado. Confira o leito.');const existente=avaliacoes.find(a=>a.id===atual.id);const novo={...existente,id:atual.id,especialidade:atual.especialidade,data:rascunho.data,conduta:rascunho.conduta.toLocaleUpperCase('pt-BR'),solicitacao:rascunho.solicitacao,...{fotos:anexos}};update(st=>{if(identidadeCondutas(numero||0,setor,st)!==identidade)return st;const extras=(st as LeitoState&{avaliacoesEspecialistasP6?:typeof avaliacoes}).avaliacoesEspecialistasP6||[];return {...st,avaliacoesEspecialistasP6:[...extras.filter(item=>item.id!==atual.id),novo].sort((a,b)=>a.data.localeCompare(b.data)),avaliacaoPreviaEspecialistas:atual.legado?{...st.avaliacaoPreviaEspecialistas,[atual.especialidade]:false}:st.avaliacaoPreviaEspecialistas,avaliacaoPreviaDetalhes:atual.legado?{...st.avaliacaoPreviaDetalhes,[atual.especialidade]:novo}:st.avaliacaoPreviaDetalhes,p6Pendencias:(st.p6Pendencias||[]).map(p=>p.id==='especialista:'+atual.especialidade?{...p,status:'Concluída'}:p)} as LeitoState});const ok=await confirmarSalvamento?.(dados=>(dados.avaliacoesEspecialistasP6||[]).some(item=>item.id===novo.id&&item.conduta===novo.conduta&&(!fotosPermitidas||(item.fotos||[]).length===anexos.length&&anexos.every(f=>(item.fotos||[]).some(x=>x.id===f.id&&x.caminho===f.caminho)))));if(ok){limparFotos();setEdit(null)}else setErroSalvar('A avaliação não foi confirmada no banco. Confira a conexão e tente salvar novamente.')}catch(e){setErroSalvar(e instanceof Error?e.message:'Falha ao salvar avaliação')}finally{setSalvando(false)}}}>{salvando?'Salvando…':'Salvar'}</button></div></div>
         {erroSalvar&&<p role="alert" className="text-xs font-semibold text-destructive">{erroSalvar}</p>}
       </div>}
@@ -237,13 +240,14 @@ export function Pendencias({ s, set, update, hoje, confirmarSalvamento }: Sectio
     ...sugestoes.map(termo=>termo.replace(/^(?:Realização de|Aguarda|Aguardando)\s+/i,'')),
     ...Object.values(opcoes).flat().map(termo=>termo.replace(/^Reavaliar\s+/i,'Reavaliação de ').replace(/^Avaliar\s+/i,'Avaliação de ').replace(/^Coletar\s+/i,'Coleta de '))
   ])]
-  const auto = computeAutoPendencias(s, hoje)
-  const automaticasP6=pendenciasVisiveisP6(s)
-  const finalizando = atbsFinalizando(s, hoje)
+  const [editId,setEditId]=useState<string|null>(null)
+  const editorRef=useFecharEdicaoAoRecolherP6(()=>{setEditId(null);setTextoPendencia('')})
+  const itens=pendenciasVisiveisP6(s)
+  const selecionada=itens.find(item=>item.id===editId)
 
   return (
     <Section index={8} title="Pendências">
-      <div data-p6-frame="none" className="space-y-2 p-2 text-xs">
+      <div ref={editorRef} data-p6-frame="none" className="space-y-2 p-2 text-xs">
         
         <div className="space-y-1 rounded border border-border/70 p-2">
           <strong className="text-[11px]">Adicionar pendência</strong>
@@ -251,7 +255,11 @@ export function Pendencias({ s, set, update, hoje, confirmarSalvamento }: Sectio
             <Field label="Pendência (digite para ver sugestões)"><AutoCompleteInput value={textoPendencia} onChange={setTextoPendencia} options={sugestoesPendencia} placeholder="Ex.: laudo de TC, reavaliação da neurologia" ariaLabel="Nova pendência" /></Field>
           </InclusaoRegistroP6>
         </div>
-        {automaticasP6.map(item=><PendenciaTexto key={item.id} item={item} update={update} confirmarSalvamento={confirmarSalvamento}/>)}
+        {itens.length>0&&<FaixaPreviasP6 rotulo="Pendências ativas">
+          {itens.map(item=><PreviaRegistroP6 key={item.id} nome={nomeCartaoPendencia(item)} somenteNome
+            expandido={editId===item.id} onClick={()=>setEditId(id=>id===item.id?null:item.id)}/>)}
+        </FaixaPreviasP6>}
+        {selecionada&&<PendenciaTexto key={selecionada.id} item={selecionada} update={update} confirmarSalvamento={confirmarSalvamento}/>}
       </div>
     </Section>
   )

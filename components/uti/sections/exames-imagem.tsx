@@ -95,7 +95,7 @@ export function ExamesImagem({s,update,confirmarSalvamento,hoje}:SectionProps){
    <label className="block text-xs font-semibold">Laudo<textarea aria-label="Laudo" value={laudo} onChange={e=>setLaudo(e.target.value)} rows={5} className="mt-1 w-full rounded border bg-background p-2" placeholder="Descreva o laudo do exame"/></label>
    <div className="p6-acoes-registro">
     {editId&&<button type="button" className="p6-acao-excluir rounded border border-red-500/50 px-3 py-2 text-sm text-red-700" onClick={excluir}>Excluir</button>}
-    <button type="button" className="rounded border px-3 py-2 text-sm" onClick={limpar}>Cancelar</button><button type="button" disabled={!podeSalvar} className="rounded bg-primary px-3 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50" onClick={salvar}>{editId?'Salvar alterações':'Salvar exame'}</button></div>
+    <button type="button" disabled={!podeSalvar} className="rounded bg-primary px-3 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50" onClick={salvar}>{editId?'Salvar alterações':'Salvar exame'}</button></div>
   </div>}
   {!exames.length&&<p className="text-sm text-muted-foreground">Nenhum exame com laudo salvo.</p>}
  </div>

@@ -12,14 +12,9 @@ type Tipo='culturas'|'especialistas'|'imagens'|'pendencias'
 type Item={id:string;nome:string;data:string;titulo:string;texto:string}
 const data=(valor?:string)=>valor?.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1')||''
 
-function modalidade(tipo:string){
- const nome=tipo.trim()
- return nome.match(/^(?:Angio-TC|Angio-RM|TC|RX|USG|RM|Doppler venoso)\b/i)?.[0]||nome
-}
-
 export function registrosResumo(s:LeitoState,tipo:Tipo):Item[]{
  if(tipo==='imagens')return imagensPorDataP6(s).map(x=>({
-  id:x.id,nome:modalidade(x.tipo),data:data(x.data),titulo:x.tipo,
+  id:x.id,nome:x.tipo,data:data(x.data),titulo:x.tipo,
   texto:x.laudo||(x.solicitado?'Aguardando exame':'Sem laudo registrado')
  }))
  if(tipo==='especialistas')return avaliacoesPorDataP6(s).map(x=>({

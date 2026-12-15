@@ -30,18 +30,21 @@ export function FaixaPreviasP6({rotulo,children}:{rotulo:string;children:ReactNo
 type Props={
   nome:string
   data?:string
-  texto:string
+  texto?:string
+  somenteNome?:boolean
   totalFotos?:number
   onClick:()=>void
   expandido?:boolean
   leitura?:boolean
 }
 
-export function PreviaRegistroP6({nome,data,texto,totalFotos,onClick,expandido,leitura}:Props){
+export function PreviaRegistroP6({nome,data,texto,totalFotos,onClick,expandido,leitura,somenteNome}:Props){
   return <button type="button" className="p6-especialista-previa min-w-0 rounded border border-border bg-card p-2 text-left"
     onClick={onClick} aria-expanded={expandido} data-p6-readonly-nav={leitura||undefined}>
     <strong className="p6-especialista-nome block break-words">{nome}</strong>
-    <time dateTime={data||undefined} className="block text-[10px] font-semibold">{data?formatBR(data):'Sem data'}</time>
-    <span className="p6-especialista-parecer block text-[10px] text-muted-foreground">{texto}{totalFotos?' · '+totalFotos+' foto(s)':''}</span>
+    {!somenteNome&&<>
+      <time dateTime={data||undefined} className="block text-[10px] font-semibold">{data?formatBR(data):'Sem data'}</time>
+      <span className="p6-especialista-parecer block text-[10px] text-muted-foreground">{texto}{totalFotos?' · '+totalFotos+' foto(s)':''}</span>
+    </>}
   </button>
 }

@@ -18,7 +18,7 @@ for(const [Componente,campo] of [[ExamesImagem,'Selecionar exame de imagem'],[Av
 }
 function componenteComEstado(nome,componente){
  const valores=[]
- let cursor=0
+ let cursor=0,recolher
  const hooks={...React,useRef:current=>({current}),useEffect:()=>{},useState:v=>{
   const i=cursor++
   if(!(i in valores))valores[i]=v
@@ -26,9 +26,9 @@ function componenteComEstado(nome,componente){
  }}
  const mod={}
  const js=ts.transpileModule(fs.readFileSync('components/uti/'+nome+'.tsx','utf8')+'\nexport { '+componente+' as teste }',{fileName:nome+'.tsx',compilerOptions:{jsx:4,module:1,target:99}}).outputText
- const req=k=>k==='react'?hooks:k==='../fechar-edicao-ao-recolher'?{useFecharEdicaoAoRecolherP6:()=>null}:k.startsWith('.')?load('components/uti/'+k.replace(/^\.\.?\//,'')):k.startsWith('@/')?load(k.slice(2)):require(k)
+ const req=k=>k==='react'?hooks:k==='../fechar-edicao-ao-recolher'?{useFecharEdicaoAoRecolherP6:fn=>{recolher=fn;return null}}:k.startsWith('.')?load('components/uti/'+k.replace(/^\.\.?\//,'')):k.startsWith('@/')?load(k.slice(2)):require(k)
  new Function('exports','require',js)(mod,req)
- return p=>{cursor=0;return mod.teste(p)}
+ return Object.assign(p=>{cursor=0;return mod.teste(p)},{recolher:()=>recolher()})
 }
 const todos=(n)=>Array.isArray(n)?n.flatMap(todos):React.isValidElement(n)?[n,...todos(n.props.children)]:[]
 const tela=componenteComEstado('sections/exames-imagem','ExamesImagem')
@@ -67,7 +67,7 @@ s={...s,culturas:{Hemocultura:{on:true,data:'2026-11-22',detalhe:'Resultado comp
  p6Pendencias:[{...s.p6Pendencias.at(-1),detalhe:'Observação completa'},{id:'antiga',nome:'Pendência sem data',prazo:'',detalhe:'',status:'Pendente'}]}
 const {registrosResumo}=load('components/uti/registros-resumo')
 for(const [tipo,nome,data,completo] of [
- ['imagens','TC','23/11/2026','Laudo revisado'],
+ ['imagens','TC DE Crânio','23/11/2026','Laudo revisado'],
  ['especialistas','Cardiologia','20/11/2026','Parecer de teste'],
  ['culturas','Hemocultura','22/11/2026','Resultado completo'],
  ['pendencias','AGUARDAR PARECER DA EQUIPE DE CIRURGIA GERAL','23/11/2026','Observação completa']
@@ -85,7 +85,7 @@ for(const [tipo,nome,data,completo] of [
  assert.equal(abertas().length,0)
  assert.deepEqual(linhas()[0].props.children.slice(0,2).map(x=>x.props.children),[nome,data])
  assert.ok(!render(linhas()[0]).includes(completo))
- if(tipo==='imagens')assert.doesNotMatch(render(linhas()[0]),/Crânio/)
+ if(tipo==='imagens')assert.match(render(linhas()[0]),/TC DE Crânio/)
  clicar(0)
  assert.equal(linhas()[0].props['aria-expanded'],true)
  assert.ok(render(abertas()[0]).includes(completo))
@@ -103,17 +103,41 @@ for(const [tipo,nome,data,completo] of [
   assert.match(render(linhas()[1]),/Pendência sem data/)
  }
 }
+for(const tipo of ['RX DE Tórax','Angio-TC de tórax','USG DE Abdome','RM DE Encéfalo','Doppler venoso DE Membro inferior (direito)']){
+ const [exame]=registrosResumo({...s,examesImagem:[{id:'1',tipo,data:'2026-11-23',laudo:'Laudo'}]},'imagens')
+ assert.equal(exame.nome,tipo)
+ assert.equal(exame.data,'23/11/2026')
+}
 const especialista=componenteComEstado('sections/problemas','AvaliacaoPreviaEspecialistas')
 todos(especialista(props())).find(n=>n.type===PreviaRegistroP6).props.onClick()
 const grupo=tree=>todos(todos(tree).find(n=>n.props.className?.split(' ').includes('p6-acoes-registro'))).filter(n=>n.type==='button').map(n=>n.props.children)
-assert.deepEqual(grupo(especialista(props())),['Excluir','Cancelar','Salvar'])
+assert.deepEqual(grupo(especialista(props())),['Excluir','Salvar'])
+todos(especialista(props())).find(n=>n.type==='textarea').props.onChange({target:{value:'Rascunho'}})
+especialista.recolher()
+assert.equal(s.avaliacoesEspecialistasP6[0].conduta,'Parecer de teste')
+assert.ok(!todos(especialista(props())).some(n=>n.type==='textarea'))
+const {PendenciaTexto}=load('components/uti/pendencia-texto')
+const ficha={...s,p6Pendencias:[{id:'neuro',nome:'AVALIAÇÃO DA NEUROLOGIA',prazo:'',dataCriacao:'2026-11-22',status:'Pendente',detalhe:''}]}
+const previas=()=>todos(pendencias({...props(),s:ficha})).filter(n=>n.type===PreviaRegistroP6)
+assert.match(render(previas()[0]),/>Neurologia<\/strong>/)
+assert.match(render(previas()[1]),/>Urocultura<\/strong>/)
+for(const previa of previas())assert.doesNotMatch(render(previa),/<time|<span|Sem data|foto\(s\)|2026/)
+const editor=()=>todos(pendencias({...props(),s:ficha})).find(n=>n.type===PendenciaTexto)
+assert.equal(editor(),undefined)
+previas()[0].props.onClick()
+assert.equal(editor().props.item.nome,'AVALIAÇÃO DA NEUROLOGIA')
+pendencias.recolher()
+assert.equal(editor(),undefined)
 const editarPendencia=componenteComEstado('pendencia-texto','PendenciaTexto')
 const item=load('components/uti/pendencias-alertas-p6').pendenciasVisiveisP6(s)[0]
-assert.deepEqual(grupo(editarPendencia({...props(),item})),['Remover','Salvar'])
+assert.deepEqual(grupo(editarPendencia({...props(),item})),['Excluir','Salvar'])
 abrir()
 const botoes=()=>todos(encontrar(n=>n.props.className==='p6-acoes-registro').children).map(n=>n.props.children)
-assert.deepEqual(botoes(),['Excluir','Cancelar','Salvar alterações'])
-acao('Cancelar')
+assert.deepEqual(botoes(),['Excluir','Salvar alterações'])
+preencher('Laudo','Texto não salvo')
+tela.recolher()
+assert.equal(s.examesImagem[0].laudo,'Laudo revisado')
+assert.ok(!todos(tela(props())).some(n=>n.type==='textarea'))
 assert.equal(s.examesImagem.length,1)
 abrir()
 global.window={confirm:()=>false};acao('Excluir');assert.equal(s.examesImagem.length,1)
