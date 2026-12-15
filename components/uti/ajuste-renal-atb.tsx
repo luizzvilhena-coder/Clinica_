@@ -140,7 +140,7 @@ export function AjusteRenalAtbPopup({medicamento,dados,pediatria,onClose,fixo=fa
           <h2 className="break-words text-sm font-bold">Ajuste renal · {nome||'Antimicrobiano'}</h2>
           {medicamento!==nome&&<p className="mt-1 break-words text-xs text-muted-foreground">{medicamento}</p>}
         </div>
-        <button type="button" onClick={onClose} aria-label="Fechar consulta renal" className="shrink-0 rounded-md border px-3 py-1.5 text-lg font-bold text-destructive">×</button>
+        <button data-p6-x type="button" onClick={onClose} aria-label="Fechar consulta renal" className="shrink-0 rounded-md border px-3 py-1.5 text-lg font-bold text-destructive">×</button>
       </header>
       <div className="min-h-0 space-y-3 overflow-y-auto overscroll-contain p-3 text-xs leading-relaxed">
         {bloqueado?<p className={aviso}>Tabelas adultas bloqueadas. Confira a idade e use a referência pediátrica quando indicada.</p>

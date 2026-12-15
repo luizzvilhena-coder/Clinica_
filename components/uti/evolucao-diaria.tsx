@@ -131,7 +131,7 @@ export function EvolucaoDiariaPainel({setor,estados,hoje,premium,somenteLeitura,
  const invalido=identidadeCondutas(alvo.numero,setor,atual)!==alvo.identidade
  const dados=invalido?alvo.dados:{...atual,...((alvo.dados.evolucaoDiariaP6?.atualizadoEm||'')>(atual.evolucaoDiariaP6?.atualizadoEm||'')?{evolucaoDiariaP6:alvo.dados.evolucaoDiariaP6}:{})}
  return createPortal(<section ref={painel} className="p6-diaria-painel" aria-label="Evolução diária fixa no topo" data-p6-editor-diario data-p6-diaria-identidade={alvo.identidade}>
-  <header><strong>Evolução diária · Leito {rotuloLeitoP6(setor,alvo.numero)} · {dados.nomeCompleto||dados.iniciais||'Sem identificação'}</strong><button type="button" aria-label="Fechar evolução diária" onClick={()=>{window.dispatchEvent(new Event('uti:flush-evolucao-diaria'));setAlvo(null)}}>Fechar ×</button></header>
+  <header><strong>Evolução diária · Leito {rotuloLeitoP6(setor,alvo.numero)} · {dados.nomeCompleto||dados.iniciais||'Sem identificação'}</strong><button data-p6-x type="button" aria-label="Fechar evolução diária" onClick={()=>{window.dispatchEvent(new Event('uti:flush-evolucao-diaria'));setAlvo(null)}}>Fechar ×</button></header>
 
   <EditorEvolucaoDiaria navegacao={<nav className="p6-diaria-leitos" aria-label="Escolher leito da evolução diária">
    {Array.from({length:10},(_,i)=>i+1).map(n=><button type="button" key={n} aria-label={'Editar evolução diária do leito '+rotuloLeitoP6(setor,n)} aria-pressed={alvo.numero===n} onClick={()=>{window.dispatchEvent(new Event('uti:flush-evolucao-diaria'));onSelecionarLeito(n);abrirEvolucaoDiaria(n,setor)}}>{n}</button>)}

@@ -74,7 +74,7 @@ export function EditorPaciente({identidade,value,onSave,compact=false,dados}:Pro
  return <div className="min-w-0" data-p6-condutas-identidade={identidade}>
   {emColunas?<div className="flex max-w-full items-start gap-2 overflow-x-auto pb-2" data-p6-no-swipe>
    {colunas.map((conduta,i)=><div key={i} className="w-56 min-w-48 shrink-0 rounded-md border border-border bg-background p-2">
-    <div className="mb-1 flex items-center justify-between gap-2"><label htmlFor={`conduta-${encodeURIComponent(identidade)}-${i}`} className="text-xs font-bold">Conduta {i+1}</label><button type="button" aria-label={`Remover coluna da conduta ${i+1}`} onClick={()=>change(colunas.filter((_,j)=>j!==i).join('\n'))} className="rounded border px-1 text-xs">×</button></div>
+    <div className="mb-1 flex items-center justify-between gap-2"><label htmlFor={`conduta-${encodeURIComponent(identidade)}-${i}`} className="text-xs font-bold">Conduta {i+1}</label><button data-p6-x type="button" aria-label={`Remover coluna da conduta ${i+1}`} onClick={()=>change(colunas.filter((_,j)=>j!==i).join('\n'))} className="rounded border px-1 text-xs">×</button></div>
     <textarea id={`conduta-${encodeURIComponent(identidade)}-${i}`} aria-label={`Conduta ${i+1}`} value={conduta} onChange={e=>editarColuna(i,e.target.value)} onBlur={()=>salvarRef.current()} rows={5} className="w-full resize-y rounded border border-border bg-background p-2 text-sm !normal-case !not-italic text-foreground"/>
    </div>)}
    <button type="button" onClick={()=>change(draft+'\n')} className="min-h-10 shrink-0 rounded-md border px-3 py-2 text-xs font-semibold">+ Conduta</button>

@@ -1,6 +1,6 @@
 'use client'
 import {useEffect,useId,useState,type ReactNode} from 'react'
-import {ChevronDown} from 'lucide-react'
+import {ChevronDown,Settings} from 'lucide-react'
 
 export function CartaoRecolhivelResumoP6({titulo,data,children,onEditar,somenteLeitura=false,setor='UTI',classeCorpo=''}:{
  titulo:string;data?:string;children:ReactNode;onEditar?:()=>void;somenteLeitura?:boolean;setor?:string;classeCorpo?:string;
@@ -18,7 +18,7 @@ export function CartaoRecolhivelResumoP6({titulo,data,children,onEditar,somenteL
     <ChevronDown size={16} aria-hidden="true"/>
     <span className="p6-card-resumo-titulo"><b>{titulo}</b>{data&&<time>{data}</time>}</span>
    </button>
-   {onEditar&&<button type="button" className="p6-resumo-editar" disabled={somenteLeitura} aria-label={'Editar '+titulo.toLowerCase()+' no resumo'} onClick={onEditar}>Editar</button>}
+   {onEditar&&<button type="button" className="p6-resumo-editar" disabled={somenteLeitura} aria-label={'Editar '+titulo.toLowerCase()+' no resumo'} onClick={onEditar} data-p6-engrenagem title={'Editar '+titulo}><Settings aria-hidden="true" strokeWidth={2}/></button>}
   </div>
   <div className="p6-card-resumo-apoio">
    <div id={id} className={'p6-card-resumo-corpo '+classeCorpo} inert={!aberto} aria-hidden={!aberto||undefined}>{children}</div>

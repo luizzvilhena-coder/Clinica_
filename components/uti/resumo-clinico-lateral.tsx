@@ -91,7 +91,7 @@ function CartaoAtbPrevios({conteudo,mobile=false}:{conteudo?:string;mobile?:bool
 function CartaoResumo({titulo,conteudo,complemento,mobile=false,onAbrir,onAbrirHda,cabecalhoId}:{titulo:string;conteudo?:ReturnType<typeof montarResumoNarrativo>;complemento?:string;mobile?:boolean;onAbrir?:()=>void;onAbrirHda?:()=>void;cabecalhoId?:string}){
  return <section className={`flex min-h-0 ${mobile?'flex-none':'flex-1'} flex-col`}>
   {cabecalhoId&&<div id={cabecalhoId} className="mb-2 shrink-0"/>}
-  <div className="mb-1 flex shrink-0 items-center justify-between gap-1"><h3 className="text-base font-extrabold">{titulo}</h3>{complemento&&<span className="text-[11px] font-medium text-muted-foreground">{complemento}</span>}</div>
+  <div className="mb-1 flex shrink-0 items-center justify-between gap-1"><h3 className="p6-titulo-resumo-narrativo text-base font-extrabold">{titulo}</h3>{complemento&&<span className="text-[11px] font-medium text-muted-foreground">{complemento}</span>}</div>
   <div className={`text-[13px] leading-[1.45] tracking-[-0.01em] ${mobile?'min-h-0 flex-none overflow-visible':'min-h-0 flex-1 overflow-y-auto'}`}><div className="mb-2" data-p6-frame="none"><div className="space-y-2 py-1"><p className="whitespace-pre-wrap break-words"><b>HDA:</b>{'\n'}{texto(conteudo?.hda)}</p><p className="whitespace-pre-wrap break-words"><b>ADMISSÕES:</b>{'\n'}{texto(conteudo?.admissoes)}</p></div></div><p className="whitespace-pre-wrap break-words"><b>EVOLUÇÃO:</b>{'\n'}{texto(conteudo?.evolucao)}</p></div>
  </section>
 }

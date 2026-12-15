@@ -9,7 +9,7 @@ export function InformacoesHemocomponente({produto}:{produto:HemocomponenteP6}){
  const [aberto,setAberto]=useState(false)
  return <><button type="button" className="rounded border border-amber-600/40 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 underline underline-offset-2 dark:text-amber-200" aria-expanded={aberto} onClick={()=>setAberto(v=>!v)}>⚠ Indicações do hemocomponente</button>
  {aberto&&<section aria-label={'Indicações de '+produto.nome} className="w-full space-y-2 rounded border border-amber-500/50 bg-card p-3 text-xs normal-case">
-  <div className="flex items-center justify-between gap-2"><strong>{produto.nome}</strong><button type="button" aria-label="Fechar indicações" className="rounded border px-2" onClick={()=>setAberto(false)}>×</button></div>
+  <div className="flex items-center justify-between gap-2"><strong>{produto.nome}</strong><button data-p6-x type="button" aria-label="Fechar indicações" className="rounded border px-2" onClick={()=>setAberto(false)}>×</button></div>
   <p><b>Indicação:</b> {produto.indicacao}</p><p>{produto.dados} {produto.excecoes}</p>
   {produto.id==='hemacias'&&<>
    <p><b>Dose de referência:</b> se indicada em adulto estável, sem sangramento ativo, considerar 1 unidade inicial; reavaliar clínica e Hb antes de eventual segunda. Hb isolada não define dose. Não extrapolar a hemorragia, baixo peso, pediatria ou neonatologia.</p>
@@ -67,7 +67,7 @@ export function LinhaHemocomponentePrescricaoP6({s,update,index,numero,onRemover
  if(!produto)return null
  return <li className={classeCardPrescricao(numero-1)+' p6-prescricao-manual-item p6-prescricao-hemo-item'} data-p6-prescricao-manual-index={index}>
   <span className="w-5 shrink-0 text-right font-semibold tabular-nums">{numero}.</span><div className="min-w-0 flex-1"><button type="button" className="w-full min-w-0 whitespace-pre-wrap break-words text-left text-[10px] font-medium uppercase" aria-expanded={aberto} onClick={editar}>{nome} · {dose} · {s.prescManualDetalhes?.[index]?.via||'EV'}</button></div>
-  <button type="button" aria-label={'Remover '+nome} className="p6-prescricao-acao-item inline-grid size-7 shrink-0 place-items-center rounded border border-destructive/40 text-destructive" onClick={onRemover}>×</button>
+  <button data-p6-x type="button" aria-label={'Remover '+nome} className="p6-prescricao-acao-item inline-grid size-7 shrink-0 place-items-center rounded border border-destructive/40 text-destructive" onClick={onRemover}>×</button>
   {aberto&&<QuantidadeManual key={dose} produto={produto} valorInicial={dose} onCancelar={()=>{if(!lerQuantidadeHemocomponenteP6(dose))onCancelarNovo();else onFechar()}} onConfirmar={(valor,unidade)=>{update(st=>{if(st.prescManual[index]!==nome||(st.prescManualDetalhes?.[index]?.dose||'')!==dose){setErro('A prescrição mudou. Confira a linha e repita a edição.');return st}return confirmarHemocomponenteP6(st,produto.id,valor,index,unidade)});onFechar()}}/>}
   {erro&&<p role="alert" className="w-full text-destructive">{erro}</p>}
  </li>

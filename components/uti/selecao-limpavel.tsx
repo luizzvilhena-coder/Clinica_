@@ -10,7 +10,7 @@ export function limparControle(el:HTMLInputElement|HTMLSelectElement){
 }
 export function ControleLimpavel(props:InputHTMLAttributes<HTMLInputElement>){
  const ref=useRef<HTMLInputElement>(null)
- return <div className="p6-data-com-limpar flex min-w-0 items-center gap-1"><input {...props} ref={ref}/><button data-p6-ui-keep type="button" aria-label={'Limpar '+(props['aria-label']||'data ou horário')} disabled={!props.value||props.disabled||props.readOnly} className="shrink-0 rounded border px-2 py-1" onClick={()=>{if(ref.current)limparControle(ref.current)}}>×</button></div>
+ return <div className="p6-data-com-limpar flex min-w-0 items-center gap-1"><input {...props} ref={ref}/><button data-p6-x data-p6-ui-keep type="button" aria-label={'Limpar '+(props['aria-label']||'data ou horário')} disabled={!props.value||props.disabled||props.readOnly} className="shrink-0 rounded border px-2 py-1" onClick={()=>{if(ref.current)limparControle(ref.current)}}>×</button></div>
 }
 /** Native selectors can return to an empty choice; no floating action is created. */
 export function useControlesLimpaveis(){

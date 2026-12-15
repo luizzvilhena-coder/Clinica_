@@ -1517,7 +1517,7 @@ export function GuiaBuscarTodos({
             onTouchEnd={e=>e.stopPropagation()}
           >
             <div className="pointer-events-auto rounded-xl border border-primary/35 bg-card/95 p-1 shadow-2xl backdrop-blur-sm">
-              <button type="button" onClick={topicoSelecionado?voltarAosTopicos:onFechar} aria-label={topicoSelecionado?'Retornar à lista de tópicos':'Fechar resumo por tópico'} className="min-h-10 whitespace-nowrap rounded-lg bg-primary px-3 py-2 text-xs font-extrabold uppercase text-primary-foreground shadow-sm">{topicoSelecionado?'← Retornar':'× Fechar'}</button>
+              <button data-p6-x={topicoSelecionado?undefined:""} type="button" onClick={topicoSelecionado?voltarAosTopicos:onFechar} aria-label={topicoSelecionado?'Retornar à lista de tópicos':'Fechar resumo por tópico'} className="min-h-10 whitespace-nowrap rounded-lg bg-primary px-3 py-2 text-xs font-extrabold uppercase text-primary-foreground shadow-sm">{topicoSelecionado?'← Retornar':'× Fechar'}</button>
             </div>
           </div>,
           document.body

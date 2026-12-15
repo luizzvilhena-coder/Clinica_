@@ -1,3 +1,4 @@
+import {Settings} from 'lucide-react'
 import {CartaoRecolhivelResumoP6} from './cartao-recolhivel-resumo-p6'
 import {sincroniaAtualVm,textoSincroniaVm} from '@/lib/revisao-ventilatoria'
 import {textoStopInfusao} from '@/lib/stop-infusao'
@@ -103,7 +104,7 @@ export function ResumoSuportes({ s, compacto=false,onEditar,somenteLeitura=false
     </dl>
   if(compacto)return <CartaoRecolhivelResumoP6 titulo="Suportes intensivos" setor={setor} onEditar={onEditar} somenteLeitura={somenteLeitura} classeCorpo="p6-suportes-intensivos">{lista}</CartaoRecolhivelResumoP6>
   return <section aria-label="Suportes intensivos" className="p6-suportes-intensivos shrink-0 rounded-md border bg-background p-2">
-    <div className="p6-suportes-cabecalho"><h3 className="text-sm font-extrabold">Suportes intensivos</h3>{onEditar&&<button type="button" className="p6-resumo-editar" aria-label="Editar suportes intensivos no resumo" disabled={somenteLeitura} onClick={onEditar}>Editar</button>}</div>
+    <div className="p6-suportes-cabecalho"><h3 className="text-sm font-extrabold">Suportes intensivos</h3>{onEditar&&<button type="button" className="p6-resumo-editar" aria-label="Editar suportes intensivos no resumo" disabled={somenteLeitura} onClick={onEditar} data-p6-engrenagem title="Editar suportes intensivos"><Settings aria-hidden="true" strokeWidth={2}/></button>}</div>
     {lista}
   </section>
 }
