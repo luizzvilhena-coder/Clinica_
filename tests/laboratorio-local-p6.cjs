@@ -131,3 +131,73 @@ test('horários distintos só podem ser reunidos na revisão, sem substituir res
  assert.equal(juntar([blocos[0],{...blocos[1],date:'2026-12-13'}]),undefined)
  assert.equal(juntar([blocos[0],{...blocos[1],values:{hb:'9,1'}}]),undefined)
 })
+
+const bioquimica=[
+ ['CREATININA','Calorimétrico','1,45 mg/dL','creat','CR','Creatinina'],
+ ['MAGNÉSIO','Colorimétrico','1,9 mg/dL','magnesio','MG','Magnésio'],
+ ['POTÁSSIO','Eletrodo seletivo','4,2 mEq/L','potassio','K','Potássio'],
+ ['PROTEÍNA C REATIVA','Imunoturbidimetria','<5 mg/L','pcr','PCR','Proteína C reativa'],
+ ['UREIA','Cinético UV','64 mg/dL','ureia','UR','Ureia'],
+]
+test('métodos separados pelo PDF não são exames nem roubam os cinco resultados',()=>{
+ const {lerBlocoLabGasoP6:reler}=load('lib/laboratorio-gasometria-p6')
+ const esperado={hb:'8,7',creat:'1,45',magnesio:'1,9',potassio:'4,2',pcr:'<5',ureia:'64'}
+ for(const formato of ['MÉTODO:\nTÉCNICA\nResultado: VALOR','TÉCNICA\nResultado: VALOR','TÉCNICA\nVALOR','Método..:\fTÉCNICA\nResultado.....:\nVALOR','TÉCNICA Resultado: VALOR','Método: TÉCNICA\nResultado: VALOR']){
+  const laudo='HEMOGRAMA\nHB: 8,7\n'+bioquimica.map(([nome,metodo,valor])=>[
+   nome,'Material: Soro Coleta: 15/12/2026 06:20',formato.replace('TÉCNICA',metodo).replace('VALOR',valor),
+   'Valores de referência: 100 a 200','Resultados anteriores: 11/12/2026 - 999',
+  ].join('\n')).join('\n')
+  const {blocos,pendencias}=ler(laudo,[],2026)
+  assert.equal(blocos.length,1,formato)
+  const [b]=blocos
+  assert.deepEqual(b.values,esperado,formato)
+  assert.equal(b.date,'2026-12-15');assert.equal(b.horaColeta,'06:20')
+  assert.deepEqual(pendencias,[])
+  assert.doesNotMatch(b.text,/m[ée]todo|c[ao]lorim|eletrodo|turbidim|cin[eé]tico|999/i)
+  assert.deepEqual(reler(b.text,2026).values,esperado)
+  assert.deepEqual(salvar({labHistory:[]},blocos).labHistory[0].values,esperado)
+ }
+ const solto='CR\nCOLORIMETRICO\nResultado: 1,45 mg/dL\nMG\nCALORIMETRICO\n1,9\nmg/dL\nK\nEletrodo íon seletivo\nResultado: 4,2\nPCR\nMétodo:\nTurbidimetria\nResultado: <5\nU\nUrease\nResultado: 64'
+ assert.deepEqual(ler('Hemograma\nHB 8,7\n'+solto,[],2026).blocos[0].values,esperado)
+ for(const metodo of ['ELETRODO SELETIVO','CALORIMÉTRICO','Colorimetria']){
+  assert.throws(()=>ler(metodo+'\nResultado: 4,4 mg/dL',[],2026))
+  assert.deepEqual(ler('HB 8,7\n'+metodo+'\nResultado: 4,4 mg/dL',[],2026).blocos[0].values,{hb:'8,7'})
+ }
+})
+
+test('a revisão identifica o exame, aceita só o valor informado e não mistura horários',()=>{
+ const {examesParaConferirP6:conferir,incluirResultadoRevisadoP6:incluir}=load('lib/importacao-laboratorio-local-p6')
+ const React=require('react'),render=require('react-dom/server').renderToStaticMarkup
+ const {ConferenciaLaboratorioP6}=load('components/uti/conferencia-laboratorio-p6')
+ const laudo=bioquimica.map(([nome,metodo])=>[nome,'Material: Soro Coleta: 15/12/2026 06:20','Método:',metodo,'Resultado:','Valores de referência: 10 a 50','Resultados anteriores: 01/12/2026 - 999'].join('\n')).join('\n')
+ const {blocos}=ler(laudo,[],2026)
+ assert.equal(blocos.length,1)
+ let [b]=blocos
+ assert.deepEqual(b.values,{})
+ assert.equal(salvar({labHistory:[]},blocos).labHistory.length,0)
+ const html=render(React.createElement(ConferenciaLaboratorioP6,{bloco:b,onIncluir:()=>{}}))
+ assert.equal(html.split('>Incluir na coleta<').length-1,5)
+ assert.doesNotMatch(html,/999|10 a 50/)
+ for(const [,,resultado,campo,sigla,nome] of bioquimica){
+  assert.ok(html.includes('Resultado de '+nome+' ('+sigla+')'))
+  for(const invalido of ['','1,2 a 3,4','15/12/2026','Colorimétrico','4,1 / K 9'])assert.equal(incluir(b,sigla,invalido),undefined)
+  const valor=resultado.split(' ')[0]
+  b=incluir(b,sigla,valor)
+  assert.equal(b.values[campo],valor)
+  assert.equal(incluir(b,sigla,'999'),undefined)
+ }
+ assert.equal(conferir(b).length,0)
+ assert.equal(b.horaColeta,'06:20')
+ assert.equal(b.id,blocos[0].id)
+ assert.deepEqual(blocos[0].values,{})
+ const salvo=salvar({labHistory:[]},[b]).labHistory[0]
+ assert.equal(salvo.trechosRevisao,undefined)
+ assert.deepEqual(salvo.values,{creat:'1,45',magnesio:'1,9',potassio:'4,2',pcr:'<5',ureia:'64'})
+ const [a,tarde]=ler('POTÁSSIO\nMaterial: Soro Coleta: 15/12/2026 06:20\nMétodo:\nEletrodo seletivo\nResultado:\n4,2 mEq/L\nResultado:\n5,6 mEq/L\nPOTÁSSIO\nMaterial: Soro Coleta: 15/12/2026 19:00\nResultado: 4,7 mEq/L',[],2026).blocos
+ assert.equal(a.values.potassio,undefined)
+ assert.match(conferir(a)[0].trecho,/4,2.*5,6/)
+ assert.doesNotMatch(conferir(a)[0].trecho,/4,7/)
+ assert.equal(incluir(a,'K','4,2').values.potassio,'4,2')
+ assert.equal(tarde.values.potassio,'4,7')
+ assert.equal(conferir(tarde).length,0)
+})

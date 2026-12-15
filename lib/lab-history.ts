@@ -1,6 +1,12 @@
 import type { LeitoState } from '@/lib/uti'
 import { separarGasometrias } from './gasometria'
 
+// Alguns PDFs quebram o nome da técnica para outra linha, sem o rótulo "Método".
+export function ehMetodoLaboratorialP6(linha:string){
+  const t=linha.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/^[.:•\s–—-]+/,'')
+  return /^(?:metodo(?:logia)?|c[ao]lorimetr(?:ia|ic[oa])|eletrodo[s]?(?:[\s-]+(?:de|ion|ions|ionico|ionica|seletivo[s]?)){1,4}|ion[\s-]+seletivo|potenciometr(?:ia|ic[oa])|i\.?s\.?e\.?|cinetic[oa]|enzimatic[oa]|jaffe|(?:imuno)?turbidimetr(?:ia|ic[oa])|(?:imuno)?nefelometr(?:ia|ic[oa])|(?:eletro)?quimioluminescencia|espectrofotometr(?:ia|ic[oa])|fotometr(?:ia|ic[oa])|imunoensaio|hexoquinase|urease|automatizad[oa])\b/i.test(t)
+}
+
 export const LAB_FIELDS = [
   ['hb','HB',/\b(?:hemoglobina|hgb|hb)\b/i],
   ['ht','HT',/\b(?:hemat[oó]crito|hct|ht)\b/i],
@@ -378,7 +384,7 @@ export function parseLabText(text:string):LabValues {
     }
     nome=nome.replace(/\s+/g,' ').replace(/[.\-–—]+$/,'').trim()
     valor=valor.replace(/\s+/g,' ').trim()
-    if(metadados.test(nome)||marcaReferenciaLab.test(nome)||demografiaReferenciaLab.test(nome)||faixaReferenciaLab.test(valor)||!/[A-Za-zÀ-ÿ]/.test(nome)||nome.length<3||!valor)continue
+    if(ehMetodoLaboratorialP6(nome)||metadados.test(nome)||marcaReferenciaLab.test(nome)||demografiaReferenciaLab.test(nome)||faixaReferenciaLab.test(valor)||!/[A-Za-zÀ-ÿ]/.test(nome)||nome.length<3||!valor)continue
     if(!delimitado&&!/[0-9]/.test(valor)&&!qualitativos.test(valor))continue
     const conhecido=LAB_FIELDS.find(([, , alias])=>{alias.lastIndex=0;return alias.test(nome)})
     if(conhecido){

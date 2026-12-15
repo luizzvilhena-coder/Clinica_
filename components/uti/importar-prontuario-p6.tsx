@@ -1,4 +1,5 @@
 'use client'
+import {ConferenciaLaboratorioP6} from './conferencia-laboratorio-p6'
 import {lerLaboratorioComIAP6} from '@/lib/laboratorio-ia-cliente-p6'
 import {pareceLaudoLaboratorialLocalP6 as pareceLaudoLaboratorialP6} from '@/lib/importacao-laboratorio-local-p6'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
@@ -735,6 +736,12 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
       fim:{x:ultimo.right-externo.left,y:ultimo.top-externo.top}
     })
   },[aba,selecao?.inicio,selecao?.fim,textoRevisado,layoutFonte])
+  function conferirLaboratorio(row:Candidate){
+    if(row.destino!=='laboratorioDatadoP6'||!row.coletaLab?.pendencias?.length)return null
+    const bloco={...blocoLabDoCandidatoP6(row),pendencias:row.coletaLab.pendencias}
+    return <ConferenciaLaboratorioP6 key={row.id} bloco={bloco} desabilitado={aplicando}
+      onIncluir={novo=>patch(row.id,{valor:novo.text,coletaLab:novo})}/>
+  }
   function patch(id:string,patchValue:Partial<Candidate>) {
     if(modoPrescricao&&patchValue.destino&&!destinosSomentePrescricao.has(patchValue.destino))return
     if('valor' in patchValue){pararEspelho();espelhoPendenteRef.current=null;espelhoFinalRef.current=null}
@@ -936,7 +943,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
         if(pedido!==requisicaoLab.current||paciente!==pacienteLeitura.current||fonte!==textoLeitura.current)return
         const candidatos:Candidate[]=resultado.blocos.map(b=>({id:b.id,campo:'Laboratório — coleta',destino:'laboratorioDatadoP6',valor:b.text,evidencia:b.text,confianca:'media',incluir:true,modo:'acrescentar',data:b.date,hora:b.horaColeta,origem:'laboratorio-ia',coletaLab:b}))
         setRows(candidatos);mudarAba('trechos')
-        setAviso('Laudo lido no próprio app, sem serviço de IA pago. Confira resultados, data da coleta e horário opcional. Cada coleta terá seu registro, inclusive no mesmo dia.'+(resultado.pendencias.length?' Conferir: '+resultado.pendencias.join(' · '):''))
+        setAviso('Laudo lido no próprio app, sem serviço de IA pago. Confira resultados, data da coleta e horário opcional. Cada coleta terá seu registro, inclusive no mesmo dia.')
       }catch(e){if(paciente===pacienteLeitura.current)setErro(e instanceof Error?e.message:'Falha na leitura. O texto foi preservado.')}
       finally{if(pedido===requisicaoLab.current){lendoLab.current=false;setBusy(false)}}
       return
@@ -1222,6 +1229,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
             {row.origem==='prescricao-hospitalar'&&<label className="block text-xs font-semibold">Destino<select aria-label={'Destino do trecho '+row.id} className="mt-1 block w-full rounded border bg-background p-2" value={row.destino} onChange={e=>patch(row.id,{destino:e.target.value,incluir:e.target.value!=='semDestino',modo:'acrescentar'})}>{destinosDisponiveis.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>}
             {row.destino==='gasometriaP6'&&row.incluir&&<p className="text-xs text-muted-foreground">{interpretarGasometria(lerGasometria(row.valor))}</p>}
             {['laboratorioDatadoP6','gasometriaP6'].includes(row.destino)&&<label className="block text-xs font-semibold">Horário da coleta (opcional)<input aria-label={'Horário da coleta '+row.id} type="time" value={row.hora||''} className="mt-1 rounded border bg-background p-1.5" onChange={e=>patch(row.id,{hora:e.target.value})}/></label>}
+            {conferirLaboratorio(row)}
             <CamposAdmissaoDefinitiva row={row} onChange={changes=>patch(row.id,changes)}/>
             {inf&&row.incluir&&<div className="text-xs text-muted-foreground">
               {inf.concentracao&&<span>Concentração {inf.concentracao} {inf.unidade}. </span>}
@@ -1296,6 +1304,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
           {(atual.destino==='dispositivoAtivoP6'||atual.destino==='dispositivoRetiradoP6')&&<label>Local/lado<input className="mt-1 w-full rounded border bg-background p-1.5" value={atual.local||''} onChange={e=>patch(atual.id,{local:e.target.value})} placeholder="Ex.: dreno torácico esquerdo"/></label>}
           {atual.destino==='dispositivoRetiradoP6'&&<label>Data da retirada<input type="date" className="mt-1 w-full rounded border bg-background p-1.5" value={isoDate(atual.dataRetirada)||''} onChange={e=>patch(atual.id,{dataRetirada:e.target.value})}/></label>}
         </div>}
+        {conferirLaboratorio(atual)}
         {atual.destino!=='semDestino'&&currentValue(s,atual.destino).trim()&&<p className="text-amber-700">Este destino já contém: {currentValue(s,atual.destino).slice(0,220)}{currentValue(s,atual.destino).length>220?'…':''}</p>}
         {CAMPOS_TEXTO.has(atual.destino)&&<label className="flex flex-wrap items-center gap-1">Se já houver conteúdo<select className="rounded border bg-background p-1" value={atual.modo} onChange={e=>patch(atual.id,{modo:e.target.value as Candidate['modo']})}><option value="acrescentar">acrescentar</option><option value="substituir">substituir</option></select></label>}
         <p className="text-muted-foreground">Confira o conteúdo acima e o destino antes de aplicar.</p>

@@ -1,15 +1,17 @@
 import {reconhecerExameCatalogoP6,valorResultadoCatalogoP6,separarExameResultadoCatalogoP6} from './catalogo-importacao-laboratorio-p6'
-import {LAB_FIELDS,type LabField,type LabValues} from './lab-history'
+import {LAB_FIELDS,ehMetodoLaboratorialP6,type LabField,type LabValues} from './lab-history'
 import {lerGasometria,type GasometriaImportada} from './gasometria'
 
 type LinhaResultado = {nome:string; valor:string}
-type ColetaLaudo = { date:string; horaColeta:string; values:LabValues; rotulos?:Partial<Record<LabField,string>>; gasometrias?:GasometriaImportada[]; pendencias?:string[] }
+export type TrechoRevisaoLabP6={rotulo:string;trecho:string;temDeclaracao:boolean}
+type ColetaLaudo = { trechosRevisao?:TrechoRevisaoLabP6[]; date:string; horaColeta:string; values:LabValues; rotulos?:Partial<Record<LabField,string>>; gasometrias?:GasometriaImportada[]; pendencias?:string[] }
 
 const normalizar=(texto:string)=>texto.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()
 const numero=String.raw`[<>≤≥]?[ \t]*[+-]?\d+(?:[.,]\d+)*`
 const unidadeLaboratorial=String.raw`(?:milh[oõ]es\s*/\s*mm[³3]|(?:/\s*)?(?:mm[³3]|[µμu]L)|(?:[munpfµμ]?(?:g|mol|Eq|i?U))\s*/\s*(?:dL|mL|L)|g\s*%|[fµμu]L|[pn]g|[µμu][³3]|%|mmHg|kPa|s(?:egundos?)?)`
 const valorIsolado=new RegExp(String.raw`^(${numero})(?:[ \t]*(\(?\s*${unidadeLaboratorial}\s*\)?))?$`,'i')
 const unidadeNoTitulo=new RegExp('[ \\t]+\\('+unidadeLaboratorial+'\\)$','i')
+const unidadeIsolada=new RegExp('^'+unidadeLaboratorial+'$','i')
 const valorInicial=new RegExp('^('+numero+')')
 const rotulo=/^(.+?)(?:[ \t]*\.{3,}[ \t]*:?|[ \t]*[:=]|[ \t]{2,}(?=[<>≤≥+\d-]))[ \t]*(.*)$/
 const faixaAposValor=new RegExp(String.raw`^[ \t]*(?:${unidadeLaboratorial}[ \t]*)?(?:a[ \t]+|[-–—][ \t]*)\d`,'i')
@@ -156,6 +158,7 @@ function prepararTabelas(texto:string){
   if(!tabela||!limpa||metadado.test(limpa)||metadadosExame.test(limpa)||referencia.test(limpa)||historico.test(limpa)||linhaResultado.test(limpa))return [limpa]
   const partes=celulas.length?null:rotuloComNumero.exec(limpa)
   const nome=celulas[0]||partes?.[1]||''
+  if(ehMetodoLaboratorialP6(nome))return []
   if(!nomeTabelaValido.test(nome)&&!reconhecerExameCatalogoP6(nome))return [limpa]
   const exato=campoExato(nome)
   const peloTitulo=campoDoTitulo(nome)
@@ -297,18 +300,22 @@ function lerExames(titulo:string,linhas:string[],pendencias:Set<string>){
   const declaracoes=linhas.flatMap((l,i)=>{const resultado=linhaResultado.exec(l);return resultado?[{i,valor:resultado[1]}]:[]})
   const linha=declaracoes[0]?.i??-1
   const nomeExame=LAB_FIELDS.find(([key])=>key===campo)?.[1]||titulo
-  if(new Set(declaracoes.map(d=>d.valor)).size>1){pendencias.add(nomeExame);return values}
+  if(new Set(declaracoes.map(d=>d.valor||valorIsolado.exec(linhas[d.i+1]||'')?.[0]||'')).size>1){pendencias.add(nomeExame);return values}
   const declarado=linha>=0?declaracoes[0].valor:
    resultados.find(r=>campoDoTitulo(r.nome)===campo)?.valor||''
   const inline=valorInicial.exec(declarado)
   const colunas=linha>=0&&/^resultado[ \t]*\.{3,}/i.test(linhas[linha])
   const avulsos=linha>=0&&!declarado?valorDaTabela(colunas?linhas:linhas.slice(0,linha+2),linha+1):[]
-  const avulsoComUnidade=linha<0&&campoExato(titulo)?valorIsolado.exec(cabecalho[0]||''):null
+  // Um valor sem o rótulo Resultado só é atribuível no início do exame,
+  // acompanhado da unidade e sem outra medida concorrente.
+  const primeira=cabecalho[0]||''
+  const unida=unidadeIsolada.test(cabecalho[1]||'')?primeira+' '+cabecalho[1]:primeira
+  const avulsoComUnidade=linha<0&&campoExato(titulo)&&valorDaTabela(cabecalho,0).length===1?valorIsolado.exec(unida):null
   const avulso=avulsos.length===1?avulsos[0]:avulsoComUnidade?.[2]?{numero:avulsoComUnidade[1],unidade:avulsoComUnidade[2]}:undefined
   const valor=inline&&!faixaAposValor.test(declarado.slice(inline[0].length))?inline[1]:avulso?.numero
   const unidade=inline?declarado.slice(inline[0].length):avulso?.unidade||''
   const catalogado=reconhecerExameCatalogoP6(titulo)
-  const especifico=catalogado?valorResultadoCatalogoP6(declarado,true):undefined
+  const especifico=catalogado&&!ehMetodoLaboratorialP6(declarado)?valorResultadoCatalogoP6(declarado,true):undefined
   if(especifico!==undefined){
    guardar(values,campo,especifico+(campo==='creat'&&/^\s*[µμu]mol\s*\/\s*l\b/i.test(unidade)?' µmol/L':''))
   }else if(valor){
@@ -347,11 +354,35 @@ export function desdobrarMedidas(linha:string){
  return inicio.split(proximaMedidaNaLinha).map(l=>l.replace(grupoNaLinha,'')).join('\n')
 }
 
+// Preserva a seção do analito. A linha de método não pode iniciar outro exame,
+// nem consumir um Resultado ou uma data de coleta colados na mesma linha.
+function marcarMetodos(texto:string){
+ const linhas=texto.split('\n')
+ let metodoVazio=false
+ return linhas.map(linha=>{
+  const l=linha.trim()
+  if(!l)return linha
+  const continuacao=metodoVazio
+  metodoVazio=/^m[ée]todo(?:logia)?[\s.:=–—-]*$/i.test(l)
+  if(/^(?:soro|plasma|sangue total|soro\s*\/\s*plasma)$/i.test(l))return 'Material: '+l
+  const tecnica=ehMetodoLaboratorialP6(l)
+  if(!tecnica&&!(continuacao&&nomeExameValido.test(l)&&!campoExato(l)&&!reconhecerExameCatalogoP6(l)
+    &&!linhaResultado.test(l)&&!referencia.test(l)&&!historico.test(l)&&!metadado.test(l)&&!cabecalhoHemograma.test(l)))return linha
+  const descricao=l.replace(/^m[ée]todo(?:logia)?\b[\s.:=–—-]*/i,'')
+  const resultado=descricao.search(/\bresultado(?:\s+(?:obtido|atual))?(?=[\s.:=]|$)/i)
+  if(resultado>=0&&linhaResultado.test(descricao.slice(resultado)))return 'Método: '+descricao.slice(0,resultado)+'\n'+descricao.slice(resultado)
+  // Certos portais colam a técnica e a única medida na mesma linha.
+  const medida=/^([A-ZÀ-Ý .()–—-]+?)\s+([<>≤≥+\d-].*)$/i.exec(descricao)
+  if(medida&&ehMetodoLaboratorialP6(medida[1])&&!/\b(?:refer[eê]ncia|anterior|at[eé]|limite|controle|cut[- ]?off|inferior|superior)\b/i.test(medida[1])&&valorIsolado.exec(medida[2])?.[2])return 'Método: '+medida[1]+'\n'+medida[2]
+  return 'Método: '+descricao
+ }).join('\n')
+}
+
 /** Reassocia as colunas quando a cópia do PDF deixa os resultados abaixo dos rótulos. */
 export function extrairLaudoPontilhado(texto:string,ano:number):ColetaLaudo[]|undefined{
  let textoLimpo=texto.replace(/\r\n?|[\f\u2028\u2029]/g,'\n').replace(/[\u00a0\u202f]/g,' ').replace(/[\u200b\u2060\ufeff]/g,'').replace(/：/g,':').replace(/…/g,'...')
  const tabela=prepararTabelas(textoLimpo)
- textoLimpo=tabela.texto.replace(/\bdata[ \t]*(?:e|\/)[ \t]*hora[ \t]+d[ae][ \t]+coleta\b/gi,'Data da coleta')
+ textoLimpo=marcarMetodos(tabela.texto).replace(/\bdata[ \t]*(?:e|\/)[ \t]*hora[ \t]+d[ae][ \t]+coleta\b/gi,'Data da coleta')
   .replace(/^(\s*)\[([ \t]*(?:data[ \t]+d[ae][ \t]+)?coleta\b[^\]\n]+)\][ \t]*$/gim,'$1$2')
  textoLimpo=textoLimpo.replace(/(taxa[ \t]+de[ \t]+filtra[cç][aã]o)[ \t]*\n[ \t]*(glomerular)\b/gi,'$1 $2')
  // O PDF pode juntar rótulos e resultados na mesma linha ao colar.
@@ -404,8 +435,10 @@ export function extrairLaudoPontilhado(texto:string,ano:number):ColetaLaudo[]|un
  const pontilhado=/^\s*data(?:[ \t]+e[ \t]+hora)?[ \t]+d[ae][ \t]+coleta[ \t:]*\.{3,}/im.test(textoLimpo)
    &&/^\s*material biol[oó]gico\b/im.test(textoLimpo)
  const padraoCabecalho=String.raw`^([^:\n]+)\n[ \t]*(?:data(?:[ \t]+e[ \t]+hora)?[ \t]+d[ae][ \t]+)?coleta[ \t.:]*[ \t]*(?:\n[ \t]*)?${dataEHora}[^\n]*`
+ // Uma linha que já tem exame e valor não é o título do próximo resultado.
+ const jaMedido=(l:string)=>primeiraMedidaNaLinha.test(l.trim())&&!campoExato(l.trim())&&!reconhecerExameCatalogoP6(l.trim())
  const marcas=[...textoLimpo.matchAll(new RegExp(padraoCabecalho,'gim'))]
-   .filter(m=>!metadado.test(m[1].trim())&&!rodape.test(m[1].trim())&&(pontilhado||cabecalhoHemograma.test(m[1].trim())))
+   .filter(m=>!jaMedido(m[1])&&!metadado.test(m[1].trim())&&!rodape.test(m[1].trim())&&(pontilhado||cabecalhoHemograma.test(m[1].trim())))
    .map(m=>({inicio:m.index!,fim:m.index!+m[0].length,titulo:m[1].trim(),dia:m[2],mes:m[3],anoColeta:m[4],hora:m[5]||''}))
  // No portal, Material e Método podem estar lado a lado com Coleta e Liberação.
  const cabecalhosPortal=/^[ \t]*([A-Z0-9À-Ý][^:\n]{1,99}?)(?:[ \t]*\n[ \t]*|[ \t]+)((?:material(?:[ \t]+biol[oó]gico)?|amostra)[ \t.:]+[^\n]*(?:\n[ \t]*(?:(?:m[ée]todo|coleta|libera[cç][aã]o)[ \t.:]|data[ \t]+d[ae][ \t]+coleta[ \t.:]|\d{1,2}\/\d{1,2}\/\d{4})[^\n]*)*)/gim
@@ -413,7 +446,7 @@ export function extrairLaudoPontilhado(texto:string,ano:number):ColetaLaudo[]|un
   const data=coletaUnica(m[2].split('\n'))
   if(marcas.some(x=>m.index!>=x.inicio&&m.index!<x.fim))continue
   const titulo=tituloComMetadados(m[1])
-  if(metadado.test(titulo)||rodape.test(titulo))continue
+  if(jaMedido(titulo)||metadado.test(titulo)||rodape.test(titulo))continue
   // Nomes fora do catálogo também são exames; a data pode estar ausente.
   if(!nomeExameValido.test(titulo)&&!reconhecerExameCatalogoP6(titulo)&&campoDoTitulo(titulo)===titulo.toLocaleUpperCase('pt-BR')&&!cabecalhoHemograma.test(titulo))continue
   const resultadoInline=/\bresultado\s*[:=]/i.exec(m[2])
@@ -424,7 +457,7 @@ export function extrairLaudoPontilhado(texto:string,ano:number):ColetaLaudo[]|un
  for(const m of textoLimpo.matchAll(/^[ \t]*(\[?[A-Z0-9À-Ý][^:\n]{0,99}?)[ \t]*:?[ \t]*$/gim)){
   const inicio=m.index!,titulo=tituloComMetadados(m[1])
   const campo=campoExato(titulo)
-  if(linhaResultado.test(titulo)||(!campo&&!reconhecerExameCatalogoP6(titulo)&&(!nomeExameValido.test(titulo)||metadado.test(titulo)||referencia.test(titulo)||historico.test(titulo)||rodape.test(titulo)))||marcas.some(x=>inicio>=x.inicio&&inicio<x.fim))continue
+  if(jaMedido(titulo)||linhaResultado.test(titulo)||(!campo&&!reconhecerExameCatalogoP6(titulo)&&(!nomeExameValido.test(titulo)||metadado.test(titulo)||referencia.test(titulo)||historico.test(titulo)||rodape.test(titulo)))||marcas.some(x=>inicio>=x.inicio&&inicio<x.fim))continue
   const fim=inicio+m[0].length
   const depois=textoLimpo.slice(fim).split('\n').slice(1)
   const limite=depois.findIndex(l=>l.trim()&&!metadadosExame.test(l.trim())&&!rodape.test(l.trim())&&!metadado.test(l.trim()))
@@ -458,7 +491,7 @@ export function extrairLaudoPontilhado(texto:string,ano:number):ColetaLaudo[]|un
  const linhasIniciais=fimInicial<0?trechoInicial:trechoInicial.slice(0,fimInicial)
  // Sem marca de laudo, as linhas abreviadas e os exames livres seguem pelo leitor de texto corrido.
  const listaDeMedidas=linhasIniciais.length>0&&linhasIniciais.every(l=>primeiraMedidaNaLinha.test(l))&&(linhasIniciais.length>1||coletaUnica(prefixo.split('\n')))
- if(!marcas.length&&!tabela.identificada&&!listaDeMedidas&&!linhasIniciais.some(l=>separarExameResultadoCatalogoP6(l)||/^(?:hem[aá]cias|hemoglobina|hemat[oó]crito|leuc[oó]citos)\s*:/i.test(l)))return
+ if(!marcas.length&&!tabela.identificada&&!listaDeMedidas&&!(linhasIniciais.some(jaMedido)&&linhasIniciais.some(l=>linhaResultado.test(l)))&&!linhasIniciais.some(l=>separarExameResultadoCatalogoP6(l)||/^(?:hem[aá]cias|hemoglobina|hemat[oó]crito|leuc[oó]citos)\s*:/i.test(l)))return
  const somenteReferencias=referencia.test(linhasIniciais[0]||'')&&!linhasIniciais.some(l=>cabecalhoHemograma.test(l))
  const avulsosIniciais=somenteReferencias?{}:lerResultadosAvulsos(linhasIniciais,pendenciasIniciais,tabela.extras)
  if(linhasIniciais.some(l=>linhaResultado.test(l)))pendenciasIniciais.add('resultado sem exame identificado')
@@ -525,10 +558,25 @@ export function extrairLaudoPontilhado(texto:string,ano:number):ColetaLaudo[]|un
   })
   const avulsos=lerResultadosAvulsos(linhasAvulsas,pendenciasAvulsas,tabela.extras)
   if(linhasAvulsas.some(l=>linhaResultado.test(l)))pendenciasAvulsas.add('resultado sem exame identificado')
+  // Somente o título e as declarações deste exame, sem cabeçalho pessoal,
+  // valores de referência ou medições de outra data.
+  const trechosRevisao:TrechoRevisaoLabP6[]=[]
+  if(!hemo&&(!Object.keys(values).length||pendencias.size)){
+   const declarados=linhas.flatMap((l,j)=>{
+    const m=linhaResultado.exec(l)
+    if(!m)return []
+    const valor=m[1]||valorIsolado.exec(linhas[j+1]||'')?.[0]||''
+    return [('Resultado '+(valor||'sem valor')).slice(0,100)]
+   })
+   const rotulo=LAB_FIELDS.find(([k])=>k===campo)?.[1]||titulo
+   const inicio=linhas.findIndex(l=>referencia.test(l))
+   const medidas=declarados.length?declarados:linhas.slice(0,inicio<0?linhas.length:inicio).filter(l=>valorIsolado.test(l))
+   if(!pendencias.size||pendencias.has(rotulo))trechosRevisao.push({rotulo,trecho:[titulo,...medidas.slice(0,4)].join(' · '),temDeclaracao:medidas.length>0})
+  }
   if(!Object.keys(values).length&&!pendencias.size){
    const exame=campoExato(titulo)
    if(exame&&!linhas.some(l=>/^(?:resultado[ \t.:=]*)?(?:aguardando|pendente|em processamento|n[aã]o realizad[oa])\b/i.test(l))){
-    grupos.push({date,horaColeta,values,pendencias:[exame[1]]})
+    grupos.push({date,horaColeta,values,pendencias:[exame[1]],trechosRevisao})
    }
    if(Object.keys(avulsos).length||pendenciasAvulsas.size)grupos.push({date:hemo?date:'',horaColeta:hemo?horaColeta:'',values:avulsos,pendencias:[...pendenciasAvulsas]})
    continue
@@ -544,7 +592,8 @@ export function extrairLaudoPontilhado(texto:string,ano:number):ColetaLaudo[]|un
    grupo.values={...grupo.values,...values,...(extras.length?{outrosExames:extras}:{})}
    grupo.rotulos={...grupo.rotulos,...rotulos}
    grupo.pendencias=[...(grupo.pendencias||[]),...pendencias]
-  }else grupos.push({date,horaColeta,values,rotulos,pendencias:[...pendencias]})
+   if(trechosRevisao.length)(grupo.trechosRevisao??=[]).push(...trechosRevisao)
+  }else grupos.push({date,horaColeta,values,rotulos,pendencias:[...pendencias],...(trechosRevisao.length?{trechosRevisao}:{})})
   if(Object.keys(avulsos).length||pendenciasAvulsas.size){
    grupos.push({date:hemo?date:'',horaColeta:hemo?horaColeta:'',values:avulsos,pendencias:[...pendenciasAvulsas]})
   }
