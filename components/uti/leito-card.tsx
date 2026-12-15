@@ -50,6 +50,7 @@ import { DocumentosProntuarioP6 } from './documentos-prontuario-p6'
 import {lerLeitoEmLoteP6,invalidarLeitosEmLoteP6,sincronizacaoEmPausaP6} from '@/lib/leitura-leitos-em-lote-p6'
 import { loadLeito, removeLeito, saveLeito } from '@/lib/leito-storage'
 import { aplicarEvolucaoDiaria, type EdicaoEvolucaoDiaria } from '@/lib/evolucao-diaria'
+import {validarEdicaoClearanceP6,type EdicaoClearanceP6} from '@/lib/dados-clearance-p6'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 import {narrativaEvolucaoP6} from '@/lib/narrativa-evolucao-p6'
 import {revisoesAtivasEvolucaoP6,type AlteracoesTextoEvolucaoP6} from '@/lib/edicao-evolucao-p6'
@@ -770,13 +771,15 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
   },[numero,setor,somenteLeitura,update,confirmarSalvamento])
   useEffect(()=>{
     const preencher=(ev:Event)=>{
-      const d=(ev as CustomEvent<{numero:number;setor:string;identidade:string;campos:Pick<LeitoState,'peso'|'idade'|'sexo'>;concluir:(ok:boolean)=>void}>).detail
+      const d=(ev as CustomEvent<{numero:number;setor:string;identidade:string;campos:EdicaoClearanceP6;concluir:(ok:boolean)=>void}>).detail
       if(!d||d.numero!==numero||d.setor!==setor)return
-      const {campos,identidade}=d
-      if(somenteLeitura||limpandoRef.current||identidade!==identidadeCondutas(numero,setor,stateRef.current)||!campos||!/^\d+(?:[.,]\d+)?$/.test(campos.peso)||!/^\d+$/.test(campos.idade)||!(Number(campos.peso.replace(',','.'))>0)||!(Number(campos.idade)>=18&&Number(campos.idade)<140)||!['Masculino','Feminino'].includes(campos.sexo)){d.concluir(false);return}
-      update(st=>({...st,peso:campos.peso,idade:campos.idade,sexo:campos.sexo}))
+      const {identidade}=d
+      if(somenteLeitura||limpandoRef.current||setor==='Pediatria'||identidade!==identidadeCondutas(numero,setor,stateRef.current)||!d.campos){d.concluir(false);return}
+      const {campos}=validarEdicaoClearanceP6(d.campos)
+      if(!campos){d.concluir(false);return}
+      update(st=>({...st,...campos}))
       window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:stateRef.current,forcarResumo:true}}))
-      void confirmarSalvamento(st=>identidadeCondutas(numero,setor,st)===identidade&&st.peso===campos.peso&&st.idade===campos.idade&&st.sexo===campos.sexo).then(d.concluir).catch(()=>d.concluir(false))
+      void confirmarSalvamento(st=>identidadeCondutas(numero,setor,st)===identidade&&Object.entries(campos).every(([chave,valor])=>st[chave as keyof typeof campos]===valor)).then(d.concluir).catch(()=>d.concluir(false))
     }
     window.addEventListener('uti:preencher-clearance',preencher)
     return()=>window.removeEventListener('uti:preencher-clearance',preencher)

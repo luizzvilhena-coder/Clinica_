@@ -76,3 +76,16 @@ assert.match(html('Ampicilina'),/Cockcroft/)
 assert.doesNotMatch(html('Ertapenem'),/Cockcroft/)
 console.log('OK · identificação, protocolos, diálise, faixas e proteção pediátrica')
 
+
+const {validarEdicaoClearanceP6:validar}=load('lib/dados-clearance-p6')
+const {calcTfg}=load('lib/uti')
+const parcial=validar({peso:' 72,5 kg '}).campos
+assert.deepEqual(parcial,{peso:'72.5'})
+assert.deepEqual(validar({peso:'72.500'}).campos,parcial)
+assert.deepEqual(validar(parcial).campos,parcial)
+assert.equal(calcTfg({...createLeito(),...parcial}),null)
+assert.equal(calcTfg({...dados,...validar({peso:'72'}).campos}),40)
+assert.equal(calcTfg({...dados,...validar({peso:'72.125'}).campos}),80*72.125/144)
+assert.deepEqual(validar({idade:' 52 ',sexo:'Feminino'}).campos,{idade:'52',sexo:'Feminino'})
+for(const campo of [{},{peso:''},{peso:'0'},{peso:'NaN'},{peso:'-72'},{peso:'73..5'},{sexo:'M'},{idade:'14'},{idade:'140'}])assert.ok(validar(campo).erro)
+

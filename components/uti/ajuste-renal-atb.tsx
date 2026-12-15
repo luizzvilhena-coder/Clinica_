@@ -96,14 +96,14 @@ function Consulta({nome,dados}:{nome:MedicamentoRenal;dados:LeitoState}){
         {guia.nota&&<p className="bg-amber-500/10 px-3 py-2">{guia.nota}</p>}
         {guia.inicio&&<Linha titulo="Ataque ou dose inicial" texto={guia.inicio}/>}
         {guia.manutencao&&<Linha titulo="Manutenção" texto={guia.manutencao}/>}
-        {guia.faixas&&<table className="w-full table-fixed text-left text-xs">
+        {guia.faixas&&<table className="w-full table-fixed text-left [font:inherit]">
           <thead><tr className="bg-primary/5">
-            <th className="w-[36%] p-2">{guia.indice||'ClCr (mL/min)'}</th>
-            <th className="p-2">Esquema por faixa renal</th>
+            <th className="w-[36%] p-2"><span>{guia.indice||'ClCr (mL/min)'}</span></th>
+            <th className="p-2"><span>Esquema por faixa renal</span></th>
           </tr></thead>
           <tbody>{guia.faixas.map(f=><tr key={f[0]} className={'border-t '+(faixa===f?'bg-primary/15 font-bold':'')}>
-            <th scope="row" className="p-2 tabular-nums">{f[0]}{faixa===f&&<span className="block text-[11px] text-primary">Faixa do leito</span>}</th>
-            <td className="p-2">{f[1]}</td>
+            <th scope="row" className="p-2 tabular-nums"><span>{f[0]}</span>{faixa===f&&<span className="block text-primary">Faixa do leito</span>}</th>
+            <td className="p-2"><span>{f[1]}</span></td>
           </tr>)}</tbody>
         </table>}
         {guia.indice&&<p className="border-t px-3 py-2">A fonte usa {guia.indice}. O ClCr automático do leito não é usado nesta tabela.</p>}
