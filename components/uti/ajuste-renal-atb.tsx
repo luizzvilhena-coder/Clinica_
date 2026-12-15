@@ -3,185 +3,152 @@
 import {createPortal} from 'react-dom'
 import {useEffect,useState} from 'react'
 import {calcTfg,creatininaClcrP6,type LeitoState} from '@/lib/uti'
+import {
+  alertas,faixaClcr,identificarAtbRenal,modalidades,opcoesRenais,
+  type MedicamentoRenal,type Modalidade,
+} from '@/lib/ajuste-renal-atb-p6'
 
-const REFERENCIA_UCSF='https://idmp.ucsf.edu/adult-antimicrobial-dosing-non-dialysis'
-const REFERENCIA_HD='https://idmp.ucsf.edu/antimicrobial-dosing-intermittent-continuous-hemodialysis'
-const REFERENCIA_VANCO='https://www.idsociety.org/practice-guideline/vancomycin'
+export {identificarAtbRenal}
 
-type Faixa={titulo:string;min?:number;minExclusivo?:boolean;max?:number;maxExclusivo?:boolean;dose:string;infusao:string}
-type Regime={titulo:string;faixas:Faixa[];observacao?:string}
-type Protocolo={nome:string;regimes:Regime[];observacao?:string;fonte?:string}
-const f=(titulo:string,min:number|undefined,max:number|undefined,dose:string,infusao='Infusão curta: confirmar tempo no protocolo local.',minExclusivo=false,maxExclusivo=false):Faixa=>({titulo,min,max,dose,infusao,minExclusivo,maxExclusivo})
+type Props={medicamento:string;dados:LeitoState;pediatria?:boolean;onClose:()=>void;fixo?:boolean}
+const metodos=Object.keys(modalidades) as Modalidade[]
+const campo='h-10 min-w-0 w-full rounded-md border bg-background px-2 text-sm font-normal text-foreground'
+const aviso='rounded-lg border border-amber-500/50 bg-amber-500/10 p-2 text-amber-900 dark:text-amber-100'
+const rotulo='flex min-w-0 flex-col gap-1 font-semibold'
 
-const TABELAS:Record<string,Protocolo>={
- 'CEFEPIME':{nome:'Cefepime',regimes:[
-  {titulo:'Infecção grave (Pseudomonas, neutropenia febril, meningite) · infusão curta',faixas:[
-    f('>60',60,undefined,'2 g IV a cada 8 h',undefined,true),
-    f('30–60',30,60,'2 g IV a cada 12 h'),
-    f('10–29',10,30,'2 g IV a cada 24 h',undefined,false,true),
-    f('<10',undefined,10,'1 g IV a cada 24 h',undefined,false,true)]},
-  {titulo:'Infecção não grave · infusão curta',faixas:[
-    f('>60',60,undefined,'2 g IV a cada 12 h',undefined,true),
-    f('30–60',30,60,'2 g IV a cada 24 h'),
-    f('10–29',10,30,'1 g IV a cada 24 h',undefined,false,true),
-    f('<10',undefined,10,'500 mg IV a cada 24 h',undefined,false,true)]},
-  {titulo:'Infusão prolongada (apenas quando indicada por infectologia/farmácia)',faixas:[
-    f('>60',60,undefined,'2 g IV a cada 8 h','Infundir cada manutenção em 4 h; dose de ataque 2 g em 30 min.',true),
-    f('30–60',30,60,'2 g IV a cada 12 h','Infundir cada manutenção em 4 h; dose de ataque 2 g em 30 min.'),
-    f('<30',undefined,30,'Usar esquema de infusão curta','Ajustar pela gravidade; não aplicar infusão prolongada nesta faixa.',false,true)]}
- ],observacao:'Risco de neurotoxicidade quando há acúmulo. Reavaliar após mudança da função renal.'},
- 'MEROPENEM':{nome:'Meropenem',regimes:[
-  {titulo:'Esquema padrão · infusão curta',faixas:[
-    f('>50',50,undefined,'1 g IV a cada 8 h',undefined,true),
-    f('26–50',26,50,'1 g IV a cada 12 h'),
-    f('10–25',10,26,'500 mg IV a cada 12 h',undefined,false,true),
-    f('<10',undefined,10,'500 mg IV a cada 24 h',undefined,false,true)]},
-  {titulo:'Meningite / fibrose cística · infusão curta',faixas:[
-    f('>50',50,undefined,'2 g IV a cada 8 h',undefined,true),
-    f('26–50',26,50,'2 g IV a cada 12 h'),
-    f('10–25',10,26,'1 g IV a cada 12 h',undefined,false,true),
-    f('<10',undefined,10,'1 g IV a cada 24 h',undefined,false,true)]},
-  {titulo:'Infusão prolongada · esquema padrão (quando indicada)',faixas:[
-    f('>50',50,undefined,'1 g IV a cada 8 h','Manutenção em 3 h; dose de ataque 1 g em 30 min.',true),
-    f('26–50',26,50,'1 g IV a cada 12 h','Manutenção em 3 h; dose de ataque 1 g em 30 min.'),
-    f('<26',undefined,26,'Usar infusão curta','Infusão prolongada não prevista nesta faixa.',false,true)]}
- ],observacao:'A escolha da dose inicial depende da infecção e da exposição desejada.'},
- 'PIPERACILINA/TAZOBACTAM':{nome:'Piperacilina/tazobactam',regimes:[
-  {titulo:'Infusão prolongada (protocolo UCSF, quando aplicável)',faixas:[
-    f('>20',20,undefined,'Ataque 4,5 g IV uma vez, depois 4,5 g IV a cada 8 h','Ataque em 30 min; cada manutenção em 4 h.',true),
-    f('≤20',undefined,20,'Usar esquema de infusão curta','Rever indicação e cobertura; protocolo prolongado não aplicável.') ]},
-  {titulo:'Infusão curta · infecções sem Pseudomonas',faixas:[
-    f('>50',50,undefined,'3,375 g IV a cada 6 h',undefined,true),
-    f('10–50',10,50,'3,375 g IV a cada 8 h'),
-    f('<10',undefined,10,'2,25 g IV a cada 8 h',undefined,false,true)]},
-  {titulo:'Infusão curta · Pseudomonas suspeita/confirmada',faixas:[
-    f('>20',20,undefined,'4,5 g IV a cada 6 h',undefined,true),
-    f('≤20',undefined,20,'3,375 g IV a cada 8 h')]}
- ],observacao:'A UCSF prioriza infusão prolongada quando não há contraindicações locais; outros serviços preferem a curta.'},
- 'CEFTAZIDIMA':{nome:'Ceftazidima',regimes:[
-  {titulo:'Todas as indicações · infusão curta',faixas:[
-    f('>50',50,undefined,'2 g IV a cada 8 h',undefined,true),
-    f('31–50',31,50,'2 g IV a cada 12 h'),
-    f('15–30',15,31,'2 g IV a cada 24 h',undefined,false,true),
-    f('<15',undefined,15,'1 g IV a cada 24 h',undefined,false,true)]},
-  {titulo:'Infusão prolongada (quando indicada)',faixas:[
-    f('>50',50,undefined,'2 g IV a cada 8 h','Manutenção em 4 h; ataque 2 g em 30 min.',true),
-    f('31–50',31,50,'2 g IV a cada 12 h','Manutenção em 4 h; ataque 2 g em 30 min.'),
-    f('<31',undefined,31,'Usar infusão curta','Não aplicar protocolo prolongado nesta faixa.',false,true)]}
- ]},
- 'CIPROFLOXACINO':{nome:'Ciprofloxacino',regimes:[
-  {titulo:'Esquema usual · IV',faixas:[
-    f('>50',50,undefined,'400 mg IV a cada 12 h',undefined,true),
-    f('30–50',30,50,'400 mg IV a cada 12 h'),
-    f('<30',undefined,30,'400 mg IV a cada 24 h',undefined,false,true)]},
-  {titulo:'Pseudomonas / bacteremia por Gram-negativos · IV',faixas:[
-    f('>50',50,undefined,'400 mg IV a cada 8 h',undefined,true),
-    f('30–50',30,50,'400 mg IV a cada 12 h'),
-    f('<30',undefined,30,'400 mg IV a cada 24 h',undefined,false,true)]}
- ],observacao:'Regimes IV de referência; a administração oral e a dose variam conforme indicação.'},
- 'LEVOFLOXACINO':{nome:'Levofloxacino',regimes:[
-  {titulo:'Outras infecções (inclui bacteremia por Gram-negativos)',faixas:[
-    f('>50',50,undefined,'750 mg IV/VO a cada 24 h','IV: conferir o tempo pela apresentação e protocolo local.',true),
-    f('20–50',20,50,'750 mg IV/VO a cada 48 h','IV: conferir tempo local.'),
-    f('<20',undefined,20,'750 mg uma vez, depois 500 mg IV/VO a cada 48 h','IV: conferir tempo local.',false,true)]},
-  {titulo:'Infecção urinária',faixas:[
-    f('>50',50,undefined,'500 mg IV/VO a cada 24 h',undefined,true),
-    f('20–50',20,50,'500 mg uma vez, depois 250 mg IV/VO a cada 24 h'),
-    f('<20',undefined,20,'500 mg uma vez, depois 250 mg IV/VO a cada 48 h',undefined,false,true)]}
- ]},
- 'IMIPENEM':{nome:'Imipenem/cilastatina',regimes:[
-  {titulo:'Infecção por Gram-negativo / Nocardia',faixas:[
-    f('>60',60,undefined,'500 mg IV a cada 6 h',undefined,true),
-    f('30–60',30,60,'250 mg IV a cada 6 h'),
-    f('15–29',15,30,'250 mg IV a cada 8 h',undefined,false,true),
-    f('<15',undefined,15,'Considerar alternativa; consultar infectologia/farmácia clínica',undefined,false,true)]}
- ],observacao:'Pontos de corte próximos exigem confirmação; risco de convulsões com acúmulo.'}
-}
-const IDENTIFICAVEIS=[
- ['CEFTAZIDIMA/AVIBACTAM',/CEFTAZIDIM[A]?[^A-Z0-9]*AVIBACTAM/],
- ['MEROPENEM/VABORBACTAM',/MEROPENEM[^A-Z0-9]*VABORBACTAM/],
- ['PIPERACILINA/TAZOBACTAM',/PIPERACILINA|TAZOBACTAM/],
- ['CEFEPIME',/CEFEPIME/],['MEROPENEM',/MEROPENEM/],['CEFTAZIDIMA',/CEFTAZIDIMA/],
- ['IMIPENEM',/IMIPENEM/],['VANCOMICINA',/VANCOMICINA/],
- ['AMICACINA',/AMICACINA/],['GENTAMICINA',/GENTAMICINA/],
- ['CIPROFLOXACINO',/CIPROFLOXACINO/],['LEVOFLOXACINO',/LEVOFLOXACINO/],
- ['ERTAPENEM',/ERTAPENEM/],['AMPICILINA',/AMPICILINA/],['AMOXICILINA',/AMOXICILINA/],
- ['SULFAMETOXAZOL/TRIMETOPRIMA',/SULFAMETOXAZOL|TRIMETOPRIMA/],
- ['ACICLOVIR',/ACICLOVIR/]
-] as const
-export function identificarAtbRenal(texto:string):string|null{
- const limpo=texto.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()
- return IDENTIFICAVEIS.find(([,regex])=>regex.test(limpo))?.[0]||null
-}
-function pertence(faixa:Faixa,clcr:number){
- const minimo=faixa.min===undefined||(faixa.minExclusivo?clcr>faixa.min:clcr>=faixa.min)
- const maximo=faixa.max===undefined||(faixa.maxExclusivo?clcr<faixa.max:clcr<=faixa.max)
- return minimo&&maximo
-}
-export function AjusteRenalAtbPopup({medicamento,dados,pediatria,onClose,fixo=false}:{medicamento:string;dados:LeitoState;pediatria?:boolean;onClose:()=>void;fixo?:boolean}){
- const codigo=identificarAtbRenal(medicamento)||''
- const referencia=TABELAS[codigo]
- const [indice,setIndice]=useState(0)
- useEffect(()=>setIndice(0),[codigo])
- const idade=Number(String(dados.idade||'').replace(',','.'))
- const crianca=Boolean(pediatria||(Number.isFinite(idade)&&idade>0&&idade<18))
- const dialise=Boolean(dados.hdSim)
- const sexoConhecido=dados.sexo==='Masculino'||dados.sexo==='Feminino'
- const origemCreatinina=creatininaClcrP6(dados)
- const clearance=!crianca&&!dialise&&sexoConhecido?calcTfg(dados):null
- const calculado=clearance!==null&&Number.isFinite(clearance)&&clearance>0
- const guia=referencia?.regimes[indice]||null
- useEffect(()=>{
-  const esc=(e:KeyboardEvent)=>{
-   if(e.key!=='Escape')return
-   e.preventDefault();e.stopImmediatePropagation();onClose()
-  }
-  document.addEventListener('keydown',esc,true)
-  return ()=>document.removeEventListener('keydown',esc,true)
- },[onClose])
- const popup=<div className={(fixo?'fixed':'absolute')+" inset-0 z-[15000] flex items-center justify-center bg-black/55 p-2 sm:p-4"} onClick={e=>{e.stopPropagation();onClose()}}>
-  <section role="dialog" aria-modal="true" aria-label="Consulta de ajuste renal do antibiótico" onClick={e=>e.stopPropagation()} className="flex max-h-[88%] w-full max-w-2xl flex-col overflow-hidden rounded-xl border-2 border-primary/30 bg-card text-foreground shadow-2xl">
-   <header className="flex shrink-0 items-start justify-between gap-2 border-b p-3">
-    <div className="min-w-0"><h2 className="text-sm font-bold">Ajuste renal · {referencia?.nome||codigo||'Antimicrobiano'}</h2>
-     <p className="mt-1 break-words text-[11px] text-muted-foreground">{medicamento}</p></div>
-    <button type="button" onClick={onClose} aria-label="Fechar consulta renal" className="rounded-md border px-3 py-1.5 text-sm font-bold">×</button>
-   </header>
-   <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3 text-xs">
-    <div className="rounded-lg border border-primary/30 bg-primary/5 p-2">
-     <p className="text-xs text-amber-800 dark:text-amber-200">{origemCreatinina.aviso}{origemCreatinina.texto?' Valor utilizado: '+origemCreatinina.texto+(origemCreatinina.unidadeAssumida?' mg/dL (unidade assumida)':''):''}</p><p className="font-bold">ClCr Cockcroft–Gault: {calculado?clearance!.toFixed(1)+' mL/min':'não disponível para enquadramento'}</p>
-     <p className="mt-1 text-[11px] text-muted-foreground">{crianca?'Pediatria: não aplicar tabelas adultas nem Cockcroft–Gault.':dialise?'Diálise/Terapia renal substitutiva registrada: usar protocolo específico do método.':!sexoConhecido?'Sexo não informado para Cockcroft–Gault; confira identificação.':!calculado?'Informe idade, peso, sexo e uma creatinina válida; a tabela completa permanece disponível.':'Valores sem unidade são considerados mg/dL. Estimativa para referência: confira a data, a unidade e a estabilidade renal.'}</p>
+function Consulta({nome,dados}:{nome:MedicamentoRenal;dados:LeitoState}){
+  const [modo,setModo]=useState<Modalidade|''>(dados.hdSim?'':'sem')
+  const [fonte,setFonte]=useState('')
+  const [regime,setRegime]=useState('')
+  const [confirmacao,setConfirmacao]=useState('')
+  const opcoes=modo?opcoesRenais(nome,modo):[]
+  const protocolo=opcoes.length===1?opcoes[0]:opcoes.find(o=>o.fonte.nome===fonte)
+  const esquemas=protocolo?.regimes||[]
+  const guia=esquemas.length===1?esquemas[0]:esquemas.find(r=>r.titulo===regime)
+  const semDialise=modo==='sem'
+  const porClcr=semDialise&&guia?.faixas&&!guia.indice
+  const cr=porClcr?creatininaClcrP6(dados):null
+  const assinatura=JSON.stringify([dados.idade,dados.sexo,dados.peso,cr?.texto,cr?.data])
+  const calculo=porClcr&&cr?.valor&&Number(dados.idade)>=18&&/^\d+(?:[.,]\d+)?$/.test(String(dados.peso).trim())?calcTfg(dados):null
+  const clcr=calculo!==null&&Number.isFinite(calculo)&&calculo>0&&assinatura===confirmacao?calculo:null
+  const faixa=guia?faixaClcr(guia,clcr):null
+  const disponiveis=metodos.filter(m=>opcoesRenais(nome,m).length)
+  const continua=modo==='cvvh'||modo==='cvvhd'||modo==='cvvhdf'
+
+  return <>
+    <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+      <label className={rotulo}>Modalidade
+        <select className={campo} value={modo} onChange={e=>{
+          setModo(e.target.value as Modalidade|'')
+          setFonte('');setRegime('');setConfirmacao('')
+        }}>
+          <option value="">Selecione a modalidade</option>
+          {metodos.map(m=><option key={m} value={m}>{modalidades[m]}{disponiveis.includes(m)?'':' · sem esquema'}</option>)}
+        </select>
+      </label>
+      <label className={rotulo}>Protocolo ou bula
+        <select className={campo} value={protocolo?.fonte.nome||''} disabled={!opcoes.length} onChange={e=>{
+          setFonte(e.target.value);setRegime('');setConfirmacao('')
+        }}>
+          {opcoes.length!==1&&<option value="">{!modo?'Escolha a modalidade':opcoes.length?'Selecione a fonte':'Sem opção para o método'}</option>}
+          {opcoes.map(o=><option key={o.fonte.nome} value={o.fonte.nome}>{o.fonte.nome}</option>)}
+        </select>
+      </label>
+      {esquemas.length>1&&<label className={rotulo+' sm:col-span-2'}>Indicação, via ou esquema de base
+        <select className={campo} value={regime} onChange={e=>{setRegime(e.target.value);setConfirmacao('')}}>
+          <option value="">Selecione o esquema</option>
+          {esquemas.map(r=><option key={r.titulo}>{r.titulo}</option>)}
+        </select>
+      </label>}
     </div>
-    {codigo==='VANCOMICINA'&&<p className="rounded border border-amber-600/40 bg-amber-500/10 p-2 font-semibold">Vancomicina: não é seguro definir dose e intervalo somente pelo clearance. Para infecções graves por MRSA, priorizar monitorização AUC/MIC (alvo usual 400–600 quando MIC=1), função renal e níveis séricos. Revisar dose de ataque/manutenção, especialmente em choque e diálise.</p>}
-    {(codigo==='AMICACINA'||codigo==='GENTAMICINA')&&<p className="rounded border border-amber-600/40 bg-amber-500/10 p-2 font-semibold">Aminoglicosídeo: requer peso de dosagem, indicação, estratégia de intervalo e concentração sérica terapêutica. Não calcular automaticamente doses/intervalos neste painel; conferir farmacocinética e protocolo local.</p>}
-    {!referencia&&codigo!=='VANCOMICINA'&&codigo!=='AMICACINA'&&codigo!=='GENTAMICINA'&&<p className="rounded border border-amber-600/40 bg-amber-500/10 p-2 font-semibold">Este antimicrobiano não tem tabela local de dose renal validada. Consulte diretamente a referência abaixo e a farmácia clínica antes de definir dose, intervalo e tempo de infusão.</p>}
-    {referencia&&<>
-     <label className="flex min-w-0 flex-col gap-1 font-semibold">Regime conforme indicação
-      <select value={indice} onChange={e=>setIndice(Number(e.target.value))} className="h-10 w-full rounded border bg-background px-2 text-xs">
-       {referencia.regimes.map((x,i)=><option value={i} key={x.titulo}>{x.titulo}</option>)}
-      </select>
-     </label>
-     {crianca||dialise?<p className="rounded border border-amber-600/40 p-2 font-bold">As faixas abaixo são exclusivas para adultos sem diálise. Nenhuma foi selecionada para este paciente.</p>:null}
-     <div className="space-y-1.5">
-      {guia?.faixas.map(faixa=>{
-       const ativa=!crianca&&!dialise&&calculado&&pertence(faixa,clearance!)
-       return <div key={faixa.titulo} className={'rounded-md border p-2 '+(ativa?'border-emerald-600 bg-emerald-500/15 ring-1 ring-emerald-600/40':'border-border bg-background')}>
-        <div className="flex flex-wrap justify-between gap-1"><strong>ClCr {faixa.titulo} mL/min</strong>{ativa&&<strong className="text-emerald-700 dark:text-emerald-300">Faixa estimada do paciente</strong>}</div>
-        <p className="mt-1 font-semibold">{faixa.dose}</p><p className="mt-0.5 text-muted-foreground">{faixa.infusao}</p>
-       </div>
-      })}
-     </div>
-     {referencia.observacao&&<p className="text-[11px] text-muted-foreground">{referencia.observacao}</p>}
+    {dados.hdSim&&(!modo||semDialise)&&<p className={aviso}>Há registro de diálise no leito. Confirme o método atual antes de consultar.</p>}
+    {modo&&!opcoes.length&&<p role="status" className={aviso}>
+      Sem esquema verificado para {nome} em {modalidades[modo]}. Não extrapolar de outro método.
+      Consulte a farmácia clínica e a nefrologia. Há referências para {disponiveis.map(m=>modalidades[m]).join(', ')}.
+    </p>}
+    {protocolo&&<div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-primary/5 px-3 py-2">
+      <strong>{protocolo.fonte.nome}</strong>
+      <a href={protocolo.fonte.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline">Abrir fonte original ↗</a>
+    </div>}
+    {guia&&modo&&<>
+      {alertas[nome]&&<p className={aviso}>{alertas[nome]}</p>}
+      {continua&&<p className={aviso}>Conferir efluente efetivo em mL/kg/h, função residual, filtro e pausas do circuito. Reavaliar a dose a cada mudança.</p>}
+      {modo==='pirrt'&&<p className={aviso}>Evidência limitada. Conferir duração, fluxos, frequência e função residual com a nefrologia. Só usar se os parâmetros do protocolo corresponderem à sessão.</p>}
+      {modo==='sled'&&<p className={aviso}>Conferir duração real, frequência e fluxos da sessão. Esta referência é para SLED.</p>}
+      {modo==='dpac'&&<p className={aviso}>Esquema sistêmico para DPAC. Não extrapolar para diálise peritoneal automatizada ou administração intraperitoneal.</p>}
+      {porClcr&&cr&&<div className="space-y-1.5 rounded-lg border p-2">
+        <p className="font-semibold">ClCr por Cockcroft–Gault</p>
+        <p>{cr.aviso.replace(/; /g,'. ')} {cr.texto&&<strong>{cr.texto}{cr.unidadeAssumida?' mg/dL (unidade presumida)':''}</strong>}</p>
+        {calculo!==null&&calculo>0&&Number.isFinite(calculo)?<>
+          <p>{dados.idade} anos · {dados.sexo} · {dados.peso} kg</p>
+          <label className="flex items-start gap-2 py-1">
+            <input type="checkbox" className="size-4 shrink-0" checked={confirmacao===assinatura} onChange={e=>setConfirmacao(e.target.checked?assinatura:'')}/>
+            <span>Confirmei função renal estável, ausência de diálise, peso adequado e creatinina atual.</span>
+          </label>
+          {clcr!==null&&<p className="font-semibold" role="status">ClCr estimado em {clcr.toLocaleString('pt-BR',{maximumSignificantDigits:6})} mL/min. {!faixa&&'Sem faixa inequívoca na fonte. Confirmar antes de usar.'}</p>}
+        </>:<p>Sem estimativa. Confira idade, sexo, peso em kg e creatinina. A tabela permanece disponível.</p>}
+      </div>}
+      <section aria-live="polite" className="overflow-hidden rounded-lg border border-primary/30">
+        <div className="bg-primary px-3 py-2 text-primary-foreground">
+          <p className="font-bold">{modalidades[modo]}</p>
+          <p>{guia.titulo}</p>
+        </div>
+        {guia.nota&&<p className="bg-amber-500/10 px-3 py-2">{guia.nota}</p>}
+        {guia.inicio&&<Linha titulo="Ataque ou dose inicial" texto={guia.inicio}/>}
+        {guia.manutencao&&<Linha titulo="Manutenção" texto={guia.manutencao}/>}
+        {guia.faixas&&<table className="w-full table-fixed text-left text-xs">
+          <thead><tr className="bg-primary/5">
+            <th className="w-[36%] p-2">{guia.indice||'ClCr (mL/min)'}</th>
+            <th className="p-2">Esquema por faixa renal</th>
+          </tr></thead>
+          <tbody>{guia.faixas.map(f=><tr key={f[0]} className={'border-t '+(faixa===f?'bg-primary/15 font-bold':'')}>
+            <th scope="row" className="p-2 tabular-nums">{f[0]}{faixa===f&&<span className="block text-[11px] text-primary">Faixa do leito</span>}</th>
+            <td className="p-2">{f[1]}</td>
+          </tr>)}</tbody>
+        </table>}
+        {guia.indice&&<p className="border-t px-3 py-2">A fonte usa {guia.indice}. O ClCr automático do leito não é usado nesta tabela.</p>}
+        {guia.horario&&<Linha titulo="Horário da dose programada" texto={guia.horario}/>}
+        {modo==='hd'&&guia.manutencao&&<Linha titulo="Dose suplementar pós-HD" texto={guia.suplemento||'Sem dose extra especificada neste esquema. Não repetir automaticamente a dose programada.'}/>}
+        {guia.infusao&&<Linha titulo="Infusão" texto={guia.infusao}/>}
+      </section>
     </>}
-    <p className="rounded border border-amber-600/30 bg-amber-500/10 p-2 text-[11px]"><b>Consulta, não prescrição automática.</b> Conferir gravidade, sítio da infecção, antibiograma/MIC, dose de ataque, peso, função renal em evolução, obesidade, neurotoxicidade e função dialítica. Doses de referência podem divergir do protocolo institucional. Creatinina instável/IRA pode tornar Cockcroft–Gault inadequado.</p>
-    <div className="flex flex-wrap gap-x-3 gap-y-2 text-[11px] font-semibold">
-     <a href={REFERENCIA_UCSF} target="_blank" rel="noreferrer" className="text-primary underline">UCSF · dose renal em adultos sem diálise</a>
-     <a href={REFERENCIA_HD} target="_blank" rel="noreferrer" className="text-primary underline">UCSF · hemodiálise e CRRT</a>
-     <a href={REFERENCIA_VANCO} target="_blank" rel="noreferrer" className="text-primary underline">IDSA/ASHP · vancomicina</a>
-    </div>
-   </div>
-  </section>
- </div>
- return fixo&&typeof document!=='undefined'?createPortal(popup,document.body):popup
+    <p className="text-[11px] leading-relaxed text-muted-foreground">Referências para adultos, sujeitas à validação da CCIH e da farmácia do serviço. A escolha não altera a prescrição. Não somar esquemas. Confirmar indicação, dose inicial e função renal. Em lesão renal aguda ou em mudança, individualizar a conduta.</p>
+  </>
 }
 
+function Linha({titulo,texto}:{titulo:string;texto:string}){
+  return <div className="space-y-1 border-t px-3 py-2"><h4 className="font-bold text-primary">{titulo}</h4><p>{texto}</p></div>
+}
 
+export function AjusteRenalAtbPopup({medicamento,dados,pediatria,onClose,fixo=false}:Props){
+  const nome=identificarAtbRenal(medicamento)
+  const idade=String(dados.idade??'').trim()
+  const [adulto,setAdulto]=useState(false)
+  const bloqueado=pediatria||!!idade&&(!/^\d+(?:[,.]\d+)?$/.test(idade)||Number(idade.replace(',','.'))<18)
+  useEffect(()=>{
+    const esc=(e:KeyboardEvent)=>{
+      if(e.key!=='Escape')return
+      e.preventDefault();e.stopImmediatePropagation();onClose()
+    }
+    document.addEventListener('keydown',esc,true)
+    return ()=>document.removeEventListener('keydown',esc,true)
+  },[onClose])
+  const popup=<div className={(fixo?'fixed':'absolute')+' inset-0 z-[15000] flex items-center justify-center bg-black/55 p-2 sm:p-4'} onClick={e=>{e.stopPropagation();onClose()}}>
+    <section role="dialog" aria-modal="true" aria-label="Consulta de ajuste renal do antibiótico" onClick={e=>e.stopPropagation()} className="flex max-h-[90%] w-full max-w-2xl flex-col overflow-hidden rounded-xl border bg-card text-foreground shadow-2xl">
+      <header className="flex shrink-0 items-start justify-between gap-2 border-b p-3">
+        <div className="min-w-0">
+          <h2 className="break-words text-sm font-bold">Ajuste renal · {nome||'Antimicrobiano'}</h2>
+          {medicamento!==nome&&<p className="mt-1 break-words text-xs text-muted-foreground">{medicamento}</p>}
+        </div>
+        <button type="button" onClick={onClose} aria-label="Fechar consulta renal" className="shrink-0 rounded-md border px-3 py-1.5 text-lg font-bold text-destructive">×</button>
+      </header>
+      <div className="min-h-0 space-y-3 overflow-y-auto overscroll-contain p-3 text-xs leading-relaxed">
+        {bloqueado?<p className={aviso}>Tabelas adultas bloqueadas. Confira a idade e use a referência pediátrica quando indicada.</p>
+          :!nome?<p className={aviso}>Não foi possível identificar um único antimicrobiano. Confira o nome e a apresentação.</p>
+          :!idade&&!adulto?<button type="button" className="rounded-md border p-3 font-bold" onClick={()=>setAdulto(true)}>Idade não informada · Confirmo paciente adulto</button>
+          :<Consulta key={nome+String(dados.hdSim)} nome={nome} dados={dados}/>}
+      </div>
+    </section>
+  </div>
+  return fixo&&typeof document!=='undefined'?createPortal(popup,document.body):popup
+}

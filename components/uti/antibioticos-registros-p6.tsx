@@ -2,6 +2,7 @@
 
 import {useRef,useState,type ReactNode} from 'react'
 import {flushSync} from 'react-dom'
+import {AjusteRenalAtbPopup,identificarAtbRenal} from './ajuste-renal-atb'
 import {AutoCompleteInput} from './form'
 import type {SectionProps} from './types'
 import {ANTIBIOTICOS,emptyAtb,type Atb} from '@/lib/uti'
@@ -15,7 +16,8 @@ import {antibioticosAusentesDaPrescricaoP6,moverAntibioticoParaPreviosP6,reinclu
 type Patch={nome:string;data:string;fim?:string}
 const dataLegivel=(data:string)=>data.split('-').reverse().join('/')
 
-function RegistroAntibioticoP6({atb,index,previos,ocupado,opcoes,onSalvar,onExcluir,onIncluir,onMover,compacto,abrirAoMontar,detalhes}:{
+function RegistroAntibioticoP6({atb,index,previos,ocupado,opcoes,onSalvar,onExcluir,onIncluir,onMover,compacto,abrirAoMontar,detalhes,consultar}:{
+ consultar?:(nome:string)=>void
  atb:Atb;index:number;previos:boolean;ocupado:boolean;opcoes:string[];
  onSalvar:(patch:Patch)=>Promise<boolean>;onExcluir:()=>Promise<boolean>;onIncluir?:()=>Promise<boolean>
  onMover?:()=>Promise<boolean>;compacto:boolean;abrirAoMontar?:boolean;detalhes?:ReactNode
@@ -27,6 +29,7 @@ function RegistroAntibioticoP6({atb,index,previos,ocupado,opcoes,onSalvar,onExcl
  const nomeBase=nomeAntibioticoCardP6(atb.nome)
  const rotulo=previos?'prévio':'atual'
  const resumoData=previos&&atb.fim?'Finalização '+dataLegivel(atb.fim):atb.data?'Início '+dataLegivel(atb.data):''
+ const medicamento=nome===nomeBase?atb.nome:nome
  const pendente=nome!==nomeBase||data!==atb.data
  const excluir=<button type="button" disabled={ocupado} className={previos?'text-destructive':'p6-acao-excluir'} onClick={()=>void onExcluir()}>Excluir</button>
  const salvar=<button type="button" disabled={ocupado||!nome.trim()} className={previos?undefined:'p6-acao-azul'} onClick={()=>void onSalvar({nome:nome===nomeBase?atb.nome:nomeAntibioticoCardP6(nome),data,...(previos?{fim}:{})}).then(ok=>{if(ok)setAberto(false)})}>{ocupado?'Salvando…':compacto&&!nomeBase?'Confirmar nome':'Salvar'}</button>
@@ -41,6 +44,7 @@ function RegistroAntibioticoP6({atb,index,previos,ocupado,opcoes,onSalvar,onExcl
     <label>Data de início<input aria-label={'Data de início do antibiótico '+rotulo+' '+(index+1)} type="date" value={data} disabled={ocupado} onChange={e=>setData(e.target.value)}/></label>
    </>}
    {!previos&&(detalhes||(!compacto&&<p className="p6-atb-aviso">Dose, via e intervalo são ajustados na linha da prescrição.</p>))}
+   {consultar&&aberto&&identificarAtbRenal(medicamento)&&<button type="button" className="p6-atb-ajuste-renal min-h-9 justify-self-end rounded-md border px-3 text-xs font-semibold text-primary" onClick={()=>consultar(medicamento)}>Ajuste renal</button>}
    <div className="p6-atb-acoes">
     {!previos&&!compacto&&onMover&&<button type="button" disabled={ocupado||pendente} title={pendente?'Salve a edição antes de mover.':undefined} onClick={()=>void onMover()}>Mover para prévios</button>}
     {onIncluir&&<button type="button" disabled={ocupado} onClick={()=>void onIncluir()}>Incluir na prescrição</button>}
@@ -50,7 +54,8 @@ function RegistroAntibioticoP6({atb,index,previos,ocupado,opcoes,onSalvar,onExcl
  </details>
 }
 
-export function RegistrosAntibioticosP6({s,update,confirmarSalvamento,previos=false,mostrarVazios=true,compacto=false,renderDetalhes}:Pick<SectionProps,'s'|'update'|'confirmarSalvamento'>&{previos?:boolean;mostrarVazios?:boolean;compacto?:boolean;renderDetalhes?:(atb:Atb)=>ReactNode}){
+export function RegistrosAntibioticosP6({s,update,pediatria,confirmarSalvamento,previos=false,mostrarVazios=true,compacto=false,renderDetalhes}:Pick<SectionProps,'s'|'update'|'confirmarSalvamento'>&{pediatria?:boolean;previos?:boolean;mostrarVazios?:boolean;compacto?:boolean;renderDetalhes?:(atb:Atb)=>ReactNode}){
+ const [renal,setRenal]=useState('')
  const [ocupado,setOcupado]=useState(false),[aviso,setAviso]=useState('')
  const abrirNovo=useRef<{index:number;nome:string}|null>(null)
  const {aliases}=useDicionarioClinicoP6()
@@ -104,8 +109,9 @@ export function RegistrosAntibioticosP6({s,update,confirmarSalvamento,previos=fa
   finally{abrirNovo.current=null;setOcupado(false)}
  }
  return <div aria-label={previos?'Registros de antibióticos prévios':'Datas e dias dos antibióticos atuais'}>
+  {renal&&<AjusteRenalAtbPopup fixo medicamento={renal} dados={s} pediatria={pediatria} onClose={()=>setRenal('')}/>}
   {atbs.map((atb,index)=>(atb.nome.trim()||mostrarVazios)&&<RegistroAntibioticoP6 key={identidade+index+JSON.stringify(atb)} atb={atb} index={index} previos={previos} ocupado={ocupado} opcoes={opcoes} compacto={compacto} abrirAoMontar={abrirNovo.current?.index===index&&abrirNovo.current.nome===nomeAntibioticoCardP6(atb.nome)} detalhes={!previos&&atb.nome.trim()?renderDetalhes?.(atb):undefined}
-   onSalvar={patch=>executar(index,'salvar',patch)} onExcluir={()=>executar(index,'excluir')}
+   consultar={previos?undefined:setRenal} onSalvar={patch=>executar(index,'salvar',patch)} onExcluir={()=>executar(index,'excluir')}
    onIncluir={!previos&&ausentes.some(a=>a.nome===nomeAntibioticoCardP6(atb.nome))?()=>executar(index,'incluir'):undefined}
    onMover={!compacto&&!previos&&atb.nome.trim()?()=>executar(index,'mover'):undefined}/>)}
   {aviso&&<p role="status" className="p6-atb-aviso">{aviso}</p>}

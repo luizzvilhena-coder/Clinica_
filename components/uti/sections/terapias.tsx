@@ -85,45 +85,6 @@ function QuantidadeAtb({titulo,atbs,onChange}:{titulo:string;atbs:Atb[];onChange
  return <label className="flex items-center gap-1 text-xs font-semibold"><span className="sr-only">Quantidade de {titulo}</span><select aria-label={'Quantidade de '+titulo} value={atbs.length} onChange={e=>onChange(resize(atbs,clampInt(e.target.value,1,10),emptyAtb))} className="h-9 w-12 rounded border bg-background px-1 text-center text-sm font-bold">{Array.from({length:10},(_,i)=><option key={i+1} value={i+1}>{i+1}</option>)}</select></label>
 }
 
-const RENAL_ATB: Record<string,{tipo:'ajuste'|'monitorar'|'sem'; hd:string}> = {
- 'Meropenem':{tipo:'ajuste',hd:'HD intermitente: 500 mg IV após HD ou à noite (esquema padrão UCSF); ajustar conforme foco e gravidade.'},
- 'Cefepime':{tipo:'ajuste',hd:'HD intermitente: 2 g IV após HD em esquema estável; alternativa 1 g IV diariamente. Atenção à neurotoxicidade.'},
- 'Piperacilina/Tazobactam':{tipo:'ajuste',hd:'HD intermitente: 2,25 g IV a cada 8 h (infusão curta, protocolo UCSF).'},
- 'Ceftazidima':{tipo:'ajuste',hd:'HD intermitente: 1 g IV após HD (protocolo UCSF).'},
- 'Ceftazidima/Avibactam':{tipo:'ajuste',hd:'HD intermitente: 0,94 g IV diariamente, infusão de 3 h (protocolo UCSF).'},
- 'Ceftolozano/Tazobactam':{tipo:'ajuste',hd:'HD intermitente: esquema depende do foco; diferenciar ITU de pneumonia/infecção grave.'},
- 'Ertapenem':{tipo:'ajuste',hd:'HD intermitente: 500 mg IV diariamente; avaliar alternativa pós-HD conforme protocolo.'},
- 'Levofloxacino':{tipo:'ajuste',hd:'HD intermitente: dose de ataque e manutenção a cada 48 h, conforme indicação.'},
- 'Ciprofloxacino':{tipo:'ajuste',hd:'HD intermitente: 400 mg IV ou 500 mg VO à noite (protocolo UCSF).'},
- 'Sulfametoxazol/Trimetoprim':{tipo:'ajuste',hd:'HD intermitente: ajustar por indicação e dose do componente trimetoprim.'},
- 'Ampicilina':{tipo:'ajuste',hd:'HD intermitente: esquema depende do foco infeccioso.'},
- 'Ampicilina/Sulbactam':{tipo:'ajuste',hd:'HD intermitente: consultar tabela por indicação e modalidade.'},
- 'Amoxicilina/Clavulanato':{tipo:'ajuste',hd:'HD intermitente: dose diária, conforme indicação.'},
- 'Cefazolina':{tipo:'ajuste',hd:'HD intermitente: considerar administração após a sessão.'},
- 'Cefuroxima':{tipo:'ajuste',hd:'HD intermitente: requer revisão do intervalo.'},
- 'Cefotaxima':{tipo:'ajuste',hd:'HD intermitente: consultar protocolo por foco e modalidade.'},
- 'Gentamicina':{tipo:'monitorar',hd:'HD intermitente: individualizar com níveis séricos e programação dialítica.'},
- 'Amicacina':{tipo:'monitorar',hd:'HD intermitente: individualizar com níveis séricos e programação dialítica.'},
- 'Tobramicina':{tipo:'monitorar',hd:'HD intermitente: individualizar com níveis séricos e programação dialítica.'},
- 'Vancomicina':{tipo:'monitorar',hd:'HD intermitente: individualizar por níveis séricos/AUC e sessão de HD.'},
- 'Teicoplanina':{tipo:'monitorar',hd:'HD intermitente: avaliar dose de manutenção e monitorização.'},
- 'Daptomicina':{tipo:'ajuste',hd:'HD intermitente: ajustar intervalo e horário pós-HD conforme indicação.'},
- 'Imipenem/Cilastatina':{tipo:'ajuste',hd:'HD intermitente: ajustar dose/intervalo; atenção à neurotoxicidade.'},
- 'Colistina':{tipo:'monitorar',hd:'HD intermitente: consultar infectologia/farmácia clínica; alto risco de toxicidade.'},
- 'Aciclovir':{tipo:'ajuste',hd:'HD intermitente: dose reduzida e administração após HD, conforme indicação.'},
- 'Ganciclovir':{tipo:'ajuste',hd:'HD intermitente: dose conforme indicação, peso e sessões de HD.'},
- 'Fluconazol':{tipo:'ajuste',hd:'HD intermitente: administrar após HD; dose depende da infecção.'},
- 'Oseltamivir':{tipo:'ajuste',hd:'HD intermitente: dose e intervalo específicos conforme modalidade.'},
- 'Ceftriaxona':{tipo:'sem',hd:'Em geral não requer ajuste em HD.'},
- 'Linezolida':{tipo:'sem',hd:'Em geral não requer ajuste em HD; monitorar hemograma.'},
- 'Clindamicina':{tipo:'sem',hd:'Em geral não requer ajuste em HD.'},
- 'Doxiciclina':{tipo:'sem',hd:'Em geral não requer ajuste em HD.'},
- 'Moxifloxacino':{tipo:'sem',hd:'Em geral não requer ajuste em HD.'},
- 'Micafungina':{tipo:'sem',hd:'Em geral não requer ajuste em HD.'},
- 'Tigeciclina':{tipo:'sem',hd:'Em geral não requer ajuste em HD.'},
-}
-const RENAL_FONTE = 'https://idmp.ucsf.edu/antimicrobial-dosing-intermittent-continuous-hemodialysis'
-
 const OPCOES_INFUSAO_P6=[{value:'nao',label:'Não'},{value:'sim',label:'Sim'},{value:'stop',label:'STOP'}] as const
 function LinhaControlesInfusaoP6({label,valor,onChange}:{label:string;valor:SelecaoInfusaoP6;onChange:(valor:SelecaoInfusaoP6)=>void}){
  return <div className="p6-dva-controles-principais p6-infusao-segmentada" data-p6-frame="none">
@@ -353,7 +314,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
   )
 }
 
-export function ProfilaxiasAtb({ s, set, update, hoje, confirmarSalvamento, part = 'tudo', bundleAtivo = false, prescricao=false }: SectionProps & {part?: 'tudo'|'profilaxias'|'atb-atual'|'atb-previo'|'atb';bundleAtivo?:boolean;prescricao?:boolean}) {
+export function ProfilaxiasAtb({ s, set, update, hoje, setor, confirmarSalvamento, part = 'tudo', bundleAtivo = false, prescricao=false }: SectionProps & {part?: 'tudo'|'profilaxias'|'atb-atual'|'atb-previo'|'atb';bundleAtivo?:boolean;prescricao?:boolean}) {
   const [salvandoPrevios,setSalvandoPrevios]=useState(false),[avisoPrevios,setAvisoPrevios]=useState('')
   const salvarPrevios=async()=>{
    if(salvandoPrevios)return
@@ -403,7 +364,7 @@ export function ProfilaxiasAtb({ s, set, update, hoje, confirmarSalvamento, part
           </div>}<YesNo label="Antibióticos atuais" semResposta={!s.atbSim&&!s.confirmacoes?.atb} onClear={()=>set({atbSim:false,confirmacoes:{...s.confirmacoes,atb:false}})} pending={!s.confirmacoes?.atb} value={s.atbSim} onChange={(atbSim)=>set({atbSim,confirmacoes:{...s.confirmacoes,atb:true}} as any)} actions={<>{s.atbSim&&<QuantidadeAtb titulo="antibióticos atuais" atbs={s.atbs} onChange={atbs=>set({atbs})}/>}<button type="button" disabled={!s.atbs.some(a=>a.nome.trim())} className="flex h-9 items-center gap-1 rounded border border-primary px-2 text-xs font-semibold disabled:opacity-40" onClick={()=>{setSelecionandoAtb(v=>!v);setAtbsSelecionados([])}}><RefreshCcw size={14} aria-hidden="true"/> Exportar para prévios</button></>}>
             {finalizando.length>0&&<Alert tone="danger">Avaliar antibioticoterapia: {finalizando.map(a=>nomeAntibioticoCardP6(a.nome)).join(', ')}</Alert>}
             </YesNo>
-            <RegistrosAntibioticosP6 s={s} update={update} confirmarSalvamento={confirmarSalvamento}/>
+            <RegistrosAntibioticosP6 pediatria={setor==='Pediatria'} s={s} update={update} confirmarSalvamento={confirmarSalvamento}/>
           </div>
         </details>}
         {!prescricao&&!bundleAtivo&&(part==='tudo'||part==='atb-atual'||part==='atb')&&<details><summary><Clock aria-hidden="true" className="p6-subtopico-icone"/>Avaliação de antibióticos</summary><IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="atb" /></details>}
