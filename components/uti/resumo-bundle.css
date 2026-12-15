@@ -342,8 +342,7 @@ html body .p6-bundle-resumo-papel .p6-bundle-secao-cabecalho .p6-bundle-titulo-f
  .p6-resumo-popup .p6-sinais-resumo>:is([data-sinal="spo2"],[data-sinal="temp"],[data-sinal="bh"]){--p6-sinais-coluna:2}
  .p6-resumo-popup .p6-sinais-resumo>:is([data-sinal="pa"],[data-sinal="evac"],[data-sinal="hd"]){--p6-sinais-coluna:3}
  html body .p6-resumo-popup .p6-sinais-resumo .p6-sinal-resumo :is(dt,dd,span){
-  font-size:calc(var(--p6-resumo-conteudo-fonte,14px) * .94)!important;
-  line-height:1.25!important;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;
+  min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;
  }
  html body .p6-resumo-popup .p6-resumo-sinais-card>.p6-sinais-resumo>.p6-resumo-debitos-dispositivos{
   display:flex;grid-column:1/-1;grid-row:4;gap:.6em;

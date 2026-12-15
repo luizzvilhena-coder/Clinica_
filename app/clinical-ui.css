@@ -387,10 +387,27 @@
 
 /* Opções usam a tipografia normal do dispositivo, sem multiplicadores próprios.
    As preferências de zoom e de fonte da evolução continuam independentes. */
-/* Só o conteúdo dos três últimos cards do Resumo dos leitos. */
+/* A mesma escala das prévias de uma linha no Resumo dos leitos. */
 @layer p6-interface {
- [data-p6-resumo-equilibrado] [data-p6-resumo-texto-final]{font-size:calc(14px * var(--p6-fator-fonte,1))!important;line-height:1.35!important;}
- [data-p6-resumo-equilibrado] [data-p6-resumo-texto-final] :is(div,p,label,span,b,strong,ol,li,button){font-size:inherit!important;line-height:inherit!important;}
+ [data-p6-resumo-equilibrado] :is([data-p6-resumo-texto-final],.p6-sinais-resumo,.p6-suportes-lista) {
+  font-size:calc(14px * var(--p6-fator-fonte,1))!important;
+  line-height:1.35!important;
+ }
+ [data-p6-resumo-equilibrado] [data-p6-resumo-texto-final] :is(div,p,label,span,b,strong,ol,li,button),
+ [data-p6-resumo-equilibrado] :is(.p6-sinais-resumo,.p6-suportes-lista) :is(div,dt,dd,span,small) {
+  font-size:inherit!important;
+  line-height:inherit!important;
+ }
+ [data-p6-resumo-equilibrado] :is(.p6-sinal-resumo,.p6-suporte-item) > dt {font-weight:700!important;}
+ [data-p6-resumo-equilibrado] .p6-sinais-resumo {margin-top:.12em!important;row-gap:0!important;}
+ [data-p6-resumo-equilibrado] .p6-sinal-resumo {padding-block:.15em!important;}
+ [data-p6-resumo-equilibrado] .p6-sinal-valor {gap:.1em .45em!important;}
+ [data-p6-resumo-equilibrado] .p6-suportes-lista {row-gap:.4em!important;}
+ [data-p6-resumo-equilibrado] .p6-suporte-dados {margin-top:.08em!important;}
+ @media(min-width:768px){
+  [data-p6-resumo-equilibrado] .p6-suportes-lista {row-gap:.15em!important;}
+  [data-p6-resumo-equilibrado] .p6-suporte-item {padding-block:.15em!important;}
+ }
 }
 
 /* Leitura primeiro; formulários e ações secundárias só ao abrir Editar. */

@@ -27,16 +27,10 @@ import { cn } from '@/lib/utils'
 import { AutoCompleteInput, Field, Section, TextInput } from '../form'
 import type { SectionProps } from '../types'
 import { NumberedList } from './prescricao'
-import { pendenciasVisiveisP6, type PendenciaVisivelP6 } from '../pendencias-alertas-p6'
+import { pendenciasVisiveisP6 } from '../pendencias-alertas-p6'
 import { CondutasEditor } from '../condutas-editor'
 
 const especialidades=Array.from(new Set([...ESPECIALIDADES,'Pneumologia','Neurocirurgia','Cirurgia Vascular','Cirurgia Cardíaca','Gastroenterologia','Hepatologia','Endocrinologia','Oncologia','Ortopedia','Psiquiatria','Geriatria','Nutrologia','Fonoaudiologia','Fisioterapia','Nutrição','Estomaterapia','Outra especialidade']))
-
-function nomeCartaoPendencia(item:PendenciaVisivelP6){
-  if(item.resumoCultura)return item.resumoCultura.nome
-  const nome=item.nome.trim().replace(/^(?:aguarda(?:ndo|r)?\s+)?(?:(?:re)?avaliação|parecer)\s+d[aoe]\s+/i,'')
-  return especialidades.find(e=>e.localeCompare(nome,'pt-BR',{sensitivity:'base'})===0)||item.nome
-}
 
 export function AvaliacaoPreviaEspecialistas({s,update,confirmarSalvamento,hoje,numero,setor='UTI'}:SectionProps&{setor?:string}) {
   const [esp,setEsp]=useState<string>('')
@@ -256,7 +250,7 @@ export function Pendencias({ s, set, update, hoje, confirmarSalvamento }: Sectio
           </InclusaoRegistroP6>
         </div>
         {itens.length>0&&<FaixaPreviasP6 rotulo="Pendências ativas">
-          {itens.map(item=><PreviaRegistroP6 key={item.id} nome={nomeCartaoPendencia(item)} somenteNome
+          {itens.map(item=><PreviaRegistroP6 key={item.id} nome={item.nome} somenteNome
             expandido={editId===item.id} onClick={()=>setEditId(id=>id===item.id?null:item.id)}/>)}
         </FaixaPreviasP6>}
         {selecionada&&<PendenciaTexto key={selecionada.id} item={selecionada} update={update} confirmarSalvamento={confirmarSalvamento}/>}

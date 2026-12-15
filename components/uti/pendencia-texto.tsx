@@ -1,10 +1,27 @@
 'use client'
-import {useEffect,useState} from 'react'
+import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import type {SectionProps} from './types'
 import {pendenciasVisiveisP6,type PendenciaVisivelP6} from './pendencias-alertas-p6'
 export function PendenciaTexto({item,update,confirmarSalvamento}:{item:PendenciaVisivelP6}&Pick<SectionProps,'update'|'confirmarSalvamento'>){
  const [texto,setTexto]=useState(item.nome),[salvando,setSalvando]=useState(false),[aviso,setAviso]=useState('')
  useEffect(()=>{setTexto(item.nome);setAviso('')},[item.id,item.nome])
+ const campo=useRef<HTMLTextAreaElement>(null)
+ useLayoutEffect(()=>{
+  const el=campo.current
+  if(!el||globalThis.CSS?.supports('field-sizing','content'))return
+  const ajustar=()=>{
+   el.style.height='auto'
+   el.style.height=(el.scrollHeight+el.offsetHeight-el.clientHeight)+'px'
+  }
+  ajustar()
+  if(typeof ResizeObserver==='undefined')return
+  let largura=el.clientWidth
+  const observer=new ResizeObserver(()=>{
+   if(el.clientWidth!==largura){largura=el.clientWidth;ajustar()}
+  })
+  observer.observe(el)
+  return ()=>observer.disconnect()
+ },[texto])
  const salvar=async()=>{
   const nome=texto.trim();if(!nome)return
   setSalvando(true);setAviso('')
@@ -16,7 +33,7 @@ export function PendenciaTexto({item,update,confirmarSalvamento}:{item:Pendencia
   update(st=>({...st,p6Pendencias:(st.p6Pendencias||[]).filter(p=>p.id!==item.id),pendenciasAjustesP6:{...st.pendenciasAjustesP6,[item.id]:{texto:item.nome,excluida:true}}}))
  }
  return <div className="space-y-2 rounded-md border border-primary/40 p-2">
-  <label className="block">Pendência<input aria-label="Texto da pendência" value={texto} onChange={e=>setTexto(e.target.value)} className="mt-1 w-full min-w-0 rounded border bg-background p-2"/></label>
+  <label className="block">Pendência<textarea ref={campo} rows={1} aria-label="Texto da pendência" value={texto} onChange={e=>setTexto(e.target.value)} className="mt-1 block w-full min-w-0 resize-none [field-sizing:content] whitespace-pre-wrap rounded border bg-background p-2 [overflow-wrap:anywhere]"/></label>
   <div className="p6-acoes-registro">
    <button type="button" disabled={salvando} className="p6-acao-excluir rounded border px-3 py-2 text-destructive" onClick={excluir}>Excluir</button>
    <button type="button" disabled={salvando||!texto.trim()} onClick={()=>void salvar()} className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-50">{salvando?'Salvando…':'Salvar'}</button>

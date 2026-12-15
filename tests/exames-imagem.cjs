@@ -19,7 +19,7 @@ for(const [Componente,campo] of [[ExamesImagem,'Selecionar exame de imagem'],[Av
 function componenteComEstado(nome,componente){
  const valores=[]
  let cursor=0,recolher
- const hooks={...React,useRef:current=>({current}),useEffect:()=>{},useState:v=>{
+ const hooks={...React,useRef:current=>({current}),useEffect:()=>{},useLayoutEffect:()=>{},useState:v=>{
   const i=cursor++
   if(!(i in valores))valores[i]=v
   return [valores[i],n=>{valores[i]=typeof n==='function'?n(valores[i]):n}]
@@ -119,13 +119,17 @@ assert.ok(!todos(especialista(props())).some(n=>n.type==='textarea'))
 const {PendenciaTexto}=load('components/uti/pendencia-texto')
 const ficha={...s,p6Pendencias:[{id:'neuro',nome:'AVALIAÇÃO DA NEUROLOGIA',prazo:'',dataCriacao:'2026-11-22',status:'Pendente',detalhe:''}]}
 const previas=()=>todos(pendencias({...props(),s:ficha})).filter(n=>n.type===PreviaRegistroP6)
-assert.match(render(previas()[0]),/>Neurologia<\/strong>/)
-assert.match(render(previas()[1]),/>Urocultura<\/strong>/)
-for(const previa of previas())assert.doesNotMatch(render(previa),/<time|<span|Sem data|foto\(s\)|2026/)
+assert.match(render(previas()[0]),/>AVALIAÇÃO DA NEUROLOGIA<\/strong>/)
+assert.match(render(previas()[1]),/>UROCULTURA 21\/11\/2026: PENDENTE<\/strong>/)
+for(const previa of previas())assert.doesNotMatch(render(previa),/<time|<span|Sem data|foto\(s\)/)
+ficha.p6Pendencias.push({id:'longa',nome:'REAVALIAÇÃO DA CIRURGIA GERAL APÓS O EXAME DE IMAGEM',status:'Pendente',prazo:'',detalhe:''})
+assert.match(render(previas()[1]),/>REAVALIAÇÃO DA CIRURGIA GERAL APÓS O EXAME DE IMAGEM<\/strong>/)
 const editor=()=>todos(pendencias({...props(),s:ficha})).find(n=>n.type===PendenciaTexto)
 assert.equal(editor(),undefined)
 previas()[0].props.onClick()
 assert.equal(editor().props.item.nome,'AVALIAÇÃO DA NEUROLOGIA')
+previas()[1].props.onClick()
+assert.match(render(editor()),/<textarea[^>]*>REAVALIAÇÃO DA CIRURGIA GERAL APÓS O EXAME DE IMAGEM<\/textarea>/)
 pendencias.recolher()
 assert.equal(editor(),undefined)
 const editarPendencia=componenteComEstado('pendencia-texto','PendenciaTexto')
