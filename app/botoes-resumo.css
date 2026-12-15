@@ -1,8 +1,13 @@
 /* Os botões aparecem em telas com escalas independentes, inclusive em portais. */
 @layer p6-botoes-resumo {
-  button[data-p6-engrenagem] { --p6-lado-botao: 3.5rem; }
-  html[data-p6-celular] button[data-p6-engrenagem] { --p6-lado-botao: 3.75rem; }
-  html button.p6-cabecalho-editar-id[data-p6-engrenagem] { --p6-lado-botao: 3rem; }
+  button[data-p6-engrenagem] {
+    --p6-lado-botao: 2.75rem;
+    background: #fff !important;
+    color: #0b5cab !important;
+    border: 2px solid currentColor !important;
+  }
+  html[data-p6-celular] button[data-p6-engrenagem] { --p6-lado-botao: 3rem; }
+  html button.p6-cabecalho-editar-id[data-p6-engrenagem] { --p6-lado-botao: 2.5rem; }
 
   button[data-p6-engrenagem],
   html[data-p6-celular] button[data-p6-x] {
@@ -25,7 +30,8 @@
   button[data-p6-engrenagem] > svg {
     width: 54% !important;
     height: 54% !important;
-    color: inherit;
+    color: inherit !important;
+    stroke: currentColor !important;
   }
 
   .p6-leito-resumo-clinico { display: none !important; }
