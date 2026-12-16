@@ -58,6 +58,6 @@ function DocumentoAdicionadoModeloP6({id,s,numero,setor,hoje,hospital,profission
 
 export function DocumentosAdicionadosP6(props:Parameters<typeof DocumentoAdicionadoModeloP6>[0]){
  const unidade=hospitalDocumento(props.hospital)
- const id=props.id==='pep'||!unidade?props.id:unidade.cnes==='2337339'?'parenteralPinotti':'parenteral'
- return <DocumentoAdicionadoModeloP6 key={id+':'+(unidade?.cnes||'')} {...props} id={id}/>
+ // O modelo de NPT é sempre o escolhido em Documentos, mesmo em outra unidade.
+ return <DocumentoAdicionadoModeloP6 key={props.id+':'+(unidade?.cnes||'')} {...props}/>
 }

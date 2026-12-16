@@ -9,7 +9,14 @@ for(const[id,modelo]of Object.entries(modelos))test(id+': preserva campos editá
  const valores=Object.fromEntries(modelo.fields.map(f=>[f.name,f.kind==='text'?'1':f.options[0]||'Yes']));
  const original=await PDFDocument.load(bytes),pdf=await PDFDocument.load(await m.exports.preencherDocumentoAdicionadoP6(bytes,id,valores));
  assert.equal(pdf.getForm().getFields().length,original.getForm().getFields().length);
- for(const f of modelo.fields){const field=pdf.getForm().getField(f.name);assert.ok(field.acroField.getWidgets().length);if(f.kind==='text')assert.equal(field.getText(),'1');else if(f.kind==='select')assert.deepEqual(field.getSelected(),[valores[f.name]]);else if(f.kind==='radio')assert.equal(field.getSelected(),valores[f.name]);else assert.equal(field.isChecked(),true);}
+ for(const f of modelo.fields){
+  const field=pdf.getForm().getField(f.name);
+  assert.ok(field.acroField.getWidgets().length);
+  if(f.kind==='text')assert.equal(field.getText(),id==='parenteralPinotti'&&f.name==='gotejamento'?'1 mL/h':'1');
+  else if(f.kind==='select')assert.deepEqual(field.getSelected(),[valores[f.name]]);
+  else if(f.kind==='radio')assert.equal(field.getSelected(),valores[f.name]);
+  else assert.equal(field.isChecked(),true);
+ }
 });
 const dadosModule={exports:{}};
 new Function('module','exports',ts.transpileModule(fs.readFileSync(path.join(root,'lib/documentos-adicionados-p6.ts'),'utf8'),{compilerOptions:{module:1,target:99}}).outputText)(dadosModule,dadosModule.exports);
@@ -27,3 +34,23 @@ test('trocar via, formulação ou esquema remove a marcação anterior',()=>{
  }
 });
 for(const[id,modelo]of Object.entries(modelos))test(id+': todos os campos têm posição na ficha',()=>{for(const f of modelo.fields){const p=modelo.pages[f.page];assert.ok(p);assert.ok(f.w>0&&f.h>0);assert.ok(f.x>=0&&f.y>=0&&f.x+f.w<=p.w+.01&&f.y+f.h<=p.h+.01,f.name);}});
+
+test('a ficha de NPT escolhida determina a prévia e o PDF em qualquer local de plantão',()=>{
+ const load=require('./helpers/carregar-ts.cjs')()
+ const {DocumentosAdicionadosP6}=load('components/uti/documentos-adicionados-p6')
+ const {HOSPITAIS_DOCUMENTOS}=load('lib/hospitais-documentos-p6')
+ const {createLeito}=load('lib/uti')
+ const {renderToStaticMarkup}=require('react-dom/server')
+ const props={s:{...createLeito(),nomeCompleto:'Paciente fictício'},setor:'UTI',numero:1,hoje:'2026-12-16',profissional:'Teste',update(){},confirmarSalvamento:async()=>true}
+ for(const hospital of [...HOSPITAIS_DOCUMENTOS.map(h=>h.nome),'']){
+  for(const [id,arquivo] of [['parenteral','parenteral-hm'],['parenteralPinotti','parenteral']]){
+   const ficha=DocumentosAdicionadosP6({...props,hospital,id})
+   assert.equal(ficha.props.id,id,hospital+' / '+id)
+   assert.equal(modelos[ficha.props.id].pdf,'/modelos/medicos/'+arquivo+'.pdf')
+   const html=renderToStaticMarkup(ficha)
+   assert.ok(html.includes('/modelos/medicos/'+arquivo+'.png'))
+   assert.ok(html.includes(modelos[id].nome))
+  }
+  assert.equal(DocumentosAdicionadosP6({...props,hospital,id:'pep'}).props.id,'pep')
+ }
+})
