@@ -87,6 +87,7 @@ import { BundleUti } from './sections/bundle-uti'
 import { ITENS_BUNDLE, usaBundleUti } from '@/lib/bundle-uti'
 import { CamIcu } from './sections/cam-icu'
 import { Prescricao } from './sections/prescricao'
+import {medicacoesPassagemP6,type PreparoPassagemP6} from '@/lib/prescricao-passagem-p6'
 import { EscoresDoLeito } from './protocolos-avancados/EscoresDoLeito'
 import {aplicarAcaoProblemaP6,type AcaoProblemaAtivoP6} from '@/lib/problemas-ativos-p6'
 import { AvaliacaoPreviaEspecialistas, Condutas, Metas, Pendencias, Problemas } from './sections/problemas'
@@ -869,6 +870,27 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
     window.addEventListener('uti:preencher-clearance',preencher)
     return()=>window.removeEventListener('uti:preencher-clearance',preencher)
   },[numero,setor,somenteLeitura,update,confirmarSalvamento])
+
+  useEffect(()=>{
+    const prepararPassagem=(evento:Event)=>{
+      const d=(evento as CustomEvent<PreparoPassagemP6>).detail
+      if(d?.setor!==setor||somenteLeitura||!dirtyRef.current)return
+      const base=serverSnapshotRef.current
+      const linhas=medicacoesPassagemP6(stateRef.current)
+      if(mesmoConteudo(linhas,base?medicacoesPassagemP6(base):[]))return
+      const confirmar=async()=>{
+        // Uma gravação anterior pode ter começado antes da última edição.
+        if(sendingRef.current)await sendingRef.current
+        if(limpandoRef.current)return false
+        if(dirtyRef.current&&!await sincronizarLeito())return false
+        return !dirtyRef.current&&!!serverSnapshotRef.current&&
+          mesmoConteudo(linhas,medicacoesPassagemP6(serverSnapshotRef.current))
+      }
+      d.aguardar(numero,confirmar())
+    }
+    window.addEventListener('uti:preparar-passagem',prepararPassagem)
+    return()=>window.removeEventListener('uti:preparar-passagem',prepararPassagem)
+  },[numero,setor,somenteLeitura,sincronizarLeito])
 
   useEffect(()=>{
     const publicarRascunho=()=>{

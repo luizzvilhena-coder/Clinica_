@@ -11,7 +11,7 @@ export function PassagemEditavelButton({plantao,hoje,hospital,setor,premium=fals
    const chave='p6-passagem-semente-'+crypto.randomUUID()
    localStorage.setItem(chave,JSON.stringify({title:tituloPassagem(plantao,hoje,hospital,setor),beds,premium,setor,filename:'passagem-plantao-'+(plantao.data||hoje)+'-editada.pdf'}))
    tab.location.href='/passagem-editavel?nova=1&setor='+encodeURIComponent(setor)+'&semente='+encodeURIComponent(chave)
-  }catch{tab.close();alert('Falha ao preparar a passagem editável. A última salva foi preservada.')}
+  }catch(erro){tab.close();alert(erro instanceof Error?erro.message:'Falha ao preparar a passagem editável. A última salva foi preservada.')}
  }
  return <button type="button" onClick={()=>void abrir()} className="flex h-11 items-center justify-center rounded-md border border-primary px-4 text-sm font-semibold text-primary">Passagem editável → PDF</button>
 }

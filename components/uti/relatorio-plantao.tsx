@@ -4,10 +4,10 @@ import {doseSedo,CALCULOS_SEDO} from '@/lib/preparos-infusao'
 import { nomeSetorP6, rotaSetor, rotuloLeitoP6 } from '@/lib/setores-p6'
 import { pendenciasVisiveisP6 } from './pendencias-alertas-p6'
 import { FileDown } from 'lucide-react'
-import { DVAS, SEDATIVOS, condutasAutomaticas, prescricaoVisualAtual, itemPontualOuCondicional, itemDeHorario, doseDva, type LeitoState } from '@/lib/uti'
+import { DVAS, SEDATIVOS, condutasAutomaticas, prescricaoVisualAtual, doseDva, type LeitoState } from '@/lib/uti'
 import type { Plantao } from '@/lib/leito-storage'
-import {itemPrescricaoCuidadoP6} from '@/lib/cuidados-prescricao-p6'
-import {seccionarPrescricao} from '@/lib/seccionar-prescricao'
+import {aguardarPrescricoesP6,medicacoesPassagemP6,ordemEncerradaP6} from '@/lib/prescricao-passagem-p6'
+import {sincronizarCamposTexto} from './campo-texto-fluido'
 import { downloadPlantaoColumnsPdf } from '@/lib/pdf-download'
 import {mapaPerfisP6,rotuloPassagemPerfilP6,type CategoriaPerfilP6} from '@/lib/perfil-paciente-p6'
 const preserveCodes=(v:string)=>String(v||'').replace(/\b(svd|tot|tqt|cvc|sng|sne|tev|lamg|aas|atb|atbs|d1|df|hd|trs|rx|tc)\b/gi,m=>m.toUpperCase())
@@ -70,59 +70,6 @@ const linhasImagem=(s:LeitoState):string[]=>{
  if(s.examesImagem===undefined&&s.rxAchados?.trim())linhas.push(['RX',s.rxData?dataCurta(s.rxData):'',s.rxAchados.trim()].filter(Boolean).join(' — '))
  return [...new Set(linhas)]
 }
-const normalHorario=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\s+/g,'')
-const ordemEncerrada=(v:string)=>/\b(?:SUSPENS[OA]|SUSPENDER|ENCERRAD[OA]|DESCONTINUAD[OA]|NAO ADMINISTRAR|NAO USAR|STOP)\b/i.test(v.normalize('NFD').replace(/[\u0300-\u036f]/g,''))
-const resumoPrescricao=(s:LeitoState)=>{
- const itensPassagem=prescricaoVisualAtual(s).flatMap(item=>{
-  const texto=item.texto.trim(),fonte=item.sourceText||texto
-  if(!texto||itemPrescricaoCuidadoP6(item))return []
-  // Dieta e procedimentos já aparecem nos seus próprios tópicos.
-  if(/^\s*(?:\d+[.)]\s*)?(?:DIETA|HIDRATA[ÇC][ÃA]O|HEMODI[ÁA]LISE|RESTRI[ÇC][ÃA]O H[ÍI]DRICA)\b/i.test(fonte))return []
-  const detalhes=item.sourceText?s.prescEditadosDetalhes?.[item.sourceText]:s.prescManualDetalhes?.[String(item.index)]
-  const flags=item.sourceText?s.prescEditadosMarcadores?.[item.sourceText]:s.prescManualMarcadores?.[String(item.index)]
-  const lida=seccionarPrescricao(texto)
-  const horario=detalhes?.aprazamento?.trim()||lida.detalhes.aprazamento||''
-  const condicional=[texto,fonte,horario,detalhes?.modoAdministracao].filter(Boolean).join(' ')
-  if(flags?.sos||flags?.acm||lida.marcadores.sos||lida.marcadores.acm||ordemEncerrada(condicional)||itemPontualOuCondicional(condicional))return []
-  const horarioInformado=!!horario&&!/^[-–—]+$|^n[ãa]o informad[oa]$|^sem hor[áa]rio$/i.test(horario)
-  if(!horarioInformado&&!itemDeHorario(texto))return []
-  return [horarioInformado&&!normalHorario(texto).includes(normalHorario(horario))?texto+' · '+horario:texto]
- })
-
- const normal=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim()
- const limpar=(v:string)=>{
-  let t=v.replace(/^(?:Profilaxia (?:TEV|LAMG)|Antibiótico|Hidratação (?:Venosa|Oral\/Gavagem)):\s*/i,'').replace(/\s*\(Início:\s*[^)]*\)/gi,'').replace(/\s*—\s*(?:Concentração|Vazão):/gi,' — ').trim()
-  if(/^Dieta/i.test(v))return t
-  // Conservar o volume total de hidratação, mas não diluentes de medicamentos.
-  if(/^(?:Hidratação|SF\s*0[,\.]9|SG\s*\d|Ringer|Água livre)/i.test(v))return t
-  if(/\b(?:INSULINA|REGULAR|NPH)\b/i.test(t)&&/\b(?:CONFORME\s+(?:DEXTRO|GLICEMIA)|ESCALA\s+(?:M[ÓO]VEL|DE\s+CORRE[CÇ][AÃ]O))\b/i.test(t))return ''
-  t=t.replace(/\s*\bD1\s*[:\-]?\s*(?:\d{2}\/\d{2}\/\d{4}|\d{4}-\d{2}-\d{2})\b/gi,'').replace(/\s*\bDF\s*[:\-]?\s*(?:\d{2}\/\d{2}\/\d{4}|\d{4}-\d{2}-\d{2})\b/gi,'')
-  t=t.replace(/\s*\+\s*\d+(?:[,.]\d+)?\s*(?:ML\s*)?(?:SF\s*0[,\.]9%|SG\s*\d+%|SORO FISIOL[ÓO]GICO)(?:\s*\[[^\]]*\])?/gi,'')
-    .replace(/\s*\+\s*DILUENTE\s*(?:EV|IV)?/gi,'')
-    .replace(/\s*\b(?:1\s*AMP\s*\+\s*)?DILUENTE\b/gi,'')
-    .replace(/\b(ONDANSETRONA)\s+\d+(?:[,.]\d+)?\s*MG\s*\/\s*ML\b/gi,'$1 1 ampola')
-    .replace(/\b(DIPIRONA)\s+1\s*AMP(?:OLA)?\b/gi,'$1 1 g')
-    .replace(/\b(DIPIRONA)\s+\d+(?:[,.]\d+)?\s*MG\s*\/\s*ML\s*[-–—]?\s*1\s*AMP(?:OLA)?\b/gi,'$1 1 g')
-    .replace(/\b(\d+(?:[,.]\d+)?\s*(?:MG|G|MCG|UI))\s*[-–—]?\s*1\s*AMP(?:OLA)?\b/gi,'$1')
-    .replace(/\s*[-–—]\s*[-–—]\s*/g,' — ').replace(/\s{2,}/g,' ').replace(/\s*[-–—+]\s*$/,'').trim()
-  return t
- }
- const prioridade=(v:string)=>{
-  if(/^Dieta/i.test(v))return 0
-  if(/^Hidrata[cç][aã]o/i.test(v)||/^(?:[ÁA]gua livre|SF\s*0[,\.]9|Ringer|SG\s*\d)/i.test(v))return 1
-  if(/^Antibi[oó]tico/i.test(v)||s.atbs.some(a=>a.nome&&normal(v).startsWith(normal(a.nome))))return 2
-  if(/^Profilaxia/i.test(v)||[s.tevTxt,s.lamgTxt].some(t=>t&&normal(v).startsWith(normal(t).split(' ')[0])))return 3
-  if(SEDATIVOS.some(d=>normal(v).startsWith(normal(d.n))))return 4
-  if(DVAS.some(d=>normal(v).startsWith(normal(d.n))))return 5
-  return 6
- }
- const seen=new Set<string>()
- return itensPassagem.filter(v=>!itemPontualOuCondicional(v)).map((v,i)=>({v,i})).sort((a,b)=>prioridade(a.v)-prioridade(b.v)||a.i-b.i).map(x=>limpar(x.v)).filter(v=>{
-  const key=normal(v)
-  if(!key||seen.has(key))return false
-  seen.add(key);return true
- })
-}
 function sinaisRegistrados(s:LeitoState){
  const limpo=(v:unknown)=>String(v??'').trim().replace(/^[-–—]+$/,'')
  const pressoes=(s.paAfericoes||[]).filter(x=>Number.isFinite(x.pas)&&Number.isFinite(x.pad)).map(x=>x.pas+'/'+x.pad)
@@ -170,7 +117,7 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string,premium=false){
  if(s.sedoStop)sed.push('STOP SEDAÇÃO'+(s.sedoStopData?' — '+dataExt(s.sedoStopData):'')+(s.sedoStopHora?' às '+s.sedoStopHora:''))
  const vitais=sinaisRegistrados(s)
  // A hidratação continua disponível como suporte, sem misturar com medicamentos.
- const hidratacao=premium?prescricaoVisualAtual(s).filter(item=>/^HIDRATA[ÇC][ÃA]O\s+(?:VENOSA|ORAL\/GAVAGEM):/i.test(item.sourceText||item.texto)&&item.texto.trim()&&!ordemEncerrada(item.texto)).map(item=>item.texto.replace(/^HIDRATA[ÇC][ÃA]O\s+/i,'')):[]
+ const hidratacao=premium?prescricaoVisualAtual(s).filter(item=>/^HIDRATA[ÇC][ÃA]O\s+(?:VENOSA|ORAL\/GAVAGEM):/i.test(item.sourceText||item.texto)&&item.texto.trim()&&!ordemEncerradaP6(item.texto)).map(item=>item.texto.replace(/^HIDRATA[ÇC][ÃA]O\s+/i,'')):[]
  const lab=labComSetas(linhaLab(s,hoje),s)
  const imagem=linhasImagem(s)
  const troca=(iso:string)=>iso?' · troca '+dataExt(iso):''
@@ -206,11 +153,15 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string,premium=false){
  <div class="col"><h3>Dieta / Suporte / Dispositivos</h3><b>Dieta</b><p>${e(s.dietaVia?(s.dietaVia==='Zero'?'Dieta zero':s.dietaVia+(s.dietaTipo?' — '+s.dietaTipo:'')+(s.dietaVazao?' — '+s.dietaVazao+' ml/h':'')):'—')}${s.restricaoHidrica&&s.limiteHidrico24h?' — Restrição hídrica: '+e(s.limiteHidrico24h)+' mL/24h':''}</p>${hidratacao.length?`<b>Hidratação</b>${ul(hidratacao)}`:''}<b>Sedação</b>${ul(sed,'SEM')}${posPcrLinha?`<b>Pós-PCR</b><p>${e(posPcrLinha)}</p>`:''}<b>Drogas vasoativas</b>${ul(dva,'SEM')}<b>Dispositivos</b>${ul(disp)}<b>Profilaxias</b>${ul([s.tevSim?'TEV: '+(s.tevTxt||'SIM'):'TEV:SEM',s.lamgSim?'LAMG: '+(s.lamgTxt||'SIM'):'LAMG:SEM'].filter(Boolean),'SEM')}<b>Sinais vitais do leito</b>${ul(vitais)}</div>
  <div class="col"><h3>ATB / CULTURAS / LABORATÓRIO</h3><b>ATBS ATUAIS</b>${ul(atb,'SEM')}<b>ATBS PRÉVIOS</b>${ul(prev,'SEM')}<b>Culturas</b>${ul(culturas,'SEM')}<b>LABORATÓRIO</b><p class="linha">${e((lab||'—').toLocaleUpperCase('pt-BR'))}</p></div>
  <div class="col"><h3>Especialidades / Imagem</h3><b>Especialidades</b>${ul(especialistas)}<b>Exames de imagem</b>${ul(imagem)}</div>
- <div class="col"><h3>Pendências / Condutas</h3><b>Pendências</b>${ul(pend)}<b>Condutas</b>${ul([...condutasAutomaticas(s,setor).map(t=>s.condutasEditadas?.[t]??t).filter(Boolean),...s.condutas.filter(Boolean)])}${premium?`<b>Prescrição</b>${ul(resumoPrescricao(s),'Nenhuma medicação de horário registrada')}`:""}</div>
+ <div class="col"><h3>Pendências / Condutas</h3><b>Pendências</b>${ul(pend)}<b>Condutas</b>${ul([...condutasAutomaticas(s,setor).map(t=>s.condutasEditadas?.[t]??t).filter(Boolean),...s.condutas.filter(Boolean)])}${premium?`<b>Prescrição</b>${ul(medicacoesPassagemP6(s),'Nenhuma medicação para exibir')}`:""}</div>
  </div></section>`
 }
 export type PassagemEditavel={title:string;leito?:number;perfil?:{categoria:CategoriaPerfilP6;numero?:number;rotulo:string};columns:{title:string;entries:{label:string;text:string}[]}[]}[]
 export async function montarPassagem(hoje:string,setor:string,premium=false,_editavel=false):Promise<PassagemEditavel>{
+ if(premium){
+  sincronizarCamposTexto()
+  await aguardarPrescricoesP6(setor)
+ }
  const resposta=await fetch(rotaSetor('/api/leito?todos=1',setor),{cache:'no-store'})
  if(!resposta.ok)throw new Error('Não foi possível consultar todos os leitos no banco.')
  const payload=await resposta.json()
