@@ -121,17 +121,31 @@ export function agruparPaineisLabP6<T extends PainelLab & {gasometrias?:unknown[
   })
   const saida:T[][]=[]
   for(const partes of grupos.values()){
-    // Dois controles do mesmo exame, mesmo com valor igual, não se sobrescrevem.
-    const vistos=new Set<string>()
-    const repetido=partes.length>1&&partes.some(b=>{
-      const chaves=Object.entries(b.values||{}).filter(([k,v])=>k!=='outrosExames'&&String(v??'').trim()).map(([k])=>k)
-      for(const e of b.values?.outrosExames||[])chaves.push('extra:'+e.nome.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase())
-      if(b.gasometrias?.length)chaves.push('gasometria')
-      if(!chaves.length&&origem==='historico')return true
-      if(chaves.some(k=>vistos.has(k)))return true
-      chaves.forEach(k=>vistos.add(k))
+    // Uma página pode repetir um valor já impresso na anterior. Só aceitar
+    // a sobreposição se o resultado for idêntico e cada painel acrescentar
+    // exames próprios. Controles repetidos e resultados discordantes ficam separados.
+    if(partes.length===1){saida.push(partes);continue}
+    const vistos=new Map<string,string>()
+    const repetidos=new Set<string>()
+    const campos:string[][]=[]
+    const conflito=partes.some(b=>{
+      const medidas=Object.entries(b.values||{}).filter(([k,v])=>k!=='outrosExames'&&String(v??'').trim())
+        .map(([k,v])=>[k,String(v)] as const)
+      for(const e of b.values?.outrosExames||[])medidas.push(['extra:'+e.nome,e.valor])
+      if(b.gasometrias?.length)medidas.push(['gasometria',''])
+      if(!medidas.length&&origem==='historico')return true
+      campos.push(medidas.map(([k])=>k))
+      for(const [k,v] of medidas){
+        const chave=k.startsWith('extra:')?k.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase():k
+        if(vistos.has(chave)){
+          if(vistos.get(chave)!==v||k==='gasometria'||k.startsWith('extra:')||k==='calcio'||k==='lactato')return true
+          repetidos.add(k)
+        }
+        vistos.set(chave,v)
+      }
       return false
     })
+    const repetido=conflito||campos.some(lista=>lista.length&&!lista.some(k=>!repetidos.has(k)))
     if(repetido)for(const b of partes)saida.push([b])
     else saida.push(partes)
   }

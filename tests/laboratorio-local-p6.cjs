@@ -274,3 +274,50 @@ test('exclusão só alcança a linha confirmada, inclusive nos históricos sem i
  const [linha]=linhas(s.labHistory)
  assert.deepEqual(excluir([...s.labHistory,outro],linha.origens),[outro])
 })
+
+test('revisão, salvamento e nova evolução mantêm os três painéis na mesma linha, inclusive no histórico antigo',()=>{
+ const {gerarTextoEvolucaoResumo:gerar}=load('components/uti/evolucao-completa-resumo')
+ const {textoResumoLabGasoP6:formatar,lerBlocoLabGasoP6:editar}=load('lib/laboratorio-gasometria-p6')
+ const base=load('lib/uti').createLeito()
+ const paineis=paineisDaColeta()
+ const [b]=ler(paineis.map(p=>p.text).join('\n'),[],2026).blocos
+ const revisao=formatar(b,true,'revisao')
+ assert.match(revisao,/^HEMOGRAMA: HB .* • BIOQUÍMICA: CR .* • COAGULOGRAMA: INR /)
+ assert.deepEqual(editar(revisao.replace('CR 1,1','CR 1,3'),2026,true).values,{...b.values,creat:'1,3'})
+ const salvas=reabrir(paineis.reduce((s,p)=>salvar(s,[p]),base)).labHistory
+ assert.equal(salvas.length,1)
+ assert.equal(salvas[0].text,'10/04/2026 (17:20): '+revisao)
+ const legado=salvas.map(p=>({...p,text:'10/04/2026 (17:20): 17:20'}))
+ for(const labHistory of [paineis,[b],salvas,legado]){
+  const linhas=gerar({...base,labHistory},b.date,'UTI','',false).split('# LABORATÓRIOS\n')[1].split('\n\n')[0]
+  assert.equal(linhas,'- (10/04/2026 · 17:20): '+revisao)
+  const reimportado=ler(linhas,[],2026).blocos
+  assert.equal(reimportado.length,1)
+  assert.equal(reimportado[0].horaColeta,'17:20')
+  assert.deepEqual(reimportado[0].values,b.values)
+ }
+})
+test('um valor idêntico repetido entre painéis complementares não separa o restante nem apaga controles',()=>{
+ const [coag,hemo,bio]=paineisDaColeta()
+ const parcial={...hemo,text:hemo.text+' / BIOQUÍMICA: CR 1,1',values:{...hemo.values,creat:'1,1'}}
+ const paineis=[parcial,bio,coag]
+ const salvos=salvar({},paineis)
+ assert.equal(salvos.labHistory.length,1)
+ assert.equal(salvos.labHistory[0].text.match(/CR 1,1/g).length,1)
+ assert.ok(paineis.every(p=>labGasoSalvoP6(salvos,p)))
+ assert.equal(ler(paineis.map(p=>p.text).join('\n'),[],2026).blocos.length,1)
+ const divergente={...parcial,values:{...parcial.values,creat:'2,0'}}
+ assert.equal(salvar({},[divergente,bio]).labHistory.length,2)
+ assert.equal(linhas([parcial,{...bio,horaColeta:'06:10'},{...coag,horaColeta:'17:20'}]).length,3)
+})
+test('o limite das duas últimas coletas da evolução é aplicado depois de reunir os painéis',()=>{
+ const {montarEvolucaoP6}=load('components/uti/documentos-evolucao-p6')
+ const [coag,hemo,bio]=paineisDaColeta()
+ const anterior={...hemo,date:'2026-04-09',text:'HB 10',values:{hb:'10'}}
+ const outra={...hemo,date:'2026-04-08',text:'HB 9',values:{hb:'9'}}
+ const s={...load('lib/uti').createLeito(),labHistory:[coag,hemo,bio,anterior,outra]}
+ const resultado=montarEvolucaoP6(s,'2026-04-10','UTI','').find(t=>t.heading==='LABORATÓRIO:').lines
+ assert.equal(resultado.length,2)
+ assert.match(resultado[0],/HB 12,1 .*CR 1,1 .*INR 1,05/)
+ assert.match(resultado[1],/09\/04\/2026.*HB 10/)
+})

@@ -1,4 +1,5 @@
 'use client'
+import {linhasHistoricoLabP6} from '@/lib/laboratorio-gasometria-p6'
 import {nomeAntibioticoCardP6} from '@/lib/antibioticos-alias-p6'
 import { ResumoGasometria, ResumoSuportes } from './cartoes-resumo-clinico'
 import { rotuloLeitoP6 } from '@/lib/setores-p6'
@@ -96,7 +97,7 @@ function CartaoResumo({titulo,conteudo,complemento,mobile=false,onAbrir,onAbrirH
  </section>
 }
 function CartaoLaboratorio({s,mobile=false}:{s:LeitoState;mobile?:boolean}){
- const historico=(s.labHistory||[]).filter(x=>x?.date).slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,2)
+ const historico=linhasHistoricoLabP6((s.labHistory||[]).filter(x=>x?.date)).slice(0,2).map(linha=>linha.item)
  const registros:LabSnapshot[]=historico.length?historico.map(item=>{
   const lidos=parseLabText(textoSeguro(item.text))
   const salvos=Object.fromEntries(Object.entries(item.values||{})
@@ -135,7 +136,7 @@ function CartaoLaboratorio({s,mobile=false}:{s:LeitoState;mobile?:boolean}){
   <div className="mb-0.5 flex shrink-0 items-center justify-between gap-1"><h3 className="text-[17.28px] font-extrabold">Laboratório · últimos 2 salvos</h3><span className="text-[14.4px] text-muted-foreground">Demais exames →</span></div>
   {(campos.length||temExtras)?<div className="min-w-0 overflow-x-auto overflow-y-hidden pb-0.5" role="region" aria-label="Dois últimos laboratórios salvos, agrupados por data" tabIndex={0}>
    <div className="min-w-max space-y-1.5 text-[12.96px] leading-[1] tabular-nums sm:text-[14.4px]">
-    {registros.map((item,indice)=><div key={item.date||indice} className="flex items-start gap-1.5 rounded border border-border/70 bg-card/30 p-1">
+    {registros.map((item,indice)=><div key={item.id||item.date+'-'+indice} className="flex items-start gap-1.5 rounded border border-border/70 bg-card/30 p-1">
       <div className="w-[5.5rem] shrink-0 whitespace-nowrap rounded bg-primary/10 px-1.5 py-1 font-bold text-primary">Exame<br/><span className="text-[12px]">{dataBr(item.date)||'Atual'}</span></div>
       <div className="flex min-w-0 flex-1 flex-wrap gap-x-2 gap-y-1">
        {campos.map(key=>{

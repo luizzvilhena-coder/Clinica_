@@ -10,7 +10,7 @@ import {ConferenciaLaboratorioP6} from '../conferencia-laboratorio-p6'
 import {lerLaboratorioComIAP6} from '@/lib/laboratorio-ia-cliente-p6'
 import {useDicionarioClinicoP6} from '@/lib/dicionario-clinico-cliente-p6'
 import {aplicarAliasesLaboratorioP6,catalogoCadastroP6,canonicoCadastroP6,chaveCadastroP6} from '@/lib/dicionario-clinico-p6'
-import {linhasHistoricoLabP6,excluirLinhaLabP6,lerBlocoLabGasoP6,temResultadosLabGasoP6,datasLabGasoValidasP6,salvarLabGasoP6,labGasoSalvoP6,textoResumoLabGasoP6,type BlocoLabGasoP6} from '@/lib/laboratorio-gasometria-p6'
+import {linhasHistoricoLabP6,grupoColunaLabP6,excluirLinhaLabP6,lerBlocoLabGasoP6,temResultadosLabGasoP6,datasLabGasoValidasP6,salvarLabGasoP6,labGasoSalvoP6,textoResumoLabGasoP6,type BlocoLabGasoP6} from '@/lib/laboratorio-gasometria-p6'
 import { currentLab, LAB_FIELDS, previousLab } from '@/lib/lab-history'
 import { formatarTextoImportado } from '@/lib/formatar-texto-importado'
 import { hbBaixa, CULTURAS, PATOGENOS, type LeitoState, type ColetaCulturaP6, type Cultura } from '@/lib/uti'
@@ -67,6 +67,9 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
   const historico=s.labHistory||[]
   const linhas=useMemo(()=>linhasHistoricoLabP6(s.labHistory||[]),[s.labHistory])
   const colunas=LAB_FIELDS.filter(([key])=>valores[key]||linhas.some(({item})=>item.values[key]))
+    .sort(([a],[b])=>grupoColunaLabP6(a)-grupoColunaLabP6(b))
+  const classeColuna=(i:number)=>i>0&&grupoColunaLabP6(colunas[i-1][0])!==grupoColunaLabP6(colunas[i][0])
+    ?'border-l border-primary/25 pl-4 pr-2 py-1 whitespace-nowrap':'px-2 py-1 whitespace-nowrap'
   const temOutros=Boolean(valores.outrosExames?.length||linhas.some(({item})=>item.values.outrosExames?.length))
   // Registros antigos guardavam o mesmo texto salvo no campo de importação.
   // Mostrar apenas rascunhos novos sem alterar o histórico clínico persistido.
@@ -81,7 +84,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
     return salvo
   }
   const ano=Number(new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'America/Belem'}).format(new Date()))
-  const paraRevisao=(b:BlocoLabGasoP6)=>({...b,text:textoResumoLabGasoP6(b,detalhesResumo),resultado:textoResumoLabGasoP6(b,detalhesResumo,'resultado')})
+  const paraRevisao=(b:BlocoLabGasoP6)=>({...b,text:textoResumoLabGasoP6(b,detalhesResumo),resultado:textoResumoLabGasoP6(b,detalhesResumo,'revisao')})
   const coletaReunida=juntarColetaRevisadaP6(blocosImportados)
   const separarImportacao=async()=>{
     leitura.current?.abort()
@@ -253,7 +256,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
             <ConferenciaLaboratorioP6 bloco={bloco} desabilitado={salvando||lendo} onIncluir={novo=>{
               setBlocosImportados(lista=>lista.map(b=>b.id===novo.id?paraRevisao(novo):b))
             }}/>
-            <label className="block text-xs font-semibold">Resultado do laboratório<TextArea value={bloco.resultado} onChange={resultado=>editarBloco(bloco.id,{resultado})} /></label>
+            <label className="block min-w-0 text-xs font-semibold [&_textarea]:whitespace-pre [&_textarea]:overflow-x-auto">Resultado do laboratório<TextArea compact value={bloco.resultado} onChange={resultado=>editarBloco(bloco.id,{resultado})} /></label>
             <div className="flex justify-end"><button type="button" disabled={salvando} className="rounded bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground disabled:opacity-50" onClick={()=>void salvarBloco(bloco)}>CONFIRMAR E SALVAR ESTA COLETA</button></div>
           </article>)}
         </div>}
@@ -271,7 +274,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
         {mostrarHistorico&&<div data-p6-frame="none" className="max-h-64 overflow-auto p-2 text-xs">{linhas.length?<table className="w-max min-w-full border-collapse text-left text-[11px]">
           <thead><tr className="sticky top-0 bg-card">
             <th className="sticky left-0 z-10 border-b bg-card px-2 py-1">Data</th>
-            {colunas.map(([key,label])=><th key={key} className="border-b px-2 py-1 whitespace-nowrap">{label}</th>)}
+            {colunas.map(([key,label],i)=><th key={key} className={'border-b '+classeColuna(i)}>{label}</th>)}
             {temOutros&&<th className="border-b px-2 py-1 whitespace-nowrap">Outros exames</th>}
           </tr></thead>
           <tbody>{linhas.map(({item,origens},i)=>{
@@ -285,8 +288,8 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
                   setAviso('Exclusão solicitada. Aguarde a confirmação SALVO NO BANCO.')
                 }}>Excluir</button>
               </th>
-              {colunas.map(([key])=><td key={key} className="px-2 py-1 whitespace-nowrap">{item.values[key]||'—'}</td>)}
-              {temOutros&&<td className="max-w-[24rem] whitespace-normal px-2 py-1">{(item.values.outrosExames||[]).map(x=>x.nome+' '+x.valor).join(' · ')||'—'}</td>}
+              {colunas.map(([key],i)=><td key={key} className={classeColuna(i)}>{item.values[key]||'—'}</td>)}
+              {temOutros&&<td className="whitespace-nowrap border-l border-primary/25 pl-4 pr-2 py-1">{(item.values.outrosExames||[]).map(x=>x.nome+' '+x.valor).join(' · ')||'—'}</td>}
             </tr>
           })}</tbody>
         </table>:'Nenhum laboratório salvo neste leito.'}</div>}

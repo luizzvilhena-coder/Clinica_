@@ -1,4 +1,5 @@
 'use client'
+import {linhasHistoricoLabP6} from '@/lib/laboratorio-gasometria-p6'
 import {infusoesDvaControleP6,linhasDispositivosEvolucaoP6,medidaControleP6,textoHemodialiseControlesP6} from '@/lib/controles-dispositivos-p6'
 import {linhasEliminacoesP6} from '@/lib/funcoes-eliminacoes-p6'
 import {escalaNeurologica} from '@/lib/escala-neurologica'
@@ -199,7 +200,7 @@ export function evolutionText(s: LeitoState, dataPlantao: string, setor='UTI') {
   sections.push(nutrition.filter(Boolean).join(', '))
   // Usa uma única coleta. Os campos estruturados confirmados são a fonte
   // principal; o texto de importação não deve reintroduzir resultados antigos.
-  const ultimo=(s.labHistory||[]).slice().sort((a,b)=>b.date.localeCompare(a.date))[0]
+  const ultimo=linhasHistoricoLabP6(s.labHistory||[])[0]?.item
   const textoMaisRecente=(texto:string)=>{
     if(!texto.trim())return ''
     const blocos=separarLaboratoriosPorData(texto,Number(dataPlantao.slice(0,4))||new Date().getFullYear())

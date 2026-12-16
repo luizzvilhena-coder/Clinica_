@@ -15,7 +15,7 @@ import {nomesStopInfusao} from '@/lib/stop-infusao'
 import {pendenciasVisiveisP6} from './pendencias-alertas-p6'
 import {montarSecoesEvolucaoPediatrica} from '@/lib/evolucao-pediatrica'
 import {filtrarSecoesEvolucaoP6,preencherAusenciasEvolucaoP6} from '@/lib/configuracao-evolucao-p6'
-import {textoSemGasometriasExcluidasP6} from '@/lib/gasometria'
+import {linhasHistoricoLabP6,resultadosEmLinhaLabP6} from '@/lib/laboratorio-gasometria-p6'
 type Extra=LeitoState&{hdaP6?:string;hdaDataP6?:string;admissoesP6?:{local:string;data:string;texto:string}[];evolucoesEstruturadasP6?:{data:string;hda:string;evolucao:string;exameFisico:string}[];evolucoesClinicasP6?:{data:string;texto:string}[];examesFisicosP6?:{id:string;data:string;geral:string;neurologico:string;cardiovascular:string;respiratorio:string;abdominal:string;geniturinario:string;extremidades:string}[]}
 type Sec={heading:string;lines:string[]}
 export type OpcoesEvolucaoTexto={incluirBundle?:boolean;chaveBundle?:string;todosLabs?:boolean;incluirAtbs?:boolean;controlesNoTextoCorrido?:boolean;topicosExcluidos?:string[]}
@@ -141,11 +141,12 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  ].filter(Boolean):x.examesFisicosP6!==undefined?[]:ultima?.exameFisico?.split(/\r?\n/).filter(value=>value.trim()&&!/^\s*(?:DATA|EXAME FÍSICO)\s*[:—-]?/i.test(value))||[]
  add('EXAME FÍSICO:',...linhasExame)
 
- const labsSalvos=(s.labHistory||[]).slice().sort((a,b)=>b.date.localeCompare(a.date))
+ const labsSalvos=linhasHistoricoLabP6(s.labHistory||[])
  const labsRecentes=opcoes.todosLabs?labsSalvos:labsSalvos.slice(0,2)
- const labs=labsRecentes.flatMap(item=>{
-  const texto=item.text?textoSemGasometriasExcluidasP6(item.text,item.date,s):Object.entries(item.values||{}).filter(([,v])=>String(v||'').trim()).map(([key,value])=>key==='outrosExames'&&Array.isArray(value)?value.map(v=>v.nome+' '+v.valor).join('; '):key.toUpperCase()+' '+value).join('; ')
-  return texto?['('+fmtDate(item.date)+'): '+texto]:[]
+ const labs=labsRecentes.flatMap(({item})=>{
+  const texto=resultadosEmLinhaLabP6(item,s)
+  const quando=fmtDate(item.date)+(item.horaColeta?' · '+item.horaColeta:'')
+  return texto?['('+quando+'): '+texto]:[]
  })
  if(!labsRecentes.length){
   const atual=[
