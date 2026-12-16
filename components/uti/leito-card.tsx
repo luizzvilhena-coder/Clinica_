@@ -398,9 +398,14 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
     cacheRestauradoRef.current=false
     recuperarSubstituindoRef.current=false
     editSeqRef.current++
+    const anterior=stateRef.current
     stateRef.current=resultado.dados
     if(document.documentElement.dataset.p6ResumoPausado==='true'){
-      // Atualiza o resumo visível sem reconstruir os prontuários encobertos.
+      // O editor da engrenagem recebe o estado do card, mesmo atrás do resumo.
+      // Atualizar somente o leito cujo laboratório ou paciente mudou.
+      if(mudouPaciente(anterior,resultado.dados)||!mesmoConteudo(anterior.labHistory,resultado.dados.labHistory)){
+        setState(resultado.dados)
+      }
       rascunhoIsoladoRef.current=true
       const salvoEm=remote.dados?Number(remote.saved_at)||Date.now():resultado.pendente?Date.now():null
       snapshotIsoladoRef.current={salvoEm,modificado:resultado.pendente?Date.now():remote.updated_at?new Date(remote.updated_at).getTime():salvoEm||0}
@@ -425,7 +430,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
   },[numero,setor])
 
   useEffect(() => {
-    let cancelled=false,consultando=false
+    let cancelled=false,consultando=false,ultimaConsulta=0,erroLeitura=false
     const pendingFromPreviousPage=localStorage.getItem((setor==='UTI'?'uti-painel:pending-':'uti-painel:'+setor+':pending-')+numero)==='1'
     const stored=pendingFromPreviousPage?loadLeito(numero,setor):null
     if(stored){
@@ -443,21 +448,29 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
       serverSnapshotRef.current=pendingFromPreviousPage?(raw?normalizarLeito(JSON.parse(raw)):null):initialData?normalizarLeito(initialData):null
     }catch{serverSnapshotRef.current=null}
     const pull=async(retomarAba=false)=>{
-      if(cancelled||consultando||limpandoRef.current||sendingRef.current||sincronizacaoEmPausaP6())return
+      if(cancelled||(consultando&&!retomarAba)||limpandoRef.current||sendingRef.current||sincronizacaoEmPausaP6())return
       consultando=true
+      const consulta=++ultimaConsulta
       const revisao=revisaoLimpezaRef.current
       const edicaoAoIniciar=editSeqRef.current
       const versaoAoIniciar=versionRef.current,geracaoAoIniciar=generationRef.current
       try{
-        const remote=await lerLeitoEmLoteP6(rotaSetor('/api/leito?numero='+numero,setor),numero)
-        if(sincronizacaoEmPausaP6()||cancelled||sendingRef.current||limpandoRef.current||revisao!==revisaoLimpezaRef.current||versaoAoIniciar!==versionRef.current||geracaoAoIniciar!==generationRef.current)return
+        const remote=await lerLeitoEmLoteP6(rotaSetor('/api/leito?numero='+numero,setor),numero,retomarAba)
+        if(consulta!==ultimaConsulta||sincronizacaoEmPausaP6()||cancelled||sendingRef.current||limpandoRef.current||revisao!==revisaoLimpezaRef.current||versaoAoIniciar!==versionRef.current||geracaoAoIniciar!==generationRef.current)return
         if(!Number.isSafeInteger(remote.versao)||!Number.isSafeInteger(remote.geracao))throw Error('Resposta incompleta ao sincronizar o leito')
+        if(erroLeitura&&!dirtyRef.current){setSyncErro('');setSyncStatus('salvo')}
+        erroLeitura=false
         const mesmaGeracao=generationRef.current===Number(remote.geracao)
         if(readyRef.current&&mesmaGeracao&&remote.dados&&remote.versao<=versionRef.current&&!mudouPaciente(serverSnapshotRef.current,remote.dados))return
         if(readyRef.current&&mesmaGeracao&&!remote.dados&&remote.versao===versionRef.current&&!dirtyRef.current&&!leitoOcupado(stateRef.current))return
         receberSnapshot(remote,true,retomarAba&&edicaoAoIniciar===editSeqRef.current)
-      }catch(e){if(!cancelled&&!sincronizacaoEmPausaP6()&&revisao===revisaoLimpezaRef.current){setSyncErro(e instanceof Error?e.message:'Não foi possível consultar o banco');setSyncStatus('erro')}}
-      finally{consultando=false}
+      }catch(e){
+        if(cancelled||consulta!==ultimaConsulta||sincronizacaoEmPausaP6()||revisao!==revisaoLimpezaRef.current)return
+        if(e instanceof Error&&e.name==='AbortError')return
+        erroLeitura=true
+        setSyncErro(e instanceof Error?e.message:'Não foi possível consultar o banco')
+        setSyncStatus('erro')
+      }finally{if(consulta===ultimaConsulta)consultando=false}
     }
     void pull()
     // Consultas agrupadas por setor; não atualizar a interface durante a digitação.
@@ -473,8 +486,9 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
     const onFocus=()=>{if(document.visibilityState==='visible'){void pull(true)}}
     window.addEventListener('focus',onFocus)
     window.addEventListener('online',onFocus)
+    window.addEventListener('pageshow',onFocus)
     document.addEventListener('visibilitychange',onFocus)
-    return()=>{cancelled=true;window.clearTimeout(inicioPoll);window.clearTimeout(retomarTimer);window.removeEventListener('uti:retomar-painel',retomar);if(poll!==undefined)window.clearInterval(poll);window.removeEventListener('focus',onFocus);window.removeEventListener('online',onFocus);document.removeEventListener('visibilitychange',onFocus)}
+    return()=>{cancelled=true;window.clearTimeout(inicioPoll);window.clearTimeout(retomarTimer);window.removeEventListener('uti:retomar-painel',retomar);if(poll!==undefined)window.clearInterval(poll);window.removeEventListener('focus',onFocus);window.removeEventListener('online',onFocus);window.removeEventListener('pageshow',onFocus);document.removeEventListener('visibilitychange',onFocus)}
   },[numero,setor,receberSnapshot])
 
   const sincronizarLeito = useCallback(async (duranteLimpeza=false):Promise<boolean>=>{

@@ -49,6 +49,7 @@ import { linhasHistoricoLabP6 } from '@/lib/laboratorio-gasometria-p6'
 import { currentLab, LAB_FIELDS, labTrend, previousLab } from '@/lib/lab-history'
 import {dataUltimaAlteracaoResumoP6} from '@/lib/carimbos-resumo-p6'
 import { Activity, X, Search } from 'lucide-react'
+import { consultarLeitosP6 } from '@/lib/leitura-leitos-em-lote-p6'
 import { loadLeito, removeLeito, savePlantao, type Plantao } from '@/lib/leito-storage'
 import { DVAS, SEDATIVOS, infusaoAtiva, PENDENCIAS, isPendenciaAtiva, PROBLEMAS, computeAutoProblems, detalheLaboratorialProblema, isProblemaAtivo, calcTfg, glasgowTotal, todayISO, type LeitoState } from '@/lib/uti'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
@@ -819,15 +820,15 @@ export function Painel({ setor }: { setor: string }) {
     setDatasSalvamentoLeitos(prev=>({...prev,...Object.fromEntries(Object.entries(fila).filter(([,d])=>d.salvoEm!=null&&Number.isFinite(Number(d.salvoEm))).map(([n,d])=>[n,Number(d.salvoEm)]))}))
   },[navegador])
   useEffect(()=>{
-    let ativo=true
-    const carregarLeitos=async()=>{
+    let ativo=true,carregado=false,consulta=0
+    let novaTentativa:number|undefined
+    const carregarLeitos=async(repetir=true)=>{
+      const atual=++consulta
+      window.clearTimeout(novaTentativa)
       const revisaoAoIniciar=revisaoLocalRef.current
       try{
-        const response=await fetch(rotaSetor('/api/leito?todos=1',setor),{cache:'no-store'})
-        if(!response.ok)throw Error('Falha ao carregar os leitos')
-        const json=await response.json()
-        if(!ativo)return
-        if(!Array.isArray(json.leitos))throw Error('O servidor não retornou a lista dos leitos')
+        const json=await consultarLeitosP6(rotaSetor('/api/leito?todos=1',setor),true)
+        if(!ativo||atual!==consulta)return
         const remoteGeracao=Number(json.geracao)||null
         const painelMudou=dbGeracaoRef.current!==null&&remoteGeracao!==null&&remoteGeracao!==dbGeracaoRef.current
         dbGeracaoRef.current=remoteGeracao
@@ -849,14 +850,33 @@ export function Painel({ setor }: { setor: string }) {
           }
           return next
         })
-        if(ativo){setErroCarregamentoLeitos('');setLeitosCarregados(true)}
-      }catch(e){if(ativo){setErroCarregamentoLeitos(e instanceof Error?e.message:'Erro de conexão');setLeitosCarregados(false)}}
+        carregado=true
+        setErroCarregamentoLeitos('')
+        setLeitosCarregados(true)
+      }catch(e){
+        if(!ativo||atual!==consulta)return
+        const transitorio=e instanceof TypeError||e instanceof Error&&['AbortError','TimeoutError'].includes(e.name)
+        if(repetir&&transitorio){
+          novaTentativa=window.setTimeout(()=>void carregarLeitos(false),3000)
+          return
+        }
+        setErroCarregamentoLeitos(e instanceof Error?e.message:'Erro de conexão')
+        setLeitosCarregados(false)
+      }
     }
+    const retomar=()=>{if(!carregado&&document.visibilityState==='visible')void carregarLeitos()}
     void carregarLeitos()
+    window.addEventListener('online',retomar)
+    window.addEventListener('pageshow',retomar)
+    document.addEventListener('visibilitychange',retomar)
     return()=>{
       ativo=false
+      window.clearTimeout(novaTentativa)
+      window.removeEventListener('online',retomar)
+      window.removeEventListener('pageshow',retomar)
+      document.removeEventListener('visibilitychange',retomar)
     }
-  },[geracao,tentativaCarregamento])
+  },[geracao,tentativaCarregamento,setor])
   const [transferenciaOrigem, setTransferenciaOrigem] = useState('')
   const [transferenciaSetorDestino,setTransferenciaSetorDestino]=useState(setor)
   const [transferenciaDestino, setTransferenciaDestino] = useState('')

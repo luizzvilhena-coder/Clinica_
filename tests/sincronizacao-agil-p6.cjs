@@ -44,6 +44,55 @@ async function testarLotes(){
  document.visibilityState='hidden';assert.equal(api.sincronizacaoEmPausaP6(),true)
  document.visibilityState='visible'
 }
+async function testarRetomada(){
+ const rota='/api/leito?numero=1&setor=UTI'
+ const ler=(retomar=false)=>api.lerLeitoEmLoteP6(rota,1,retomar)
+ const comColeta=versao=>resposta([{numero:1,versao,dados:{labHistory:[{id:'lab-'+versao}]}}])
+ api.invalidarLeitosEmLoteP6()
+ global.fetch=async()=>comColeta(3)
+ assert.equal((await ler()).versao,3)
+ global.fetch=async()=>comColeta(4)
+ assert.equal((await ler(true)).versao,4,'ao voltar, consultar mesmo se o cache tiver menos de 2s')
+ api.invalidarLeitosEmLoteP6()
+ let anterior,liberar,leituras=0
+ global.fetch=(_,opcoes)=>{
+  leituras++
+  if(leituras===1){
+   anterior=opcoes.signal
+   return new Promise(resolve=>{liberar=resolve})
+  }
+  return Promise.resolve(comColeta(5))
+ }
+ const obsoleta=assert.rejects(ler(),e=>e.name==='AbortError')
+ const retomadas=await Promise.all(Array.from({length:10},(_,i)=>api.lerLeitoEmLoteP6('/api/leito?numero='+(i+1)+'&setor=UTI',i+1,true)))
+ assert.equal(leituras,2,'uma única leitura nova por setor para os dez leitos')
+ assert.ok(anterior.aborted)
+ assert.equal(retomadas[0].dados.labHistory[0].id,'lab-5')
+ liberar(comColeta(3))
+ await obsoleta
+ assert.equal((await ler()).versao,5,'resposta antiga não substitui a coleta recente')
+ const timer=global.setTimeout,limpar=global.clearTimeout
+ try{
+  for(const etapa of ['rede','corpo']){
+   api.invalidarLeitosEmLoteP6()
+   let expirar,sinal
+   global.setTimeout=(fn,ms)=>{assert.equal(ms,12000);expirar=fn;return 1}
+   global.clearTimeout=()=>{}
+   global.fetch=(_,opcoes)=>{
+    sinal=opcoes.signal
+    const travado=new Promise(()=>{})
+    return etapa==='rede'?travado:Promise.resolve({ok:true,json:()=>travado})
+   }
+   const leitura=ler()
+   await Promise.resolve()
+   expirar()
+   await assert.rejects(leitura,/Tempo esgotado/)
+   assert.ok(sinal.aborted)
+   global.fetch=async()=>comColeta(6)
+   assert.equal((await ler()).dados.labHistory[0].id,'lab-6','uma consulta travada não bloqueia as próximas')
+  }
+ }finally{global.setTimeout=timer;global.clearTimeout=limpar}
+}
 const fonte=fs.readFileSync('components/uti/leito-card.tsx','utf8')
 const inicio=fonte.indexOf('  const sincronizarLeito = useCallback('),fim=fonte.indexOf('\n  useEffect(()=>{',inicio)
 assert.ok(inicio>0&&fim>inicio)
@@ -187,6 +236,6 @@ async function testarConfirmacoes(){
  assert.equal(await divergente.confirmar(d=>d.peso==='75'),false,'um PUT sem o valor esperado não basta')
 }
 ;(async()=>{
- try{await testarLotes();await testarGravacao();await testarConfirmacoes();console.log('OK: consultas agrupadas, setores isolados, pausa ao digitar, falha recuperável e preservação de edições concorrentes.')}
+ try{await testarLotes();await testarRetomada();await testarGravacao();await testarConfirmacoes();console.log('OK: consultas agrupadas, setores isolados, pausa ao digitar, falha recuperável e preservação de edições concorrentes.')}
  finally{global.fetch=originalFetch;global.document=originalDocument;Date.now=originalNow}
 })().catch(e=>{console.error(e);process.exitCode=1})

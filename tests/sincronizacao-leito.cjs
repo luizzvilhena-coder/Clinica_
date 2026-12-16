@@ -60,12 +60,49 @@ function harness(repo,db,local=db.dados){
    throw Error('request inesperado');
   },
  };
- vm.createContext(ctx);vm.runInContext(compile(script+'\nglobalThis.api={receberSnapshot,sincronizarLeito,clear,update,confirmarSaps};','hooks.ts'),ctx);
+ vm.createContext(ctx);vm.runInContext(compile(script+'\nglobalThis.api={receberSnapshot,sincronizarLeito,clear,update,confirmarSaps,confirmarSalvamento};','hooks.ts'),ctx);
  return {ctx,state,storage,events,effects,api:ctx.api,db};
 }
 (async()=>{
 for(const repo of [require('node:path').resolve(__dirname,'..')]){
  let db={dados:patient(),versao:9,geracao:1},h=harness(repo,db);
+ // PC e celular têm estados separados e o mesmo banco. O resumo mantém os
+ // prontuários atrás dele pausados, mas o laboratório é aberto pelo próprio card.
+ {
+  const {salvarLabGasoP6,labGasoSalvoP6}=require('./helpers/carregar-ts.cjs')()('lib/laboratorio-gasometria-p6')
+  const banco={dados:patient(),versao:3,geracao:1}
+  const pc=harness(repo,banco),celular=harness(repo,banco)
+  celular.ctx.document.documentElement.dataset.p6ResumoPausado='true'
+  const desmontar=celular.effects[0]()
+  await new Promise(r=>setImmediate(r))
+  const b={id:'coleta-pc',date:'2026-05-18',horaColeta:'08:15',values:{hb:'12,3',creat:'1,2'},text:'HB 12,3 / CR 1,2'}
+  pc.api.update(d=>salvarLabGasoP6(d,[b]))
+  assert.equal(await pc.api.confirmarSalvamento(d=>labGasoSalvoP6(d,b)),true)
+  celular.events.visibilitychange()
+  await new Promise(r=>setImmediate(r))
+  assert.ok(labGasoSalvoP6(celular.ctx.stateRef.current,b),'o celular recebeu a coleta')
+  assert.ok(labGasoSalvoP6(celular.state.dados,b),'a engrenagem do laboratório deve exibir a mesma coleta')
+  assert.equal(celular.state.puts,0)
+  desmontar()
+ }
+ // Uma consulta anterior à suspensão não pode bloquear ou desfazer a atualização.
+ {
+  const banco={dados:patient(),versao:4,geracao:1}
+  const celular=harness(repo,banco)
+  let liberar
+  celular.state.delayRead=new Promise(r=>liberar=r)
+  const desmontar=celular.effects[0]()
+  banco.dados.labHistory=[{id:'nova',date:'2026-05-19',text:'HB 12',values:{hb:'12'}}]
+  banco.versao++
+  celular.events.pageshow()
+  await new Promise(r=>setImmediate(r))
+  assert.equal(celular.state.dados.labHistory[0].id,'nova')
+  liberar()
+  await new Promise(r=>setImmediate(r))
+  assert.equal(celular.state.dados.labHistory[0].id,'nova')
+  assert.equal(celular.state.puts,0)
+  desmontar()
+ }
  // Telefone atualiza e o PC recebe todos os campos.
  db.dados.fc='110';db.versao++;
  h.api.receberSnapshot(db);assert.equal(h.state.dados.fc,'110');
