@@ -32,5 +32,5 @@ test('hemodiálise permanece nos controles e não entra automaticamente na presc
  const linhas=prescricaoVisualAtual(s).map(x=>x.texto)
  assert.ok(linhas.some(t=>/SORO GLICOSADO 50% 200 ML \+ SORO FISIOLÓGICO 0,9% 400 ML/i.test(t)))
  assert.ok(linhas.every(t=>!/aporte glic[eê]mico|hidrata[çc][aã]o venosa/i.test(t)))
- assert.ok(linhas.some(t=>/DIETA: PARENTERAL CENTRAL.*25 ML\/H/i.test(t)));assert.equal(s.hdSim,true);assert.equal(s.hdTxt,'2500')
+ assert.ok(linhas.some(t=>/DIETA PARENTERAL CENTRAL, 25 ML\/H/i.test(t)));assert.equal(s.hdSim,true);assert.equal(s.hdTxt,'2500')
 })

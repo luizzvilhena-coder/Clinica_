@@ -1,8 +1,8 @@
 import { mesmoConteudo } from './confirmar-salvamento'
 import { mesclarAlteracoesLocais } from './mesclar-alteracoes-leito'
 
-type Identidade = { nomeCompleto?:string; iniciais?:string; diag?:string; dataNascimento?:string; prontuario?:string }
-export const leitoOcupado = (dados?:Identidade|null) => Boolean(dados && [dados.nomeCompleto,dados.iniciais,dados.diag].some(v=>v?.trim()))
+type Identidade = { nomeCompleto?:string; iniciais?:string; diag?:string; dataNascimento?:string; prontuario?:string; admissaoHospital?:string }
+export const leitoOcupado = (dados?:Identidade|null) => Boolean(dados && [dados.nomeCompleto,dados.iniciais,dados.diag,dados.prontuario].some(v=>v?.trim()))
 export function mudouPaciente(base?:Identidade|null, atual?:Identidade|null) {
   if (!leitoOcupado(base)) return leitoOcupado(atual)
   if (!leitoOcupado(atual)) return true
@@ -10,7 +10,8 @@ export function mudouPaciente(base?:Identidade|null, atual?:Identidade|null) {
   const nomeA=texto(base?.nomeCompleto),nomeB=texto(atual?.nomeCompleto)
   if(nomeA!==nomeB || (!nomeA && (texto(base?.iniciais)!==texto(atual?.iniciais)||texto(base?.diag)!==texto(atual?.diag))))return true
   return Boolean(base?.dataNascimento&&atual?.dataNascimento&&base.dataNascimento!==atual.dataNascimento ||
-    base?.prontuario&&atual?.prontuario&&base.prontuario!==atual.prontuario)
+    base?.prontuario&&atual?.prontuario&&texto(base.prontuario)!==texto(atual.prontuario) ||
+    base?.admissaoHospital&&atual?.admissaoHospital&&base.admissaoHospital!==atual.admissaoHospital)
 }
 
 export function geracaoInvalidaEdicoesLeitoP6(
@@ -24,9 +25,15 @@ export function geracaoInvalidaEdicoesLeitoP6(
     &&leitoOcupado(base)&&mesmoConteudo(base,remoto))
 }
 
+// No recarregamento o disco pode conter a ficha anterior e a base do novo ocupante.
+// Uma admissão iniciada em leito vazio ainda pode ser retomada se o banco continuar vazio.
+export function cacheIncompativelP6(base:Identidade|null,local:Identidade) {
+  return !base || leitoOcupado(base)&&mudouPaciente(base,local)
+}
+
 /** O servidor decide ocupação/geração; só mescla edições do mesmo paciente. */
 export function reconciliarSnapshot<T extends Identidade>(base:T|null, local:T, remoto:T, pendente:boolean, geracaoMudou:boolean, cacheAntigo=false) {
-  const substituiu=geracaoMudou || cacheAntigo&&!base || (base ? mudouPaciente(base,remoto) : pendente && leitoOcupado(remoto))
+  const substituiu=geracaoMudou || cacheAntigo&&cacheIncompativelP6(base,local) || (base ? mudouPaciente(base,remoto) : pendente && leitoOcupado(remoto))
   if(!pendente || substituiu)return {dados:remoto,pendente:false,resgatar:substituiu || leitoOcupado(local)&&!leitoOcupado(remoto)}
   const dados=base ? mesclarAlteracoesLocais(base,local,remoto,cacheAntigo) : local
   return {dados,pendente:!mesmoConteudo(dados,remoto),resgatar:cacheAntigo}

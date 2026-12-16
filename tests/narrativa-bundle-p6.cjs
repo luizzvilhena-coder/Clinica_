@@ -30,12 +30,15 @@ s.atbSim=true;s.atbs=[{nome:'Meropenem',data:'2026-12-01'}];
 s.p6Integracoes={rassMeta:'-1',despertar:'Possível / programado',tre:'Elegível / programado',atbRevisoes:{'Meropenem-2026-12-01-0':{conduta:'Manter',duracao:'7 dias',renal:'Sem ajuste',culturas:'Aguardar',justificativa:'Foco infeccioso em tratamento'}},dispositivos:[{id:'cvc',nome:'CVC',data:'2026-12-01',local:'JID',debito:'',aspecto:'',revisao:'Manter',justificativa:'DVA'}]};
 s.revisoesProfilaxiasP6={'2026-12-03':{conclusao:'Manter HNF'}};
 s.bundleUtiP6={plantoes:{[chave]:{contatoId:'familia',dados:{dietaPodeProgredir:'Não',dietaChoque:'sim',fluidosCongestao:'Sinais de congestão',revisaoSedacao:'Manter','motivoBundle:bundle-dor':'Conforto e adaptação à ventilação mecânica','motivoBundle:bundle-mobilizacao':'Progressão funcional conforme tolerância',deliriumStatus0:'Realizada',mobilizacaoEvolucao:'Progredir',glicemiaAtual:'145',cabeceiraAlvo:'45'}}},contatos:{familia:{status:'Realizada',nome:'Familiar',forma:'Telefone',horario:'10:00',resumo:'Converso sobre o quadro e esclareço dúvidas.'}}};
+// A avaliação sem uma conduta escolhida não pode gerar uma ação em primeira pessoa.
+assert.doesNotMatch(gerar(s,'2026-12-03','UTI',chave).join(' '),/Mantenho hidratação/)
+s.bundleUtiP6.plantoes[chave].dados['condutaBundle:bundle-hidratacao']='Mantenho a hidratação atual'
 const linhas=gerar(s,'2026-12-03','UTI',chave),texto=linhas.join('\n');
 const secoes=secoesBundleEvolucaoP6(s,'2026-12-03','UTI',chave).filter(sec=>sec.linhas.length);
 assert.equal(secoes.length,12);
 assert.deepEqual(linhas,secoes.map(sec=>sec.linhas.join(' ')));
 for(const sec of secoes)assert(!linhas.some(l=>l.startsWith(sec.titulo+':')),sec.titulo);
-assert.match(texto,/Mantenho a sedação atual/);assert.match(texto,/Meta de RASS -1/);assert.match(texto,/Planejo progredir a mobilização/);assert.match(texto,/Mantenho CVC/);assert.match(texto,/Mantenho Meropenem/);assert.match(texto,/Converso sobre o quadro e esclareço dúvidas/);
+assert.match(texto,/Mantenho hidratação/);assert.match(texto,/Mantenho sedação por Conforto/);assert.match(texto,/meta de RASS -1/i);assert.match(texto,/Planejo progredir a mobilização/);assert.match(texto,/Mantenho CVC/);assert.match(texto,/Mantenho Meropenem/);assert.match(texto,/Converso sobre o quadro e esclareço dúvidas/);
 assert(!texto.includes('revisão cadastrada'));assert(!texto.includes('não confirma progressão realizada'));assert(!texto.includes('Realizo teste de respiração espontânea'));
 const {textoResumoBundle}=load('lib/resumo-bundle');assert.match(textoResumoBundle(s,chave),/Mantenho a sedação atual/);
 console.log('OK: primeira pessoa nos 12 tópicos; planos, ações realizadas, impedimentos e texto livre preservados.');

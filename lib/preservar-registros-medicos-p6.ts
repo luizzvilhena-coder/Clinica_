@@ -1,9 +1,15 @@
 const CAMPOS=['prescricaoHistorico','prescricaoAcrescimosHistorico','evolucoesEstruturadasP6','evolucoesClinicasP6','evolucoesComparativasP6','solicitacoesMedicasP6'] as const
-const normal=(v:unknown)=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase()
+const normal=(v:unknown)=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,' ').toUpperCase()
 export function mesmoPacienteRegistrosP6(a:Record<string,unknown>,b:Record<string,unknown>){
- if(a.prontuario&&b.prontuario)return normal(a.prontuario)===normal(b.prontuario)
- if(a.nomeCompleto&&b.nomeCompleto&&normal(a.nomeCompleto)===normal(b.nomeCompleto))return !a.dataNascimento||!b.dataNascimento||normal(a.dataNascimento)===normal(b.dataNascimento)
- return false
+ // Um identificador coincidente não anula divergências no restante da identificação.
+ let identificado=false
+ for(const chave of ['prontuario','nomeCompleto','dataNascimento','admissaoHospital']){
+  const antes=normal(a[chave]),depois=normal(b[chave])
+  if(!antes||!depois)continue
+  if(antes!==depois)return false
+  if(chave==='prontuario'||chave==='nomeCompleto')identificado=true
+ }
+ return identificado
 }
 /** Edições da ficha não podem retirar versões já salvas deste paciente. */
 export function preservarRegistrosMedicosP6<T extends object>(anterior:T,proximo:T):T{

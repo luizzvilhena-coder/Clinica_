@@ -57,7 +57,8 @@ import {revisoesAtivasEvolucaoP6,type AlteracoesTextoEvolucaoP6} from '@/lib/edi
 import {montarEvolucaoP6} from './documentos-evolucao-p6'
 import {RevisoesTextoEvolucao} from './revisoes-texto-evolucao'
 import { mesclarAlteracoesLocais } from '@/lib/mesclar-alteracoes-leito'
-import { geracaoInvalidaEdicoesLeitoP6, leitoOcupado, mudouPaciente, reconciliarSnapshot } from '@/lib/sincronizacao-leito'
+import { comVersoesAnterioresP6 } from '@/lib/versoes-evolucao-p6'
+import { cacheIncompativelP6, geracaoInvalidaEdicoesLeitoP6, leitoOcupado, mudouPaciente, reconciliarSnapshot } from '@/lib/sincronizacao-leito'
 import { mesmoConteudo,mesmoConteudoClinico } from '@/lib/confirmar-salvamento'
 import { cn } from '@/lib/utils'
 import type { JustificativaSaps3 } from '@/lib/uti'
@@ -405,7 +406,12 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
       const mudouEvolucao=anterior.evolucaoRascunhoP6!==resultado.dados.evolucaoRascunhoP6||
         !mesmoConteudo(anterior.evolucoesRecentesP6,resultado.dados.evolucoesRecentesP6)||
         !mesmoConteudo(anterior.evolucaoAtualComparativaP6,resultado.dados.evolucaoAtualComparativaP6)
-      if(mudouEvolucao||mudouPaciente(anterior,resultado.dados)||!mesmoConteudo(anterior.labHistory,resultado.dados.labHistory)){
+      const atualizarResumo=mudouEvolucao||mudouPaciente(anterior,resultado.dados)||
+        !mesmoConteudo(anterior.labHistory,resultado.dados.labHistory)||
+        !mesmoConteudo(anterior.condutas,resultado.dados.condutas)||
+        !mesmoConteudo(anterior.exportarCondutaP6,resultado.dados.exportarCondutaP6)||
+        !mesmoConteudo(anterior.versoesEvolucaoP6,resultado.dados.versoesEvolucaoP6)
+      if(atualizarResumo){
         setState(resultado.dados)
       }
       rascunhoIsoladoRef.current=true
@@ -413,7 +419,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
       snapshotIsoladoRef.current={salvoEm,modificado:resultado.pendente?Date.now():remote.updated_at?new Date(remote.updated_at).getTime():salvoEm||0}
       if(salvoEm!==null)saveLeito(numero,resultado.dados,salvoEm,setor)
       else removeLeito(numero,setor)
-      window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:resultado.dados,salvoEm,forcarResumo:mudouEvolucao}}))
+      window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:resultado.dados,salvoEm,forcarResumo:atualizarResumo}}))
       return
     }
     setState(resultado.dados)
@@ -433,22 +439,33 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
 
   useEffect(() => {
     let cancelled=false,consultando=false,ultimaConsulta=0,erroLeitura=false
-    const pendingFromPreviousPage=localStorage.getItem((setor==='UTI'?'uti-painel:pending-':'uti-painel:'+setor+':pending-')+numero)==='1'
-    const stored=pendingFromPreviousPage?loadLeito(numero,setor):null
+    const prefixo=setor==='UTI'?'uti-painel:':'uti-painel:'+setor+':'
+    let pendente=false
+    try{pendente=localStorage.getItem(prefixo+'pending-'+numero)==='1'}catch{}
+    const stored=pendente?loadLeito(numero,setor):null
+    serverSnapshotRef.current=initialData?normalizarLeito(initialData):null
     if(stored){
       const local=normalizarLeito(stored.data)
-      stateRef.current=local;setState(local)
-      setSavedAt(stored.savedAt)
-      setModifiedAt(stored.savedAt)
-      dirtyRef.current=true;cacheRestauradoRef.current=true
-      setSyncStatus('pendente')
+      let base:LeitoState|null=null
+      try{
+        const raw=localStorage.getItem(prefixo+'server-base-'+numero)
+        if(raw)base=normalizarLeito(JSON.parse(raw))
+      }catch{}
+      // Nunca montar a ficha pendente de um ocupante anterior, nem por um instante.
+      if(cacheIncompativelP6(base,local)||initialData&&mudouPaciente(base,initialData)){
+        try{
+          localStorage.setItem(prefixo+'resgate-'+numero,JSON.stringify({dados:local,em:Date.now(),motivo:'cache_incompativel'}))
+          localStorage.removeItem(prefixo+'pending-'+numero)
+        }catch{}
+      }else{
+        serverSnapshotRef.current=base
+        stateRef.current=local;setState(local)
+        setSavedAt(stored.savedAt)
+        setModifiedAt(stored.savedAt)
+        dirtyRef.current=true;cacheRestauradoRef.current=true
+        setSyncStatus('pendente')
+      }
     }
-    // Um cache pendente só pode ser reconciliado com a base que o originou.
-    // O snapshot inicial do painel pode já pertencer a outro paciente.
-    try{
-      const raw=localStorage.getItem((setor==='UTI'?'uti-painel:server-base-':'uti-painel:'+setor+':server-base-')+numero)
-      serverSnapshotRef.current=pendingFromPreviousPage?(raw?normalizarLeito(JSON.parse(raw)):null):initialData?normalizarLeito(initialData):null
-    }catch{serverSnapshotRef.current=null}
     const pull=async(retomarAba=false)=>{
       if(cancelled||(consultando&&!retomarAba)||limpandoRef.current||sendingRef.current||sincronizacaoEmPausaP6())return
       consultando=true
@@ -496,6 +513,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
   const sincronizarLeito = useCallback(async (duranteLimpeza=false):Promise<boolean>=>{
     sincronizarCamposTexto()
     if(!dirtyRef.current)return true
+    if(somenteLeitura)return false
     if(sendingRef.current)return sendingRef.current
     if(limpandoRef.current&&!duranteLimpeza)return false
     reciboRef.current=null
@@ -505,7 +523,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
         const leitura=await fetch(rotaSetor('/api/leito?numero='+numero,setor),{cache:'no-store'})
         if(!leitura.ok)throw Error('Não foi possível consultar a versão atual do leito ('+leitura.status+')')
         const remote=await leitura.json()
-        if(!Number.isInteger(Number(remote?.geracao))||!Number.isInteger(Number(remote?.versao)))
+        if(!Number.isSafeInteger(remote?.geracao)||!Number.isSafeInteger(remote?.versao)||remote.versao<0||remote.geracao<0)
           throw Error('Resposta incompleta do banco; nenhuma substituição realizada.')
         const versao=Number(remote.versao)
         const remoto=normalizarLeito(remote.dados)
@@ -516,13 +534,14 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
         }
         generationRef.current=Number(remote.geracao)
         if(seq!==editSeqRef.current)return false
-        if((base&&mudouPaciente(base,remote.dados))||(!base&&leitoOcupado(remote.dados))){
+        if((base&&mudouPaciente(base,remote.dados))||(!base&&leitoOcupado(remote.dados))||
+          (cacheRestauradoRef.current&&cacheIncompativelP6(base,stateRef.current))){
           receberSnapshot(remote,false)
           return false
         }
         if(recuperarSubstituindoRef.current&&leitoOcupado(remote.dados)&&mudouPaciente(stateRef.current,remote.dados))
           throw Error('Libere o leito ocupado antes de recuperar outro paciente.')
-        if(!recuperarSubstituindoRef.current&&base&&versao!==versionRef.current){
+        if(!recuperarSubstituindoRef.current&&base&&(cacheRestauradoRef.current||versao!==versionRef.current)){
           const mesclado=mesclarAlteracoesLocais(base,stateRef.current,remoto,cacheRestauradoRef.current)
           stateRef.current=mesclado
           if(document.documentElement.dataset.p6ResumoPausado==='true')rascunhoIsoladoRef.current=true
@@ -535,6 +554,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
         readyRef.current=true
         let snapshot=stateRef.current
         snapshot=atualizarEvolucaoConfirmadaP6(remoto,snapshot,chaveAutorEvolucaoP6(profissional),hoje,dados=>gerarBaseCardsEvolucaoP6(dados,hoje,setor,numero,hospital,!!premium))
+        snapshot=comVersoesAnterioresP6(remoto,snapshot)
         if(snapshot!==stateRef.current){
           stateRef.current=snapshot
           if(document.documentElement.dataset.p6ResumoPausado==='true')rascunhoIsoladoRef.current=true
@@ -569,7 +589,12 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
         if(result.conteudoConfirmado===true){
           reciboRef.current={seq,versao:Number(result.versao),geracao:generationRef.current,dados:enviado,arquivado:result.historicoSincronizado===true}
         }
-        localStorage.setItem((setor==='UTI'?'uti-painel:server-base-':'uti-painel:'+setor+':server-base-')+numero,JSON.stringify(enviado))
+        // A confirmação do banco continua válida se o aparelho recusar o cache.
+        const prefixo=setor==='UTI'?'uti-painel:':'uti-painel:'+setor+':'
+        try{
+          if(seq===editSeqRef.current)localStorage.removeItem(prefixo+'pending-'+numero)
+          localStorage.setItem(prefixo+'server-base-'+numero,JSON.stringify(enviado))
+        }catch{}
         const hora=Date.now()
         window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:stateRef.current,salvoEm:seq===editSeqRef.current?hora:undefined,forcarResumo:true}}))
         if(document.documentElement.dataset.p6ResumoPausado==='true'){
@@ -581,8 +606,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
         setSyncErro('')
         if(seq===editSeqRef.current){
           dirtyRef.current=false
-          localStorage.removeItem((setor==='UTI'?'uti-painel:pending-':'uti-painel:'+setor+':pending-')+numero)
-          localStorage.setItem((setor==='UTI'?'uti-painel:modified-':'uti-painel:'+setor+':modified-')+numero,String(hora))
+          try{localStorage.setItem(prefixo+'modified-'+numero,String(hora))}catch{}
           setSyncStatus('salvo')
         }else setSyncStatus('pendente')
         return true
@@ -602,7 +626,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
     const envio=enviar().finally(()=>{sendingRef.current=null})
     sendingRef.current=envio
     return envio
-  },[numero,hospital,hoje,turno,setor,receberSnapshot,profissional,premium])
+  },[numero,hospital,hoje,turno,setor,receberSnapshot,profissional,premium,somenteLeitura])
 
   useEffect(()=>{
     if(savedAt===null||modifiedAt===0)return
@@ -646,11 +670,13 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
 
   useEffect(()=>{
     if(!dirtyRef.current)return
-    const retry=window.setInterval(()=>{
-      if(document.documentElement.dataset.p6ResumoPausado!=='true'&&dirtyRef.current&&!sendingRef.current)void sincronizarLeito()
-    },15000)
-    return()=>window.clearInterval(retry)
-  },[numero,modifiedAt,savedAt,sincronizarLeito])
+    const tentarNovamente=()=>{
+      if(dirtyRef.current&&!sendingRef.current&&!limpandoRef.current&&!somenteLeitura)void sincronizarLeito()
+    }
+    const retry=window.setInterval(tentarNovamente,15000)
+    window.addEventListener('online',tentarNovamente)
+    return()=>{window.clearInterval(retry);window.removeEventListener('online',tentarNovamente)}
+  },[numero,modifiedAt,savedAt,sincronizarLeito,syncStatus,somenteLeitura])
 
   // Leitura de volta do banco: o botão geral nunca confunde cache com salvamento.
   const confirmarLeitoNoBanco=useCallback(async ():Promise<boolean>=>{
@@ -1073,7 +1099,12 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
       const recente=typeof d.textoCompleto==='string'?{id:stateRef.current.evolucoesRecentesP6?.[chaveAutor]?.id||crypto.randomUUID(),texto:d.textoCompleto,data:d.dataEvolucao||plantaoAtual().data,salvoEm:new Date().toISOString(),profissional:d.profissional||'Profissional não informado',baseGerada:d.baseGerada??stateRef.current.evolucoesRecentesP6?.[chaveAutor]?.baseGerada}:null
       const recentes=(atual:LeitoState)=>recente?{...(atual.evolucoesRecentesP6||{}),[chaveAutor]:recente}:atual.evolucoesRecentesP6
       const narrativa=narrativaEvolucaoP6(d.texto)
-      if(!dirtyRef.current&&!sendingRef.current&&readyRef.current&&!d.salvar&&stateRef.current.evolucoesRecentesP6?.[chaveAutor]?.texto===d.textoCompleto&&(stateRef.current as LeitoState&{evolucaoRascunhoP6?:string}).evolucaoRascunhoP6===narrativa&&(!d.baseGerada||stateRef.current.evolucoesRecentesP6?.[chaveAutor]?.baseGerada===d.baseGerada)){d.concluir(true);return}
+      const documentoConfirmado=(atual:LeitoState)=>{
+        const salvo=atual.evolucoesRecentesP6?.[chaveAutor]
+        return identidadeCondutas(numero,setor,atual)===d.identidade&&
+          atual.evolucaoRascunhoP6===narrativa&&(!recente||salvo?.texto===recente.texto&&salvo.data===recente.data)
+      }
+      if(!dirtyRef.current&&!sendingRef.current&&readyRef.current&&!d.salvar&&documentoConfirmado(stateRef.current)&&(!d.baseGerada||stateRef.current.evolucoesRecentesP6?.[chaveAutor]?.baseGerada===d.baseGerada)){d.concluir(true);return}
       if(!d.salvar&&!limpandoRef.current&&document.documentElement.dataset.p6ResumoPausado==='true'){
         // Checkpoint recuperável, sem setState e sem recalcular o painel.
         const agora=Date.now()
@@ -1081,20 +1112,18 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
         dirtyRef.current=true;editSeqRef.current++;rascunhoIsoladoRef.current=true
         saveLeito(numero,stateRef.current,agora,setor)
         try{localStorage.setItem((setor==='UTI'?'uti-painel:pending-':'uti-painel:'+setor+':pending-')+numero,'1');localStorage.setItem((setor==='UTI'?'uti-painel:modified-':'uti-painel:'+setor+':modified-')+numero,String(agora))}catch{}
-        void sincronizarLeito().then(()=>confirmarSalvamento(atual=>(atual as LeitoState&{evolucaoRascunhoP6?:string}).evolucaoRascunhoP6===narrativa&&(!recente||atual.evolucoesRecentesP6?.[chaveAutor]?.texto===recente.texto))).then(d.concluir).catch(()=>d.concluir(false))
+        void sincronizarLeito().then(()=>confirmarSalvamento(documentoConfirmado)).then(d.concluir).catch(()=>d.concluir(false))
         return
       }
       const id=d.salvar?crypto.randomUUID():'',salvoEm=d.salvar?new Date().toISOString():'',data=d.dataEvolucao&&/^\d{4}-\d{2}-\d{2}$/.test(d.dataEvolucao)?d.dataEvolucao:plantaoAtual().data
-      const antesDaEdicao=stateRef.current
       update(atual=>{
         if(identidadeCondutas(numero,setor,atual)!==d.identidade)return atual
         const registro=atual as LeitoState&{hdaP6?:string;evolucoesEstruturadasP6?:Array<Record<string,unknown>>}
         const atualizado={...atual,evolucaoRascunhoP6:narrativa}
         return {...atualizado,evolucoesRecentesP6:recentes(atualizado),...(d.salvar?{evolucaoRascunhoP6:narrativa,evolucoesEstruturadasP6:[...(registro.evolucoesEstruturadasP6||[]),{id,data,salvoEm,evolucao:narrativa,textoCompleto:d.textoCompleto,hda:(atualizado as typeof registro).hdaP6||'',exameFisico:'',profissional:d.profissional}]}:{})} as LeitoState
       },true)
-      const esperado=stateRef.current
-      const camposEsperados=Object.keys(esperado).filter(k=>!mesmoConteudo(antesDaEdicao[k as keyof LeitoState],esperado[k as keyof LeitoState])) as Array<keyof LeitoState>
-      void confirmarSalvamento(atual=>identidadeCondutas(numero,setor,atual)===d.identidade&&camposEsperados.every(k=>mesmoConteudo(atual[k],esperado[k]))&&(!d.salvar||Boolean((atual as LeitoState&{evolucoesEstruturadasP6?:{id?:string;evolucao:string;textoCompleto?:string}[]}).evolucoesEstruturadasP6?.some(x=>x.id===id&&x.evolucao===narrativa&&x.textoCompleto===d.textoCompleto)))).then(ok=>{if(ok)window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:stateRef.current,forcarResumo:true}}));d.concluir(ok)}).catch(()=>d.concluir(false))
+      // Conferir apenas este documento e, no salvamento explícito, o id criado.
+      void confirmarSalvamento(atual=>documentoConfirmado(atual)&&(!d.salvar||Boolean((atual as LeitoState&{evolucoesEstruturadasP6?:{id?:string;evolucao:string;textoCompleto?:string}[]}).evolucoesEstruturadasP6?.some(x=>x.id===id&&x.evolucao===narrativa&&x.textoCompleto===d.textoCompleto)))).then(ok=>{if(ok)window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:stateRef.current,forcarResumo:true}}));d.concluir(ok)}).catch(()=>d.concluir(false))
     }
     window.addEventListener('uti:editar-evolucao-completa',editar)
     return()=>window.removeEventListener('uti:editar-evolucao-completa',editar)

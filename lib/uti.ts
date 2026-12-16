@@ -175,6 +175,8 @@ export type LeitoState = {
   /** Cópias integrais dos textos colados e efetivamente aplicados ao prontuário. */
   importacoesOriginaisP6?: ImportacaoOriginalP6[]
   /** Texto integral colado para comparação, sem interpretação clínica. */
+  versoesEvolucaoP6?: Record<string,{texto:string;data:string;salvoEm:string}[]>
+  exportarCondutaP6?: {texto:string;atualizadoEm:string}
   evolucoesRecentesP6?: Record<string,{id:string;texto:string;data:string;salvoEm:string;profissional:string;baseGerada?:string}>
   evolucoesComparativasP6?: Array<{id:string;texto:string;salvoEm:string;data:string;profissional?:string}>
   evolucaoAtualComparativaP6?: {id:string;texto:string;salvoEm:string}

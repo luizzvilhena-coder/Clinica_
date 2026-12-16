@@ -15,33 +15,39 @@ function ambiente(repo){
  return {identidade,storage,listeners,timers,api,get writes(){return writes},render(next=props){props=next;let limit=0;do{dirty=false;hook=ri=ei=0;tree=api.EditorPaciente(props);const effects=queue;queue=[];effects.forEach(f=>f());if(++limit>15)throw Error('render loop')}while(dirty);return tree},find(pred){let found;walk(tree,n=>{if(!found&&pred(n))found=n});return found},all(pred){const found=[];walk(tree,n=>{if(pred(n))found.push(n)});return found},unmount(){deps.forEach(d=>d?.cleanup?.())},tick(){const pending=[...timers.values()];timers.clear();pending.forEach(f=>f())}};
 }
 for(const repo of [require('node:path').resolve(__dirname,'..')]){
- const setor=!repo.endsWith('psm-roberto-macedo-v2')?'UTI':'Sala Vermelha';
+ const {Condutas}=require('./helpers/carregar-ts.cjs')(repo)('components/uti/sections/problemas');
+ for(const setor of ['UTI','Enfermaria','Sala Vermelha']){
  const a=ambiente(repo),b=ambiente(repo),paciente=n=>({nomeCompleto:'PACIENTE TESTE '+n,dataNascimento:'1970-01-01',prontuario:String(n),admissaoHospital:'2026-11-18',condutas:['ORIGINAL '+n]});
  const registros={4:paciente(4),5:paciente(5)},selecionado={current:4};let resumo=registros[4],eventos=[];
  const id=(n,s=registros[n])=>a.identidade.identidadeCondutas(n,setor,s);
- // Executar a função real do painel, inclusive os guardas contra uma atualização tardia.
- const src=fs.readFileSync(repo+'/components/uti/painel.tsx','utf8'),start=src.indexOf('  const dadosLeito ='),end=src.indexOf('  const abrirNavegador',start);
- const ctx={navegador:true,leitoAtivo:4,leitoSelecionado:4,estadosLeitos:registros,loadLeito:()=>null,condutasResumoRef:{current:{}},setor,identidadeCondutas:a.identidade.identidadeCondutas,revisaoLeitoRef:{current:{}},revisaoLocalRef:{current:0},leitoSelecionadoRef:selecionado,setEstadosLeitos:fn=>Object.assign(registros,fn(registros)),setResumo:fn=>resumo=fn(resumo),window:{dispatchEvent:e=>eventos.push(e.detail)},CustomEvent:class{constructor(t,o){this.detail=o.detail}}};
- const panel=new Function(...Object.keys(ctx),compile(src.slice(start,end))+';return {salvarCondutasResumo,dadosLeito}')(...Object.values(ctx));
- let callbacks=0;
- const identidadeA=id(4),identidadeB=id(5);
- const propsA={identidade:identidadeA,value:registros[4].condutas,compact:true,onSave:t=>{callbacks++;panel.salvarCondutasResumo(4,identidadeA,t)}};
- const propsB={identidade:id(5),value:registros[5].condutas,compact:true,onSave:t=>{callbacks++;panel.salvarCondutasResumo(5,identidadeB,t)}};
- a.render(propsA);a.tick();assert.equal(callbacks,0,'montar/consultar não pode salvar nem sobrescrever');
+ // Montar as propriedades pelo mesmo componente e pelo mesmo callback usados no leito.
+ const propsPara=n=>{
+  const update=fn=>{
+   const antes=registros[n],novo=fn(antes);
+   if(novo===antes)return;
+   registros[n]=novo;eventos.push({numero:n,identidade:id(n)});
+   if(selecionado.current===n)resumo=novo;
+  };
+  const editor=Condutas({s:registros[n],numero:n,setor,update}).props.children;
+  assert.equal(editor.props.identidade,id(n));
+  return {...editor.props,compact:true};
+ };
+ const propsA=propsPara(4),propsB=propsPara(5);
+ a.render(propsA);a.tick();assert.equal(eventos.length,0,'montar/consultar não pode salvar nem sobrescrever');
  assert.notEqual(a.api.CondutasEditor(propsA).key,a.api.CondutasEditor(propsB).key);
  // Digitar no 4, passar ao 5 antes do debounce e descarregar o editor anterior.
  a.find(n=>n.type==='textarea').props.onChange({target:{value:'CONDUTA LONGA EXCLUSIVA DO 4\nSEGUNDA CONDUTA DO 4'}});a.render();
  selecionado.current=5;resumo=registros[5];b.render(propsB);a.unmount();a.tick();
  assert.equal(registros[4].condutas[0],'CONDUTA LONGA EXCLUSIVA DO 4');assert.equal(registros[5].condutas[0],'ORIGINAL 5');assert.equal(resumo.nomeCompleto,'PACIENTE TESTE 5');assert.equal(resumo.condutas[0],'ORIGINAL 5');assert.equal(eventos[0].numero,4);assert.equal(eventos[0].identidade,id(4));
- assert.equal(panel.dadosLeito(4).condutas[1],'SEGUNDA CONDUTA DO 4','voltar rápido precisa ler a edição recém-gravada');
+ assert.equal(propsPara(4).value[1],'SEGUNDA CONDUTA DO 4','voltar rápido precisa ler a edição recém-gravada');
  // O leito 5 também conserva o próprio texto durante o retorno rápido ao 4.
  b.find(n=>n.type==='textarea').props.onChange({target:{value:'CONDUTA EXCLUSIVA DO 5'}});b.render();selecionado.current=4;resumo=registros[4];b.unmount();
  assert.equal(registros[5].condutas[0],'CONDUTA EXCLUSIVA DO 5');assert.equal(resumo.condutas[0],'CONDUTA LONGA EXCLUSIVA DO 4');
  // Uma gravação velha não é aceita se o paciente do mesmo leito mudou.
- const antiga=id(4);registros[4]=paciente(40);panel.salvarCondutasResumo(4,antiga,'NÃO PODE ENTRAR');assert.equal(registros[4].condutas[0],'ORIGINAL 40');
+ registros[4]=paciente(40);propsA.onSave('NÃO PODE ENTRAR');assert.equal(registros[4].condutas[0],'ORIGINAL 40');
  // O listener real do leito recusa evento cruzado, sem identidade ou setor errado.
  const card=fs.readFileSync(repo+'/components/uti/leito-card.tsx','utf8'),aa=card.indexOf('  useEffect(() => {\n    const receberCondutas'),bb=card.indexOf('\n\n  useEffect',aa+1);let listener,atual=registros[5];
- const cg={useEffect:f=>f(),numero:5,setor,stateRef:{current:atual},identidadeCondutas:a.identidade.identidadeCondutas,update:fn=>{atual=fn(atual);cg.stateRef.current=atual},window:{addEventListener:(k,f)=>listener=f,removeEventListener:()=>{}}};
+ const cg={somenteLeitura:false,document:{documentElement:{dataset:{}}},sincronizarLeito:()=>{},useEffect:f=>f(),numero:5,setor,stateRef:{current:atual},identidadeCondutas:a.identidade.identidadeCondutas,update:fn=>{atual=fn(atual);cg.stateRef.current=atual},window:{addEventListener:(k,f)=>listener=f,removeEventListener:()=>{}}};
  new Function(...Object.keys(cg),compile(card.slice(aa,bb)))(...Object.values(cg));
  for(const detalhe of [{numero:5,condutas:['ERRADO']},{numero:5,setor,identidade:id(4),condutas:['ERRADO']},{numero:5,setor:'OUTRO',identidade:id(5),condutas:['ERRADO']}])listener({detail:detalhe});
  assert.equal(atual.condutas[0],'CONDUTA EXCLUSIVA DO 5');listener({detail:{numero:5,setor,identidade:id(5),condutas:['CERTO 5']}});assert.equal(atual.condutas[0],'CERTO 5');
@@ -54,5 +60,6 @@ for(const repo of [require('node:path').resolve(__dirname,'..')]){
  const promise=clipboard.copiarCondutasPorColunas('Uma conduta\nOutra conduta');
  assert.equal(plain,'UMA CONDUTA\tOUTRA CONDUTA');assert.equal(htmlCalled,false);
  assert.ok(a.storage.has(a.identidade.chaveRascunhoCondutas(propsA.identidade)),'rascunho do paciente original preservado');
- console.log(repo+': troca 4↔5, timer antigo, paciente substituído, leitura imediata, colunas individuais e cópia por células passaram');
+ console.log(setor+': troca 4↔5, timer antigo, paciente substituído, leitura imediata, colunas individuais e cópia por células passaram');
+}
 }

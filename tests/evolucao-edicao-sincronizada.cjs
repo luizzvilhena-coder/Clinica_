@@ -1,9 +1,4 @@
-const fs=require('node:fs'),assert=require('node:assert/strict'),ts=require('typescript');
-function load(path,imports={}){
- const exports={};
- new Function('exports','require',ts.transpileModule(fs.readFileSync(path,'utf8'),{fileName:path,compilerOptions:{module:1,target:99}}).outputText)(exports,p=>imports[p]||{});
- return exports;
-}
+const assert=require('node:assert/strict'),load=require('./helpers/carregar-ts.cjs')();
 const e=load('lib/edicao-evolucao-p6.ts');
 const cab=load('lib/cabecalho-evolucao-p6.ts');
 assert.equal(cab.nomeUtiEvolucaoP6('Enfermaria','PS do Guamá'),'ENFERMARIA');

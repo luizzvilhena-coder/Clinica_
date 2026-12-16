@@ -13,6 +13,8 @@ const s={...createLeito(),prescricaoDataAtualP6:amanha,prescManual:['MANTER ITEM
 ],prescricaoAcrescimos:[segundo]}
 const antes=JSON.stringify(s)
 const itens=acrescimosDoDiaP6(s,dia)
+const rascunhoPosterior={...s,prescricaoAcrescimosHistorico:[...s.prescricaoAcrescimosHistorico].reverse(),prescricaoAcrescimos:[{data:dia,itens:['RASCUNHO NÃO FINALIZADO']}]}
+assert.deepEqual(acrescimosDoDiaP6(rascunhoPosterior,dia),itens,'a última versão finalizada prevalece mesmo após reordenar o histórico')
 assert.equal(itens.length,2,'registros cumulativos dos turnos não duplicam a mesma linha')
 assert.ok(itens.every(x=>x.texto!=='ANTIGA'))
 const comNovos=adicionarAcrescimosNaPrescricaoP6(s,itens)

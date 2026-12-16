@@ -113,6 +113,8 @@ function cenario(ajustar=()=>{}){
   cacheRestauradoRef:{current:false},readyRef:{current:true},recuperarSubstituindoRef:{current:false},
   stateRef:{current:{...base,peso:'75'}},rascunhoIsoladoRef:{current:false},snapshotIsoladoRef:{current:null},
   retryRef:{current:0},ultimoErroGravacao:{current:''},
+  comVersoesAnterioresP6:load('lib/versoes-evolucao-p6').comVersoesAnterioresP6,
+  cacheIncompativelP6:load('lib/sincronizacao-leito').cacheIncompativelP6,
   normalizarLeito:d=>d||{},mudouPaciente,geracaoInvalidaEdicoesLeitoP6,mesclarAlteracoesLocais,mesmoConteudo,
   document:{visibilityState:'visible',documentElement:{dataset:{}}},
   localStorage:{setItem(){},removeItem(){}},invalidarLeitosEmLoteP6(){},

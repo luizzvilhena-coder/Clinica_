@@ -46,10 +46,12 @@ export function acrescimosDoDiaP6(s: LeitoState, data: string): ItemAcrescimoDoD
   const incluirRegistro = (r: AcrescimoPrescricaoP6) => r.itens.forEach((texto, i) => incluir(texto, r.detalhes?.[String(i)], r.marcadores?.[String(i)]))
   const atual=s.prescricaoAcrescimos?.find(r=>r.data===data)
   const historico=(s.prescricaoAcrescimosHistorico||[]).filter(r=>r.data===data)
-  const ultimo=historico.at(-1)
-  if(atual)incluirRegistro(atual)
-  else if(ultimo?.snapshot)incluirRegistro(ultimo.snapshot)
-  else ultimo?.itens.forEach(texto=>incluir(texto))
+  const ultimo=historico.sort((a,b)=>(a.geradoEm||'').localeCompare(b.geradoEm||'')).at(-1)
+  // Uma nova edição do formulário não altera a versão já finalizada.
+  if(!ultimo)return []
+  if(ultimo.snapshot)incluirRegistro(ultimo.snapshot)
+  else if(atual)incluirRegistro(atual) // compatibilidade com registros antigos sem snapshot
+  else ultimo.itens.forEach(texto=>incluir(texto))
   return [...itens.values()]
 }
 

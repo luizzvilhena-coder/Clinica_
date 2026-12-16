@@ -11,12 +11,13 @@ function harness(repo,db,local=db.dados){
  const effect=trecho('  useEffect(() => {\n    let cancelled=false','  const sincronizarLeito');
  let script=trecho('  const receberSnapshot =','  useEffect(() => {\n    let cancelled=false')+effect+trecho('  const sincronizarLeito','\n  useEffect(()=>{\n    if(savedAt===null');
  script+=trecho('  const clear =','  const update =')+trecho('  const update =','  useEffect(()=>{\n    const listener=');
+ script+=trecho('  useEffect(()=>{\n    if(!dirtyRef.current)return\n    const tentarNovamente','  // Leitura de volta do banco');
  // includes adicionarJustificativa, excludes unrelated component hooks
  script+=trecho('  const confirmarSalvamento =','\n  useEffect(')+trecho('  const confirmarSaps=','  const arquivar=');
  const state={dados:clone(local||vazio()),status:'',error:'',modified:0,savedAt:1,archived:[],puts:0,deletes:0};
  const ref=x=>({current:x}),storage=new Map(),events={},effects=[];
- const ctx={...load(repo,'sincronizacao-leito'),...load(repo,'mesclar-alteracoes-leito'),...load(repo,'confirmar-salvamento'),
-  premium:false,somenteLeitura:false,reciboRef:ref(null),leituraConfirmacaoRef:ref(null),ultimoErroGravacao:ref(''),
+ const ctx={crypto:require('node:crypto').webcrypto,loadLeito:()=>state.disco,...load(repo,'versoes-evolucao-p6'),...load(repo,'sincronizacao-leito'),...load(repo,'mesclar-alteracoes-leito'),...load(repo,'confirmar-salvamento'),
+  premium:false,somenteLeitura:false,modifiedAt:1,syncStatus:'pendente',reciboRef:ref(null),leituraConfirmacaoRef:ref(null),ultimoErroGravacao:ref(''),
   rascunhoIsoladoRef:ref(false),snapshotIsoladoRef:ref(null),sincronizacaoEmPausaP6:()=>false,invalidarLeitosEmLoteP6(){},
   lerLeitoEmLoteP6:async url=>(await ctx.fetch(url)).json(),
   identidadeCondutas:load(repo,'identidade-condutas').identidadeCondutas,
@@ -66,6 +67,84 @@ function harness(repo,db,local=db.dados){
 (async()=>{
 for(const repo of [require('node:path').resolve(__dirname,'..')]){
  let db={dados:patient(),versao:9,geracao:1},h=harness(repo,db);
+ // A página fechou depois de o leito mudar de paciente, com uma cópia de disco antiga.
+ {
+  const banco={dados:patient('PACIENTE B'),versao:8,geracao:3}
+  const pc=harness(repo,banco)
+  pc.storage.set('uti-painel:pending-1','1')
+  pc.storage.set('uti-painel:server-base-1',JSON.stringify(banco.dados))
+  pc.state.disco={data:patient('PACIENTE A'),savedAt:10}
+  const fim=pc.effects[0]()
+  assert.equal(pc.state.dados.nomeCompleto,'PACIENTE B')
+  await new Promise(r=>setImmediate(r))
+  await pc.api.sincronizarLeito()
+  assert.equal(pc.state.puts,0)
+  assert.equal(JSON.parse(pc.storage.get('uti-painel:resgate-1')).dados.nomeCompleto,'PACIENTE A')
+  fim()
+ }
+ // Quota indisponível após o PUT não invalida a gravação nem provoca uma repetição.
+ {
+  const banco={dados:patient(),versao:1,geracao:3}
+  const pc=harness(repo,banco)
+  pc.api.update(d=>({...d,fc:'78'}))
+  pc.ctx.localStorage.setItem=()=>{throw Error('quota')}
+  assert.equal(await pc.api.sincronizarLeito(),true)
+  assert.equal(pc.state.status,'salvo')
+  assert.equal(pc.storage.has('uti-painel:pending-1'),false)
+  assert.equal(banco.dados.fc,'78')
+  await pc.api.sincronizarLeito()
+  assert.equal(pc.state.puts,1)
+ }
+ // Falha de rede com o resumo aberto. A reconexão precisa gravar uma única vez.
+ {
+  const banco={dados:patient(),versao:1,geracao:1}
+  const pc=harness(repo,banco),fetch=pc.ctx.fetch
+  pc.ctx.document.documentElement.dataset.p6ResumoPausado='true'
+  pc.api.update(d=>({...d,fc:'83'}))
+  pc.ctx.fetch=async()=>{throw Error('offline')}
+  assert.equal(await pc.api.sincronizarLeito(),false)
+  assert.equal(pc.ctx.dirtyRef.current,true)
+  const fim=pc.effects[1]()
+  pc.ctx.fetch=fetch;pc.events.online()
+  await new Promise(r=>setImmediate(r))
+  assert.equal(banco.dados.fc,'83');assert.equal(pc.state.puts,1)
+  assert.equal(pc.ctx.dirtyRef.current,false);fim()
+ }
+ // Nenhuma gravação em modo de leitura, mesmo que o dispositivo tenha pendências.
+ {
+  const pc=harness(repo,{dados:patient(),versao:1,geracao:1})
+  pc.ctx.dirtyRef.current=true;pc.ctx.somenteLeitura=true
+  assert.equal(await pc.api.sincronizarLeito(),false);assert.equal(pc.state.puts,0)
+ }
+ // Troca de versão entre o GET e o PUT. A repetição não mistura o texto do PC
+ // com a evolução do tablet e conserva o campo independente da edição local.
+ {
+  const doc=texto=>({id:'1',data:'2026-12-16',profissional:'Teste',salvoEm:'2026-12-16T12:00:00Z',texto})
+  const banco={dados:{...patient(),evolucoesRecentesP6:{teste:doc('primeira')}},versao:3,geracao:1}
+  const pc=harness(repo,banco),tablet=harness(repo,banco),fetch=pc.ctx.fetch
+  pc.api.update(s=>({...s,pa:'125',evolucoesRecentesP6:{teste:doc('PC')}}))
+  tablet.api.update(s=>({...s,evolucoesRecentesP6:{teste:doc('tablet')}}))
+  pc.ctx.fetch=async(url,opts)=>{
+   if(opts?.method==='PUT'){pc.ctx.fetch=fetch;assert.equal(await tablet.api.sincronizarLeito(),true)}
+   return fetch(url,opts)
+  }
+  assert.equal(await pc.api.sincronizarLeito(),false)
+  assert.equal(pc.ctx.dirtyRef.current,true)
+  assert.equal(await pc.api.sincronizarLeito(),true)
+  assert.equal(banco.dados.evolucoesRecentesP6.teste.texto,'tablet')
+  assert.equal(banco.dados.pa,'125')
+  assert.deepEqual(banco.dados.versoesEvolucaoP6.teste.map(v=>v.texto),['primeira'])
+ }
+ {
+  const banco={dados:patient(),versao:5,geracao:1},celular=harness(repo,banco)
+  celular.ctx.document.documentElement.dataset.p6ResumoPausado='true'
+  const fim=celular.effects[0]()
+  await new Promise(r=>setImmediate(r))
+  banco.dados.condutas=['ALTERAÇÃO NO PC'];banco.versao++;celular.events.focus()
+  await new Promise(r=>setImmediate(r))
+  assert.deepEqual(celular.state.dados.condutas,['ALTERAÇÃO NO PC'])
+  assert.equal(celular.state.puts,0);fim()
+ }
  // PC e celular têm estados separados e o mesmo banco. O resumo mantém os
  // prontuários atrás dele pausados, mas o laboratório é aberto pelo próprio card.
  {

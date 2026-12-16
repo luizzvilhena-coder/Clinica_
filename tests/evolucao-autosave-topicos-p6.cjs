@@ -1,6 +1,6 @@
-const fs=require('node:fs'),assert=require('node:assert/strict'),ts=require('typescript')
-function load(path,imports={}){const out={};new Function('exports','require',ts.transpileModule(fs.readFileSync(path,'utf8'),{fileName:path,compilerOptions:{module:1,target:99}}).outputText)(out,p=>imports[p]||{});return out}
-const leitor=load('lib/leitor-topicos-evolucao.ts'),itens=load('lib/itens-linha-unica-p6.ts'),e=load('lib/edicao-evolucao-p6.ts',{'./leitor-topicos-evolucao':leitor,'./itens-linha-unica-p6':itens})
+const assert=require('node:assert/strict')
+const load=require('./helpers/carregar-ts.cjs')()
+const leitor=load('lib/leitor-topicos-evolucao'),e=load('lib/edicao-evolucao-p6')
 const base='# CONDUTA\n- MANTER DIETA ORAL\n- REAVALIAR À NOITE\n\n# ADMISSÕES\n- UTI HRAS — 30/11/2026 — ADMITIDO COM DISPNEIA\n\n# EVOLUÇÃO\n- ESTÁVEL'
 const edit=base.replace('MANTER DIETA ORAL','MANTER DIETA ENTERAL').replace('- REAVALIAR À NOITE\n','').replace('# EVOLUÇÃO','- TIH: RECEBIDO NA UTI\n\nSEM DATA INFORMADA\n\n# EVOLUÇÃO')
 const d=e.alteracoesTextoEvolucaoP6(base,edit)

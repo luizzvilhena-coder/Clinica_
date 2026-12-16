@@ -44,11 +44,14 @@ export function mesclarAlteracoesLocais<T>(base:T,local:T,remoto:T,preferirRemot
  if(objeto(local.evolucoesRecentesP6)&&objeto(remoto.evolucoesRecentesP6)){
   for(const [autor,edicao] of Object.entries(local.evolucoesRecentesP6)){
    const anterior=base.evolucoesRecentesP6?.[autor],salva=remoto.evolucoesRecentesP6[autor]
-   if(!objeto(edicao)||!objeto(salva)||salva.data!==edicao.data)continue
-   if(edicao.texto===salva.texto||salva.texto===anterior?.texto)continue
-   // O editor mantém o rascunho divergente para conferência local.
-   out.evolucoesRecentesP6={...out.evolucoesRecentesP6,[autor]:salva}
-   if(edicao.texto!==anterior?.texto&&local.evolucaoRascunhoP6!==base.evolucaoRascunhoP6)
+   if(!objeto(edicao)||!objeto(salva))continue
+   // O mesmo autor pode ter virado o plantão. Escolher sempre um registro
+   // inteiro, mesmo quando os dois documentos têm textos iguais e datas distintas.
+   const mudouRemoto=salva.data!==anterior?.data||salva.texto!==anterior?.texto
+   const mudouLocal=edicao.data!==anterior?.data||edicao.texto!==anterior?.texto
+   const usarRemoto=mudouRemoto||!mudouLocal&&(preferirRemoto||!mesmoConteudo(salva,anterior))
+   out.evolucoesRecentesP6={...out.evolucoesRecentesP6,[autor]:usarRemoto?salva:edicao}
+   if(usarRemoto&&mudouLocal&&local.evolucaoRascunhoP6!==base.evolucaoRascunhoP6)
     out.evolucaoRascunhoP6=remoto.evolucaoRascunhoP6
   }
  }

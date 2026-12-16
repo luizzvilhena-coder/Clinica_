@@ -7,7 +7,7 @@ import {ProntuarioMedicoP6} from './prontuario-medico-p6'
 import {ultimaEvolucaoProntuarioP6} from '@/lib/prontuario-evolucoes-p6'
 import {historicoEvolucoesP6,historicoAdmissoesP6} from '@/lib/historico-evolucoes-p6'
 import {textosComparativosP6,substituirNarrativaEvolucaoP6} from '@/lib/texto-comparativo-p6'
-import {CopiaLocalEvolucaoP6,removerRascunhoConfirmadoP6} from './copia-local-evolucao-p6'
+import {CopiaLocalEvolucaoP6,VersoesAnterioresP6,removerRascunhoConfirmadoP6} from './copia-local-evolucao-p6'
 import {chaveAutorEvolucaoP6,evolucaoDoAutorP6} from '@/lib/evolucao-por-autor-p6'
 import {HistoricoEvolucoesP6,HistoricoAdmissoesP6,TextoComparativoP6} from './texto-comparativo-p6'
 import {createPortal} from 'react-dom'
@@ -242,22 +242,23 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    if(!salvar&&!forcar&&valor===base){naoConfirmados.current.clear();setHaPendentes(false);return true}
    const envio=++envioAtual.current
    setHaPendentes(true)
-   try{localStorage.setItem(chaveLocal,valor)}catch{}
+   let copiaGravada=false
+   try{localStorage.setItem(chaveLocal,valor);copiaGravada=true}catch{}
    aguardandoEspelho.current=valor
    let recebido=false
    window.dispatchEvent(new CustomEvent('uti:editar-evolucao-completa',{detail:{numero,setor,identidade,texto:narrativaEvolucaoP6(valor),textoCompleto:valor,dataEvolucao:dataSalvar,alteracoes,salvar,somenteTexto,baseGerada:baseGerada.current,profissional,recebido:()=>{recebido=true},concluir:(ok:boolean)=>{
      if(ok)removerRascunhoConfirmadoP6(chaveLocal,valor)
      if(metaIdentidade.current!==identidade||envio!==envioAtual.current)return
-     if(aguardandoEspelho.current===valor)aguardandoEspelho.current=null
+     if((ok||copiaGravada)&&aguardandoEspelho.current===valor)aguardandoEspelho.current=null
      if(montado.current){
        setSalvando(false)
        if(textoAtual.current===valor&&pendente.current===null){
         setHaPendentes(false)
-        if(!ok){
+        if(!ok&&copiaGravada){
          receberDocumento(dadosRecentes())
          setRevisaoCopia(v=>v+1)
         }
-        setAviso(ok?(salvar?'Evolução salva no banco.':'Salvo automaticamente.'):'Salvamento não confirmado. O rascunho foi preservado neste aparelho.')
+        setAviso(ok?(salvar?'Evolução salva no banco.':'Salvo automaticamente.'):copiaGravada?'Salvamento não confirmado. O rascunho foi preservado neste aparelho.':'Salvamento não confirmado e armazenamento local indisponível. Copie o texto antes de sair.')
        }
      }
      aoSalvar?.(ok)
@@ -443,10 +444,14 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
  const gerarEvolucao=async(aParte=false)=>{
    if(somenteLeitura||geracaoEmCurso.current||(aParte&&!premium))return
    geracaoEmCurso.current=true
-   const paciente=identidade
+   const paciente=identidade,textoAoIniciar=textoAtual.current
    try{
      const atual=await dadosConfirmadosGeracaoP6(numero,setor,paciente,dadosRecentes())
      if(!montado.current||metaIdentidade.current!==paciente)return
+     if(!aParte&&textoAtual.current!==textoAoIniciar){
+       setAviso('A evolução mudou durante a geração. O texto foi mantido.')
+       return
+     }
      if(aParte){
        setEvolucaoAParte({identidade:paciente,texto:evolutionText(atual,plantaoAtual().data,setor)})
        return
@@ -526,6 +531,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    <span className="p6-autosave-status" role="status">{somenteLeitura?'Somente leitura':haPendentes?'Salvando automaticamente…':'Salvamento automático'}</span>
    <div className="p6-evolucao-controles"><AjusteFonteEvolucao chave={'normal-'+contextoFonte} chaveLegada="normal" seletor="[data-p6-digitacao-evolucao]" compacto/><button type="button" onClick={abrirConfiguracao} aria-label="Configurar evolução">⚙</button></div>
   </div>
+  {!somenteLeitura&&chaveAutor!==chaveAutorEvolucaoP6('')&&<VersoesAnterioresP6 key={chaveLocal} versoes={s.versoesEvolucaoP6?.[chaveAutor]}/>}
   {!somenteLeitura&&<CopiaLocalEvolucaoP6 key={chaveLocal+':'+revisaoCopia} chave={chaveLocal} atual={texto}/>}
   <textarea ref={ref} onFocus={()=>guardarContextoLeitoP6(identidade,{evolucao:true,origemEvolucao:ref.current?.closest('.p6-medical-dialog[data-opcao-medica]')?'opcoes':'resumo'})}
     aria-label="Editar evolução completa no resumo" readOnly={somenteLeitura}

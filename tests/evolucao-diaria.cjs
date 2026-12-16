@@ -49,7 +49,7 @@ function ambiente(repo,onSave,componente='EditorDiarioPaciente'){
  ped.render({...p,setor:'Pediatria',identidade:ident.identidadeCondutas(5,'Pediatria',p.dados),dados:{...utiFixture(),...p.dados,idade:'4',peso:'15',pcalPediatria:'12,5'}});
  ped.find(n=>n.type==='button'&&n.props.children==='Gerar evolução').props.onClick();ped.render();
  assert.match(ped.find(n=>n.type==='textarea').props.value,/^# ID:/);
- assert.match(ped.find(n=>n.type==='textarea').props.value,/PESO: 15 KG \/\/ PCAL: 12,5 KCAL/);
+ assert.match(ped.find(n=>n.type==='textarea').props.value,/PESO: 15 KG \/\/ PCAL: 12,5 \(×100 KCAL\)/);
  assert.equal(ped.gerado,undefined,'Pediatria não usa narrativa adulta');ped.unmount();
 
  // O atalho usa o leito aberto, permite trocar e reabre cada texto no seu paciente.
@@ -73,12 +73,15 @@ function ambiente(repo,onSave,componente='EditorDiarioPaciente'){
  const labs=modulo(repo,'lib/lab-history.ts',{'./gasometria':gaso});
  const uti=require('./helpers/carregar-ts.cjs')(repo)('lib/uti.ts');
  let secoes;
- const evo=modulo(repo,'components/uti/evolucao-plantao.tsx',{'@/lib/escala-neurologica':require('./helpers/carregar-ts.cjs')(repo)('lib/escala-neurologica.ts'),'@/lib/uti':uti,'@/lib/setores-p6':{rotuloLeitoP6:(_,n)=>String(n),nomeSetorP6:s=>s},'react/jsx-runtime':{jsx,jsxs:jsx},'@/lib/abrir-evolucoes-editaveis':{abrirEvolucoesEditaveis:(f,t,secoesGeradas)=>secoes=secoesGeradas},'@/lib/leito-storage':{loadLeito:()=>null}});
+ const carregar=require('./helpers/carregar-ts.cjs')(repo)
+ const evo=modulo(repo,'components/uti/evolucao-plantao.tsx',{
+  ...Object.fromEntries(['controles-dispositivos-p6','laboratorio-gasometria-p6','funcoes-eliminacoes-p6','lab-history'].map(lib=>['@/lib/'+lib,carregar('lib/'+lib)])),
+  '@/lib/escala-neurologica':require('./helpers/carregar-ts.cjs')(repo)('lib/escala-neurologica.ts'),'@/lib/uti':uti,'@/lib/setores-p6':{rotuloLeitoP6:(_,n)=>String(n),nomeSetorP6:s=>s},'react/jsx-runtime':{jsx,jsxs:jsx},'@/lib/abrir-evolucoes-editaveis':{abrirEvolucoesEditaveis:(f,t,secoesGeradas)=>secoes=secoesGeradas},'@/lib/leito-storage':{loadLeito:()=>null}});
  const fixture={...uti.createLeito(),nomeCompleto:'PACIENTE FICTÍCIO',iniciais:'PF'};
  const pdfBotao=evo.EvolucaoPlantaoButton({plantao:{data:p.hoje},states:{1:fixture},premium:true,setor});
  pdfBotao.props.children[0].props.onClick();
  assert.equal(secoes[0].lines[0],evo.evolutionText(fixture,p.hoje));
  const css=fs.readFileSync(repo+'/app/globals.css','utf8');assert.match(css,/height:33\.333dvh/);assert.match(css,/@media\(min-width:768px\).*height:33\.333dvh/);assert.match(css,/data-p6-dispositivo="tablet".*height:33\.333dvh/);
- const painel=fs.readFileSync(repo+'/components/uti/painel.tsx','utf8');assert.ok(painel.includes('Leitos no topo do resumo'));assert.ok(!painel.includes('>RESUMO POR TÓPICO'));assert.ok(painel.includes('paddingTop:alturaDiaria/(escala/100)'));assert.ok(!painel.includes('abrirEvolucaoDiaria(leitoAtivo??leitoSelecionado??1'));
+ const painel=fs.readFileSync(repo+'/components/uti/painel.tsx','utf8');assert.ok(painel.includes('aria-label="Leitos"')&&painel.includes('aria-label="Atalhos dos leitos"'));assert.ok(!painel.includes('>RESUMO POR TÓPICO'));assert.ok(painel.includes('paddingTop:alturaDiaria/(escala/100)'));assert.ok(!painel.includes('abrirEvolucaoDiaria(leitoAtivo??leitoSelecionado??1'));
  console.log(repo+': seleção 3→1→2, campo vazio, reabertura, bloqueio sem leito, rascunhos isolados e PDF do paciente selecionado passaram');
 }})().catch(e=>{console.error(e);process.exitCode=1});
