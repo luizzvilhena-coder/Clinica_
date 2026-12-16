@@ -4,11 +4,11 @@ function load(repo,file,extra={}){const module={exports:{}};const context={modul
 (async()=>{for(const repo of [require('node:path').resolve(__dirname,'..')]){
  const copia=load(repo,'lib/copiar-condutas-colunas.ts');
  let d=copia.prepararCondutasPorColunas('Solicitar hemograma\r\n\r\nManter dieta\nReavaliar <Na> & K');
- assert.equal(d.quantidade,3);assert.equal(d.texto,'"Solicitar\nhemograma"\tManter dieta\t"Reavaliar <Na> &\nK"');assert.equal((d.html.match(/<td[ >]/g)||[]).length,3);assert.ok(d.html.includes('&lt;Na&gt; &amp;'));assert.equal((d.html.match(/<tr>/g)||[]).length,1);
+ assert.equal(d.quantidade,3);assert.equal(d.texto,'Solicitar hemograma\tManter dieta\tReavaliar <Na> & K');assert.equal((d.html.match(/<td[ >]/g)||[]).length,3);assert.ok(d.html.includes('&lt;Na&gt; &amp;'));assert.equal((d.html.match(/<tr>/g)||[]).length,1);
  assert.equal(copia.prepararCondutasPorColunas('  \n').quantidade,0);
  let clipboard;
  const cp=load(repo,'lib/copiar-condutas-colunas.ts',{navigator:{clipboard:{writeText:async s=>{clipboard=s}}}});
- assert.equal(await cp.copiarCondutasPorColunas('Primeira\nSegunda'),2);assert.equal(clipboard,'Primeira\tSegunda');
+ assert.equal(await cp.copiarCondutasPorColunas('Primeira\nSegunda'),2);assert.equal(clipboard,'PRIMEIRA\tSEGUNDA');
  let saved,href,click=0;
  const localStorage={setItem:(k,v)=>saved={key:k,doc:JSON.parse(v)}};
  const aba={location:{},close:()=>{}};

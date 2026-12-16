@@ -52,7 +52,7 @@ for(const repo of [require('node:path').resolve(__dirname,'..')]){
  // A cópia mantém TSV quando o navegador oferece somente texto.
  let plain,htmlCalled=false;const clipboard=modulo(repo,'lib/copiar-condutas-colunas.ts',{}, {navigator:{clipboard:{writeText:async value=>plain=value}},ClipboardItem:class{}});
  const promise=clipboard.copiarCondutasPorColunas('Uma conduta\nOutra conduta');
- assert.equal(plain,'Uma conduta\tOutra conduta');assert.equal(htmlCalled,false);
+ assert.equal(plain,'UMA CONDUTA\tOUTRA CONDUTA');assert.equal(htmlCalled,false);
  assert.ok(a.storage.has(a.identidade.chaveRascunhoCondutas(propsA.identidade)),'rascunho do paciente original preservado');
  console.log(repo+': troca 4↔5, timer antigo, paciente substituído, leitura imediata, colunas individuais e cópia por células passaram');
 }

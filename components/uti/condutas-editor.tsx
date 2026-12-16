@@ -64,7 +64,7 @@ export function EditorPaciente({identidade,value,onSave,compact=false,dados}:Pro
   try{
    let formatado=false
    const quantidade=await copiarCondutasPorColunas(draftRef.current,valor=>{formatado=valor})
-   setCopiaStatus(!quantidade?'Escreva uma conduta por coluna antes de copiar.':formatado?`${quantidade} conduta(s) copiadas com quebras dentro de cada célula. No Planilhas Google, selecione a primeira célula fora do modo de edição e cole com Ctrl+V.`:`${quantidade} conduta(s) copiadas com quebras de linha. Se o Planilhas Google não centralizar, aplique alinhamento horizontal central e vertical no meio às células selecionadas.`)
+   setCopiaStatus(!quantidade?'Escreva uma conduta por linha antes de copiar.':formatado?'Copiado em colunas. Selecione a primeira célula da planilha e cole.':'Copiado em colunas como texto simples. A formatação será a da planilha.')
   }
   catch(e){setCopiaStatus(e instanceof Error?e.message:'Não foi possível copiar as condutas.')}
   finally{setCopiando(false)}
