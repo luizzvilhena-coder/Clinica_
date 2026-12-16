@@ -1,3 +1,5 @@
+import {sondaDigestivaP6} from './controles-dispositivos-p6'
+import {normalizarNomeDispositivoP6} from './nomes-dispositivos-p6'
 import {antibioticosAtuaisBundleP6,profilaxiasPrescritasBundleP6} from './bundle-prescricao-atual'
 import {textoBundleConcisoP6} from './texto-bundle-conciso-p6'
 import {relatoHidratacaoIntegradaP6} from './hidratacao-integrada-bundle-p6'
@@ -46,7 +48,7 @@ export function usarAvaliacaoNutricionalNoPlanoP6(s:LeitoState,d:Record<string,s
  return {resumo,plano:[manual===resumo?'':manual,resumo].filter(Boolean).join('\n')}
 }
 
-export function relatosClinicosBundleP6(s:LeitoState,chave:string):RelatoClinicoBundleP6[]{
+export function relatosClinicosBundleP6(s:LeitoState,chave:string,paraEvolucao=false):RelatoClinicoBundleP6[]{
  const p=s.bundleUtiP6?.plantoes?.[chave],d=p?.dados||{},x=s.p6Integracoes||{},data=chave.split(':')[0],turno=chave.slice(11)
  return gerarResumoBundle(s,chave).map(sec=>{
   const id=sec.id==='dieta'?'6':sec.id==='hidratacao'?'bundle-hidratacao':sec.id
@@ -73,7 +75,8 @@ export function relatosClinicosBundleP6(s:LeitoState,chave:string):RelatoClinico
    const revisao=d.revisaoSedacao||x.revisaoSedacao
    const legada:Record<string,string>={Manter:'Mantenho sedação',Reduzir:'Planejo reduzir a sedação','Avaliar troca':'Avalio a troca da sedação','Sem sedação / não se aplica':'Mantenho o paciente sem sedação'}
    const conduta=acao||revisao&&legada[revisao]||''
-   if(conduta){
+   const semSedacao=paraEvolucao&&conduta===legada['Sem sedação / não se aplica']
+   if(conduta&&!semSedacao){
     const detalhes:string[]=[]
     if(s.bps)detalhes.push('BPS '+s.bps)
     if(!dorSedacaoNaoAplicavel(s)){
@@ -82,8 +85,8 @@ export function relatosClinicosBundleP6(s:LeitoState,chave:string):RelatoClinico
     }
     if(s.sedoSim){const sedativos=SEDATIVOS.filter(v=>s.sedo?.[v.k]?.on).map(v=>v.n+(s.sedo[v.k].vazao?' '+s.sedo[v.k].vazao+' mL/h':''));if(sedativos.length)detalhes.push('em uso de '+sedativos.join('; '))}
     add(conduta+(motivo?' por '+motivo:'')+(detalhes.length?'; '+detalhes.join('; '):''))
-    if(d.sedacaoPlano)add('Programo reavaliação da sedoanalgesia: '+d.sedacaoPlano)
    }
+   if(conduta&&d.sedacaoPlano)add('Programo reavaliação da sedoanalgesia: '+d.sedacaoPlano)
   }else if(sec.id==='bundle-tre'){
    if(x.despertar&&x.despertar!=='Pendente')add(narrarItemBundleP6(sec.id,'Despertar: '+x.despertar))
    if(x.tre==='Realizado'){
@@ -130,7 +133,12 @@ export function relatosClinicosBundleP6(s:LeitoState,chave:string):RelatoClinico
   }else if(sec.id==='bundle-dispositivos'){
    const ds=[...(x.dispositivos||[]),...dispositivosLegadosBundle(s).map(a=>({...a,id:'legado-'+a.nome,revisao:'',justificativa:'',retirado:''}))]
    for(const a of ds){
-    if(a.retirado){add('Retiro '+a.nome+' em '+a.retirado);continue}
+    if(paraEvolucao&&sondaDigestivaP6(a.nome))continue
+    if(a.retirado){
+     const semData=paraEvolucao&&normalizarNomeDispositivoP6(a.nome)==='SVD'
+     add('Retiro '+a.nome+(semData?'':' em '+a.retirado))
+     continue
+    }
     const verbos:Record<string,string>={Manter:'Mantenho ',Reavaliar:'Reavalio a indicação de ','Planejar retirada':'Planejo retirada de ',Retirar:'Retiro ',Trocar:'Troco '}
     if(!a.revisao||!verbos[a.revisao])continue
     const partes:string[]=[verbos[a.revisao]+a.nome+(a.justificativa?.trim()?' por '+a.justificativa:'')]

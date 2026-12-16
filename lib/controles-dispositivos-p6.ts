@@ -86,7 +86,48 @@ export function textoHemodialiseControlesP6(s: LeitoState, dataEvolucao: string)
   return 'Hemodiálise'+quando+(volume?`, com retirada de ${volume} mL`:registro?`, ${registro}`:'')
 }
 
-export function linhasDispositivosControlesP6(s: LeitoState, incluirData = false, somenteComDebito = false, somenteMensuraveis = false) {
+// A ausência de seleção não equivale a uma resposta "Não".
+export function sedoanalgesiaInativaP6(s:LeitoState) {
+  const via=chaveNome(s.o2Interface||'')
+  const intubado=s.o2Sim ? via==='tot'
+    : !s.confirmacoes?.o2 && via!=='tqt' && s.p6Integracoes?.dispositivos?.some(d=>!d.retirado&&chaveNome(d.nome)==='tot')
+  if(!intubado)return ''
+  if(s.sedoStop){
+    const data=dataDia(s.sedoStopData)
+    return 'EM STOP DE SEDOANALGESIA'+(data?' DESDE '+data.texto:'')
+  }
+  return !s.sedoSim&&s.confirmacoes?.sedo?'SEM SEDOANALGESIA':''
+}
+
+export function viaUrinariaEvolucaoP6(s:LeitoState) {
+  const via=s.p6Integracoes?.viaUrinaria?.trim()
+  if(via&&chaveNome(via)!=='svd')return via
+  const registros=s.p6Integracoes?.dispositivos?.filter(d=>chaveNome(d.nome)==='svd')||[]
+  // O seletor pode continuar em SVD após a retirada da última sonda.
+  const ativa=registros.length?registros.some(d=>!d.retirado):via||s.svdSim
+  return ativa?'SVD':''
+}
+
+export function diureseSvdEvolucaoP6(s:LeitoState) {
+  if(viaUrinariaEvolucaoP6(s)!=='SVD')return ''
+  const x=s.p6Integracoes
+  const svd=x?.dispositivos?.find(d=>!d.retirado&&chaveNome(d.nome)==='svd')
+  const volume=medidaControleP6(s.svdDebito)||medidaControleP6(x?.diureseMl)||medidaControleP6(svd?.debito)
+  const horas=medidaControleP6(x?.diureseHoras||svd?.debitoHoras,Number.MIN_VALUE)
+  const anuria=x?.padraoUrinario==='Anúria'||s.diureseSemSvd==='anurico'
+  const debito=volume?'DÉBITO DE '+volume+' ML'+(horas?' EM '+horas+' H':''):anuria?'':'DÉBITO NÃO INFORMADO'
+  return ['DIURESE POR SVD',debito,anuria?'ANÚRIA':''].filter(Boolean).join(', ')
+}
+
+export function sondaDigestivaP6(nome:string){
+  return /\b(?:sng|sne|sonda naso[ -]?(?:gastrica|enteral|enterica))\b/.test(chaveNome(nome))
+}
+
+export function dispositivoEvolucaoP6(nome:string){
+  return dispositivoComDebitoP6(nome)&&!sondaDigestivaP6(nome)&&chaveNome(nome)!=='svd'
+}
+
+export function linhasDispositivosControlesP6(s: LeitoState, incluirData = false, somenteComDebito = false, somenteMensuraveis = false, incluir:(nome:string)=>boolean = ()=>true) {
   const registrados = s.p6Integracoes?.dispositivos ?? []
   const linhas: string[] = []
   const abreviar = (nome: string, local = '', volume = '', horas = '', aspecto = '', data = '') => {
@@ -100,7 +141,7 @@ export function linhasDispositivosControlesP6(s: LeitoState, incluirData = false
     return rotuloDispositivoControleP6(nome,local) + (dia ? ' — '+dia.texto : '') + (complemento ? ': '+complemento : '')
   }
   for (const d of registrados) {
-    if (!d.retirado && d.nome.trim()) {
+    if (!d.retirado && d.nome.trim() && incluir(d.nome)) {
       const svd = chaveNome(d.nome)==='svd'
       if(somenteMensuraveis&&!dispositivoComDebitoP6(d.nome)&&!svd)continue
       const volume=svd?s.svdDebito:d.debito
@@ -111,6 +152,7 @@ export function linhasDispositivosControlesP6(s: LeitoState, incluirData = false
   const vistos = new Set(registrados.map(d=>chaveNome(d.nome)))
   const legado = (nome: string, local = '', volume = '', horas = '', aspecto = '', data = '') => {
     const chave = chaveNome(nome)
+    if(!incluir(nome))return
     if(somenteMensuraveis&&!dispositivoComDebitoP6(nome)&&chave!=='svd')return
     if (!chave || vistos.has(chave) || somenteComDebito && !medidaControleP6(volume)) return
     vistos.add(chave)
@@ -126,6 +168,6 @@ export function linhasDispositivosControlesP6(s: LeitoState, incluirData = false
 }
 
 /** Na evolução entram somente dispositivos com débito mensurável, mesmo se vazio. */
-export function linhasDispositivosEvolucaoP6(s:LeitoState,incluirData=false){
- return linhasDispositivosControlesP6(s,incluirData,false,true)
+export function linhasDispositivosEvolucaoP6(s:LeitoState){
+ return linhasDispositivosControlesP6(s,false,false,false,dispositivoEvolucaoP6)
 }

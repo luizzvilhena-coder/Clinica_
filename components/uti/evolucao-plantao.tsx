@@ -1,6 +1,6 @@
 'use client'
 import {linhasHistoricoLabP6} from '@/lib/laboratorio-gasometria-p6'
-import {infusoesDvaControleP6,linhasDispositivosEvolucaoP6,medidaControleP6,textoHemodialiseControlesP6} from '@/lib/controles-dispositivos-p6'
+import {sedoanalgesiaInativaP6,viaUrinariaEvolucaoP6,diureseSvdEvolucaoP6,sondaDigestivaP6,infusoesDvaControleP6,linhasDispositivosEvolucaoP6,medidaControleP6,textoHemodialiseControlesP6} from '@/lib/controles-dispositivos-p6'
 import {linhasEliminacoesP6} from '@/lib/funcoes-eliminacoes-p6'
 import {escalaNeurologica} from '@/lib/escala-neurologica'
 import { nomeSetorP6, rotuloLeitoP6 } from '@/lib/setores-p6'
@@ -97,11 +97,12 @@ function sedationText(s: LeitoState) {
   const avaliacao=escalaNeurologica(s)==='rass'
     ? (s.rass?'RASS '+s.rass.split(' ')[0]:'RASS NÃO INFORMADO')
     : (g!==null?'GLASGOW '+g+(s.glasgowVerbal==='T'?'T':'')+' (AO '+s.glasgowOcular+', RV '+s.glasgowVerbal+', RM '+s.glasgowMotora+')':'GLASGOW NÃO INFORMADO')
-  const drugs=s.sedoSim?SEDATIVOS.filter(item=>s.sedo[item.k]?.on).map(item=>{
+  const drugs=s.sedoSim&&!s.sedoStop?SEDATIVOS.filter(item=>s.sedo[item.k]?.on).map(item=>{
     const rate=s.sedo[item.k]?.vazao
     return item.n+(rate?' '+rate+' ML/H':'')
   }):[]
-  return [s.sedoSim?'EM SEDOANALGESIA'+(drugs.length?' COM '+drugs.join(', ').toUpperCase():''):'',avaliacao,s.bps?'BPS '+s.bps:'',s.neuroDescricao?.toUpperCase()].filter(Boolean).join(', ')+pupilas
+  const sedacao=s.sedoSim&&!s.sedoStop?'EM SEDOANALGESIA'+(drugs.length?' COM '+drugs.join(', ').toUpperCase():''):sedoanalgesiaInativaP6(s)
+  return [sedacao,avaliacao,s.bps?'BPS '+s.bps:'',s.neuroDescricao?.toUpperCase()].filter(Boolean).join(', ')+pupilas
 }
 
 function glucoseText(s: LeitoState) {
@@ -170,27 +171,28 @@ export function evolutionText(s: LeitoState, dataPlantao: string, setor='UTI') {
   const alertasHidricos=alertaRestricaoHidrica(s)
   if(alertasHidricos.length)sections.push(alertasHidricos.join('; ').toUpperCase())
 
-  const via=s.p6Integracoes?.viaUrinaria||(s.svdSim?'SVD':s.diureseSemSvd==='fralda'?'Fralda':'')
+  const svd=diureseSvdEvolucaoP6(s)
+  const via=viaUrinariaEvolucaoP6(s)||(s.diureseSemSvd==='fralda'?'Fralda':'')
   const padrao=(s.p6Integracoes?.padraoUrinario||'').trim()
   const aspecto=(s.p6Integracoes?.aspectoUrinario||s.svdAspecto||'').trim()
   let urine='DIURESE NÃO INFORMADA'
-  if(via==='SVD'){
-    urine='DIURESE'
-  }else if(via==='Fralda')urine='DIURESE EM FRALDA'
+  if(svd)urine=svd
+  else if(via==='Fralda')urine='DIURESE EM FRALDA'
   else if(s.diureseSemSvd==='anurico'||padrao==='Anúria')urine='DIURESE AUSENTE (ANÚRIA)'
   else if(via){urine='DIURESE '+via.toUpperCase();if(s.svdDebito)urine+=' DE '+s.svdDebito+' ML'}
   if(padrao&&padrao!=='Anúria')urine+=', '+padrao.toUpperCase()
   if(aspecto)urine+=', ASPECTO '+aspecto.toUpperCase()
   const periodo=s.p6Integracoes?.diureseHoras
-  if(s.balanco)urine+=', BH '+s.balanco+' ML'+(periodo&&!s.svdDebito?' EM '+periodo+'H':'')
+  if(s.balanco)urine+=', BH '+s.balanco+' ML'+(periodo&&!s.svdDebito&&!svd?' EM '+periodo+'H':'')
   else urine+=via==='Fralda'?', BALANÇO HÍDRICO PREJUDICADO':', BALANÇO HÍDRICO NÃO INFORMADO'
-  if(setor==='Enfermaria'){sections.push(...linhasEliminacoesP6(s).map(l=>l.toLocaleUpperCase('pt-BR')));if(s.balanco)sections.push('BH '+s.balanco+' ML')}else sections.push(urine)
+  if(setor==='Enfermaria'){sections.push(...linhasEliminacoesP6(s,s.diureseEnfermariaP6==='ausente'?'':svd).map(l=>l.toLocaleUpperCase('pt-BR')));if(s.balanco)sections.push('BH '+s.balanco+' ML')}else sections.push(urine)
   const posicaoDispositivos=sections.length
-  const dispositivos=linhasDispositivosEvolucaoP6(s,true)
+  const dispositivos=linhasDispositivosEvolucaoP6(s)
   const hemodialise=textoHemodialiseControlesP6(s,dataPlantao)
 
   const nutrition: string[] = []
-  nutrition.push(s.dietaVia ? 'EM DIETA ' + s.dietaVia.toUpperCase() : 'DIETA NÃO INFORMADA')
+  const dieta=sondaDigestivaP6(s.dietaVia||'')?'ENTERAL':s.dietaVia
+  nutrition.push(dieta ? 'EM DIETA ' + dieta.toUpperCase() : 'DIETA NÃO INFORMADA')
   nutrition.push(glucoseText(s))
   if(setor!=='Enfermaria'){
   if (s.evac === 'sim') nutrition.push('EVACUAÇÕES PRESENTES' + (s.evacAspecto?.trim()&&!/^(NORMAIS?|NORMAL)$/i.test(s.evacAspecto.trim()) ? ' ' + s.evacAspecto.trim().toUpperCase() : ''))

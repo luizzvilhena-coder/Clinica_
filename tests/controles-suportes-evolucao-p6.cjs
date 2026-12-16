@@ -57,3 +57,76 @@ test('a data é relativa à evolução e o texto respeita campos vazios e planej
  const vazio=atualizarDebitoDispositivoP6(semHoras,'dir',{debito:''})
  assert.match(evolutionText(vazio,hoje),/Dreno Penrose à direita: débito não informado\./)
 })
+
+const {selecionarInfusaoP6}=load('lib/stop-infusao')
+const {relatosClinicosBundleP6}=load('lib/relato-clinico-bundle-p6')
+function formatos(estado,setor='UTI'){
+ return [
+  evolutionText(estado,hoje,setor),
+  gerarTextoEvolucaoResumo(estado,hoje,setor,'',true,{topicosExcluidos:[]}),
+  gerarTextoEvolucaoResumo(estado,hoje,setor,'',false,{topicosExcluidos:[]}),
+  gerarTextoEvolucaoResumo(estado,hoje,setor,'',false),
+ ]
+}
+
+test('STOP com data ou ausência confirmada de sedoanalgesia apenas com intubação, uma vez por evolução',()=>{
+ const iot={...createLeito(),o2Sim:true,o2Interface:'iot'}
+ const stop=selecionarInfusaoP6(iot,'sedo','stop','2026-12-06','10:00')
+ const sem=selecionarInfusaoP6(iot,'sedo','nao',hoje,'11:00')
+ for(const t of formatos(stop)){
+  assert.equal((t.match(/EM STOP DE SEDOANALGESIA DESDE 06\/12\/2026/g)||[]).length,1)
+  assert.doesNotMatch(t,/SEM SEDA|SEM SEDO|10:00/)
+ }
+ for(const t of formatos(sem))assert.equal((t.match(/SEM SEDOANALGESIA/g)||[]).length,1)
+ for(const t of formatos({...stop,sedoStopData:''})){
+  assert.match(t,/EM STOP DE SEDOANALGESIA/)
+  assert.doesNotMatch(t,/SEDOANALGESIA DESDE|DATA NÃO INFORMADA/)
+ }
+ for(const estado of [iot,{...stop,o2Interface:'tqt'},{...stop,o2Sim:false,o2Interface:''},{...sem,o2Interface:'Cateter Nasal'}]){
+  for(const t of formatos(estado))assert.doesNotMatch(t,/STOP DE SEDO|SEM SEDAÇÃO|SEM SEDOANALGESIA/)
+ }
+})
+
+test('SVD aparece como diurese, sem a data de passagem, e SNG e SNE ficam fora das duas evoluções',()=>{
+ const data='2026-11-28'
+ const estado={...createLeito(),svdSim:true,svdDebito:'850',svdImplante:data,sngSim:true,sngImplante:data,sngDebito:'350',dietaVia:'SNE',
+  p6Integracoes:{viaUrinaria:'SVD',diureseHoras:'24',dispositivos:[
+   {...dispositivo('u','SVD'),data},
+   {...dispositivo('ng','Sonda nasogástrica','','350'),data,revisao:'Manter'},
+   {...dispositivo('ne','SNE'),data,revisao:'Manter'},
+   dispositivo('prev','SNG','','50','12','2026-11-30'),
+   dispositivo('dreno','Penrose','Direito','125','12'),
+  ]}}
+ for(const setor of ['UTI','Enfermaria'])for(const t of formatos(estado,setor)){
+  assert.equal((t.match(/DIURESE POR SVD, DÉBITO DE 850 ML EM 24 H/g)||[]).length,1)
+  assert.equal((t.match(/\bSVD\b/g)||[]).length,1)
+  assert.doesNotMatch(t,/\bSNG\b|\bSNE\b|nasogástrica|nasoenteral|28\/11\/2026|2026-11-28|350 ML/i)
+  assert.match(t,/DRENO PENROSE À DIREITA: DÉBITO DE 125 ML/i)
+  assert.match(t,/DIETA ENTERAL|# DIETA\n- ENTERAL/i)
+ }
+ const bundle=relatosClinicosBundleP6(estado,hoje+':Diurno').flatMap(sec=>sec.linhas).join(' ')
+ assert.match(bundle,/Sonda nasogástrica/i)
+ assert.match(bundle,/SNE/i)
+ assert.equal(estado.p6Integracoes.dispositivos[0].data,data)
+})
+
+test('distingue diurese zero, não medida, outra via e SVD já retirada',()=>{
+ const base={...createLeito(),svdSim:true,sngSim:true,sngDebito:'450'}
+ for(const t of formatos({...base,svdDebito:'0'})){
+  assert.match(t,/DIURESE POR SVD, DÉBITO DE 0 ML/)
+  assert.doesNotMatch(t,/SNG|450 ML/)
+ }
+ for(const t of formatos(base))assert.match(t,/DIURESE POR SVD, DÉBITO NÃO INFORMADO/)
+ for(const t of formatos({...base,p6Integracoes:{viaUrinaria:'Fralda'}}))assert.doesNotMatch(t,/DIURESE POR SVD/)
+ const retirado={...base,p6Integracoes:{viaUrinaria:'SVD',dispositivos:[dispositivo('u','SVD','','100','24',hoje)]}}
+ for(const t of formatos(retirado))assert.doesNotMatch(t,/DIURESE POR SVD|RETIRO SVD EM/)
+})
+
+test('o bloco do bundle preserva o registro original e respeita a ausência de intubação na evolução',()=>{
+ const chave=hoje+':Diurno'
+ const estado={...createLeito(),p6Integracoes:{revisaoSedacao:'Sem sedação / não se aplica'}}
+ assert.match(relatosClinicosBundleP6(estado,chave).flatMap(sec=>sec.linhas).join(' '),/sem sedação/i)
+ for(const t of formatos(estado))assert.doesNotMatch(t,/sem sedação|sem sedoanalgesia/i)
+ const ativa={...createLeito(),sedoSim:true,sedo:{propofol:{on:true,conc:'10',vazao:'6'}}}
+ for(const t of formatos(ativa))assert.match(t,/PROPOFOL/i)
+})

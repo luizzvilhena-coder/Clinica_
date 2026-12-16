@@ -13,11 +13,11 @@ export function alterarEliminacoesP6(s:LeitoState,alteracao:AlteracaoEliminacoes
  if(!du&&!ev)return s
  return {...s,...(du?{diureseEnfermariaP6:alteracao.diurese}:{}),...(ev?{evac:alteracao.evacuacoes==='presente'?'sim':alteracao.evacuacoes==='ausente'?'nao':'',confirmacoes:{...s.confirmacoes,evac:alteracao.evacuacoes!=='nao_registrada'}}:{})}
 }
-export function linhasEliminacoesP6(s:LeitoState){
+export function linhasEliminacoesP6(s:LeitoState,diureseDetalhada = ''){
  const {diurese,evacuacoes}=estadosEliminacoesP6(s)
  const aspecto=evacuacoes==='presente'&&s.evacAspecto?.trim()&&!/^(?:normal|normais)$/i.test(s.evacAspecto.trim())?' — '+s.evacAspecto.trim():''
- if(diurese==='presente'&&evacuacoes==='presente')return ['Funções de eliminações presentes'+(aspecto?'. Evacuações'+aspecto:'')]
- return ['Diurese '+({presente:'presente',ausente:'ausente',nao_registrada:'não registrada'}[diurese]),'Evacuações '+({presente:'presentes',ausente:'ausentes',nao_registrada:'não registradas'}[evacuacoes])+aspecto]
+ if(!diureseDetalhada&&diurese==='presente'&&evacuacoes==='presente')return ['Funções de eliminações presentes'+(aspecto?'. Evacuações'+aspecto:'')]
+ return [diureseDetalhada||'Diurese '+({presente:'presente',ausente:'ausente',nao_registrada:'não registrada'}[diurese]),'Evacuações '+({presente:'presentes',ausente:'ausentes',nao_registrada:'não registradas'}[evacuacoes])+aspecto]
 }
 export type EventoEliminacoesP6={numero:number;setor:string;identidade:string;alteracao:AlteracaoEliminacoesP6}
 export function aplicarEventoEliminacoesP6(s:LeitoState,evento:EventoEliminacoesP6,numero:number,setor:string){

@@ -1,19 +1,6 @@
-const fs=require('node:fs'),assert=require('node:assert/strict'),ts=require('typescript');
-function load(file,imports={}){
- const exports={};
- new Function('exports','require',ts.transpileModule(fs.readFileSync(file,'utf8'),{fileName:file,compilerOptions:{module:1,target:99,jsx:4}}).outputText)(exports,p=>imports[p]||{});
- return exports;
-}
-const escala=load('lib/escala-neurologica.ts');
-const gaso=load('lib/gasometria.ts');
-const labs=load('lib/lab-history.ts',{'./gasometria':gaso});
-const profilaxias=load('lib/profilaxias-prescricao.ts');
-const uti=load('lib/uti.ts',{'@/lib/lab-history':labs,'./preparos-infusao':{padraoInfusao:()=>({})},'./escala-neurologica':escala,'./profilaxias-prescricao':profilaxias});
-const stop=load('lib/stop-infusao.ts',{'./uti':uti});
-const evo=load('components/uti/evolucao-plantao.tsx',{'@/lib/uti':uti,'@/lib/lab-history':labs,'@/lib/escala-neurologica':escala});
-const docs=load('components/uti/documentos-evolucao-p6.tsx',{'@/lib/uti':uti,'./evolucao-plantao':evo,'@/lib/stop-infusao':stop,'./pendencias-alertas-p6':{pendenciasVisiveisP6:()=>[]}});
-const narrativa=load('lib/narrativa-evolucao-p6.ts');
-const resumo=load('components/uti/evolucao-completa-resumo.tsx',{'./documentos-evolucao-p6':docs,'./evolucao-plantao':evo,'@/lib/narrativa-evolucao-p6':narrativa});
+const assert=require('node:assert/strict'),load=require('./helpers/carregar-ts.cjs')();
+const uti=load('lib/uti'),stop=load('lib/stop-infusao');
+const docs=load('components/uti/documentos-evolucao-p6'),resumo=load('components/uti/evolucao-completa-resumo');
 let s={...uti.createLeito(),nomeCompleto:'PACIENTE DE TESTE',atbSim:true,atbs:[{nome:'Meropenem',data:'2026-11-20',conc:'',vazao:''}],atbPrevSim:true,atbsPrev:[{nome:'Ceftriaxona',data:'2026-11-16',fim:'2026-11-19',conc:'',vazao:''}],culturas:{Hemocultura:{on:true,data:'2026-11-21',detalhe:'E. coli',resultadoData:'2026-11-23',sensibilidade:'Sensível a meropenem'}},o2Sim:true,o2Interface:'iot',vmModo:'PCV',vmAcoplado:true,vmParametrosP6:{fio2:'40',peep:'8',pressaoInspiratoria:'18'},p6Problemas:[{id:'ativo',nome:'Problema registrado',detalhe:'Em investigação',status:'Ativo'},{id:'resolvido',nome:'Problema resolvido',detalhe:'',status:'Resolvido'}],probOverride:{febre:true},dvaSim:true,dva:{noradrenalina:{on:true,conc:'',vazao:''}},sedoSim:true,sedo:{propofol:{on:true,conc:'',vazao:''}}};
 s=stop.atualizarStopInfusao(s,'dva',true,'2026-11-25','15:40');
 s=stop.atualizarStopInfusao(s,'sedo',true,'2026-11-25','16:10');
@@ -25,7 +12,7 @@ assert.match(sec('ANTIBIÓTICOS ATUAIS:'),/MEROPENEM.*20\/11\/2026/);
 assert.match(sec('ANTIBIÓTICOS PRÉVIOS:'),/CEFTRIAXONA.*16\/11\/2026.*19\/11\/2026/);
 assert.match(sec('CULTURAS:'),/HEMOCULTURA.*21\/11\/2026.*23\/11\/2026.*E. COLI/);
 assert.match(sec('DROGAS VASOATIVAS:'),/STOP NORADRENALINA.*25\/11\/2026.*15:40/);
-assert.match(sec('SEDAÇÃO:'),/STOP PROPOFOL.*25\/11\/2026.*16:10/);
+assert.match(sec('SEDAÇÃO:'),/EM STOP DE SEDOANALGESIA DESDE 25\/11\/2026/);
 assert.match(sec('PARÂMETROS VENTILATÓRIOS:'),/VM.*PCV.*FIO2 40 %.*PEEP 8/);
 const nomes=secoes.map(x=>x.heading);
 assert.equal(nomes.indexOf('PARÂMETROS VENTILATÓRIOS:'),nomes.indexOf('PROFILAXIAS:')+1);
@@ -43,7 +30,7 @@ assert.match(docs.montarEvolucaoP6({...s,o2Sim:false,o2Interface:'Cateter Nasal'
 assert.match(docs.montarEvolucaoP6({...s,o2Sim:true,o2Interface:'Máscara',o2Litros:'2'},'2026-11-26','UTI').find(x=>x.heading==='PARÂMETROS VENTILATÓRIOS:').lines[0],/MÁSCARA A 2 L\/MIN/);
 const semHora=docs.montarEvolucaoP6({...s,dvaStopHora:undefined},'2026-11-26','UTI').find(x=>x.heading==='DROGAS VASOATIVAS:').lines.join();
 assert.match(semHora,/HORÁRIO NÃO INFORMADO/);assert.doesNotMatch(semHora,/15:40/);
-console.log('OK: ATB/culturas com datas, STOP com nomes/data/hora, suporte respiratório, problemas ativos na ordem e atualização idempotente sem apagar narrativa.');
+console.log('OK: ATB/culturas com datas, STOP de sedoanalgesia com data e de DVA com horário, suporte respiratório, problemas ativos na ordem e atualização idempotente sem apagar narrativa.');
 
 
 const historico={...s,labHistory:['2026-11-20','2026-11-21','2026-11-22','2026-11-23'].map((date,i)=>({date,text:'HB '+(8+i),values:{hb:String(8+i)}})),atbSim:false,atbPrevSim:false,confirmacoes:{...s.confirmacoes,atb:true,atbPrev:true}}

@@ -1,14 +1,6 @@
-const fs=require('node:fs'),assert=require('node:assert/strict'),ts=require('typescript');
-function load(file,imports={}){
- const exports={};
- new Function('exports','require',ts.transpileModule(fs.readFileSync(file,'utf8'),{fileName:file,compilerOptions:{module:1,target:99,jsx:4}}).outputText)(exports,p=>imports[p]||{});
- return exports;
-}
-const gaso=load('lib/gasometria.ts');
-const lab=load('lib/lab-history.ts',{'./gasometria':gaso});
-const escala=load('lib/escala-neurologica.ts');
-const uti=load('lib/uti.ts',{'@/lib/lab-history':lab,'./preparos-infusao':{padraoInfusao:()=>({})},'./escala-neurologica':escala});
-const {evolutionText}=load('components/uti/evolucao-plantao.tsx',{'@/lib/uti':uti,'@/lib/lab-history':lab,'@/lib/escala-neurologica':escala});
+const assert=require('node:assert/strict'),load=require('./helpers/carregar-ts.cjs')();
+const uti=load('lib/uti');
+const {evolutionText}=load('components/uti/evolucao-plantao');
 const base=()=>({...uti.createLeito(),estadoGeralP6:'grave',o2Sim:true,o2Interface:'Macro',o2Litros:'5',glasgowOcular:'4',glasgowVerbal:'2',glasgowMotora:'6',fc:'Normocárdico',pa:'Normotenso',temp:'38,9',tempStatus:'Febre',febreSim:true,dietaVia:'Zero',glicemia:'Euglicêmico',glicemiaValor:'144',evac:'nao'});
 const s={...base(),dvaSim:true,dva:{noradrenalina:{on:true,conc:'',vazao:''},vasopressina:{on:true,conc:'',vazao:''},adrenalina:{on:false,vazao:'2'}},labHistory:[
  {date:'2026-11-23',values:{creat:'2,3',ureia:'112',potassio:'6,1'},text:'CR 2,3 | UR 112 | K 6,1'},
@@ -38,5 +30,5 @@ assert.doesNotMatch(normal,/CREATININA ELEVADA|HIPONATREMIA|EXAMES SEM INTERPRET
 const repetido=evolutionText({...base(),labHistory:[{date:'2026-11-25',values:{},text:'CR 2,3 CR 4,6'}]},'2026-11-25');
 assert.equal((repetido.match(/CREATININA ELEVADA/g)||[]).length,1);assert.match(repetido,/4,6/);
 const sng=evolutionText({...base(),sngSim:true,sngDebito:'1200',sngAspecto:'fecaloide',sngImplante:'2026-11-25'},'2026-11-25');
-assert.match(sng,/REALIZADA PASSAGEM DE SNG COM DÉBITO DE 1200 ML DE CONTEÚDO FECALOIDE/);
+assert.doesNotMatch(sng,/SNG|FECALOIDE|1200 ML/);
 console.log('OK: modelo corrido, drogas ativas, quatro perfis térmicos, Glasgow, O2, SNG, última coleta sem duplicação e exames sem interpretação.');
