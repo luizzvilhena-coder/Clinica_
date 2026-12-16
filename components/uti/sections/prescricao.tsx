@@ -792,7 +792,7 @@ function PrescricaoConteudo({ s, set, update, confirmarSalvamento, hoje, hospita
   const evolucaoSalva=ultimaPrescricao?{texto:ultimaPrescricao.itens.join('\n'),data:ultimaPrescricao.salvoEm||ultimaPrescricao.data,profissional:ultimaPrescricao.profissional}:null
   const copiarEvolucao=async()=>{
     if(!evolucaoSalva)return
-    try{await navigator.clipboard.writeText(evolucaoSalva.texto);setAvisoEvolucao('Prescrição copiada.')}
+    try{await navigator.clipboard.writeText(evolucaoSalva.texto.toLocaleUpperCase('pt-BR'));setAvisoEvolucao('Prescrição copiada.')}
     catch{setAvisoEvolucao('Não foi possível copiar. Selecione o texto para copiar.')}
   }
   const [abaPrescricao,setAbaPrescricao]=useState<'atual'|'acrescimos'>('atual')

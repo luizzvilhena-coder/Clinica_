@@ -11,10 +11,10 @@ export function HistoricoTextosOriginais({s,update,registros,onDelete,onUse}:Pro
  const acao="inline-flex min-h-8 items-center justify-center rounded border px-2 py-1 text-xs font-semibold disabled:opacity-50"
  async function copiar(item:ImportacaoOriginalP6){
   try{
-   try{if(!navigator.clipboard?.writeText)throw Error();await navigator.clipboard.writeText(item.texto)}catch{
+   try{if(!navigator.clipboard?.writeText)throw Error();await navigator.clipboard.writeText(item.texto.toLocaleUpperCase('pt-BR'))}catch{
     const campo=document.createElement("textarea"),anterior=document.activeElement as HTMLElement|null
-    campo.value=item.texto;campo.style.cssText="position:fixed;left:0;top:0;opacity:0;font-size:16px";document.body.appendChild(campo)
-    try{campo.focus({preventScroll:true});campo.select();campo.setSelectionRange(0,item.texto.length);if(!document.execCommand("copy"))throw Error()}finally{campo.remove();anterior?.focus({preventScroll:true})}
+    campo.value=item.texto.toLocaleUpperCase('pt-BR');campo.style.cssText="position:fixed;left:0;top:0;opacity:0;font-size:16px";document.body.appendChild(campo)
+    try{campo.focus({preventScroll:true});campo.select();campo.setSelectionRange(0,campo.value.length);if(!document.execCommand("copy"))throw Error()}finally{campo.remove();anterior?.focus({preventScroll:true})}
    }
    setCopia({id:item.id,mensagem:"Texto completo copiado."})
   }catch{setCopia({id:item.id,mensagem:"Não foi possível copiar. Selecione o texto acima e copie."})}

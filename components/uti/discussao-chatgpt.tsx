@@ -57,7 +57,7 @@ export function DiscussaoChatgpt({s,abertoInicial=false,onSalvar,historico=[]}: 
   }
 
   async function copiar() {
-    if (resposta) await navigator.clipboard?.writeText(resposta)
+    if (resposta) await navigator.clipboard?.writeText(resposta.toLocaleUpperCase('pt-BR'))
   }
 
   return <section className="rounded-lg border border-sky-500/40 bg-card p-3">

@@ -39,5 +39,18 @@ export function mesclarAlteracoesLocais<T>(base:T,local:T,remoto:T,preferirRemot
   if(!(k in local))delete out[k]
   else out[k]=mesclarAlteracoesLocais(base[k],local[k],remoto[k],preferirRemoto)
  }
+ // Texto, data e base gerada pertencem à mesma versão. Duas edições do
+ // mesmo documento não podem formar um terceiro documento campo a campo.
+ if(objeto(local.evolucoesRecentesP6)&&objeto(remoto.evolucoesRecentesP6)){
+  for(const [autor,edicao] of Object.entries(local.evolucoesRecentesP6)){
+   const anterior=base.evolucoesRecentesP6?.[autor],salva=remoto.evolucoesRecentesP6[autor]
+   if(!objeto(edicao)||!objeto(salva)||salva.data!==edicao.data)continue
+   if(edicao.texto===salva.texto||salva.texto===anterior?.texto)continue
+   // O editor mantém o rascunho divergente para conferência local.
+   out.evolucoesRecentesP6={...out.evolucoesRecentesP6,[autor]:salva}
+   if(edicao.texto!==anterior?.texto&&local.evolucaoRascunhoP6!==base.evolucaoRascunhoP6)
+    out.evolucaoRascunhoP6=remoto.evolucaoRascunhoP6
+  }
+ }
  return out as T
 }

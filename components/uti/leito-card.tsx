@@ -402,8 +402,10 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
     stateRef.current=resultado.dados
     if(document.documentElement.dataset.p6ResumoPausado==='true'){
       // O editor da engrenagem recebe o estado do card, mesmo atrás do resumo.
-      // Atualizar somente o leito cujo laboratório ou paciente mudou.
-      if(mudouPaciente(anterior,resultado.dados)||!mesmoConteudo(anterior.labHistory,resultado.dados.labHistory)){
+      const mudouEvolucao=anterior.evolucaoRascunhoP6!==resultado.dados.evolucaoRascunhoP6||
+        !mesmoConteudo(anterior.evolucoesRecentesP6,resultado.dados.evolucoesRecentesP6)||
+        !mesmoConteudo(anterior.evolucaoAtualComparativaP6,resultado.dados.evolucaoAtualComparativaP6)
+      if(mudouEvolucao||mudouPaciente(anterior,resultado.dados)||!mesmoConteudo(anterior.labHistory,resultado.dados.labHistory)){
         setState(resultado.dados)
       }
       rascunhoIsoladoRef.current=true
@@ -411,7 +413,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
       snapshotIsoladoRef.current={salvoEm,modificado:resultado.pendente?Date.now():remote.updated_at?new Date(remote.updated_at).getTime():salvoEm||0}
       if(salvoEm!==null)saveLeito(numero,resultado.dados,salvoEm,setor)
       else removeLeito(numero,setor)
-      window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:resultado.dados,salvoEm}}))
+      window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:resultado.dados,salvoEm,forcarResumo:mudouEvolucao}}))
       return
     }
     setState(resultado.dados)
@@ -532,7 +534,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
         serverSnapshotRef.current=remoto
         readyRef.current=true
         let snapshot=stateRef.current
-        snapshot=atualizarEvolucaoConfirmadaP6(base||remoto,snapshot,chaveAutorEvolucaoP6(profissional),hoje,dados=>gerarBaseCardsEvolucaoP6(dados,hoje,setor,numero,hospital,!!premium))
+        snapshot=atualizarEvolucaoConfirmadaP6(remoto,snapshot,chaveAutorEvolucaoP6(profissional),hoje,dados=>gerarBaseCardsEvolucaoP6(dados,hoje,setor,numero,hospital,!!premium))
         if(snapshot!==stateRef.current){
           stateRef.current=snapshot
           if(document.documentElement.dataset.p6ResumoPausado==='true')rascunhoIsoladoRef.current=true
@@ -1071,7 +1073,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
       const recente=typeof d.textoCompleto==='string'?{id:stateRef.current.evolucoesRecentesP6?.[chaveAutor]?.id||crypto.randomUUID(),texto:d.textoCompleto,data:d.dataEvolucao||plantaoAtual().data,salvoEm:new Date().toISOString(),profissional:d.profissional||'Profissional não informado',baseGerada:d.baseGerada??stateRef.current.evolucoesRecentesP6?.[chaveAutor]?.baseGerada}:null
       const recentes=(atual:LeitoState)=>recente?{...(atual.evolucoesRecentesP6||{}),[chaveAutor]:recente}:atual.evolucoesRecentesP6
       const narrativa=narrativaEvolucaoP6(d.texto)
-      if(!d.salvar&&stateRef.current.evolucoesRecentesP6?.[chaveAutor]?.texto===d.textoCompleto&&(stateRef.current as LeitoState&{evolucaoRascunhoP6?:string}).evolucaoRascunhoP6===narrativa&&(!d.baseGerada||stateRef.current.evolucoesRecentesP6?.[chaveAutor]?.baseGerada===d.baseGerada)){d.concluir(true);return}
+      if(!dirtyRef.current&&!sendingRef.current&&readyRef.current&&!d.salvar&&stateRef.current.evolucoesRecentesP6?.[chaveAutor]?.texto===d.textoCompleto&&(stateRef.current as LeitoState&{evolucaoRascunhoP6?:string}).evolucaoRascunhoP6===narrativa&&(!d.baseGerada||stateRef.current.evolucoesRecentesP6?.[chaveAutor]?.baseGerada===d.baseGerada)){d.concluir(true);return}
       if(!d.salvar&&!limpandoRef.current&&document.documentElement.dataset.p6ResumoPausado==='true'){
         // Checkpoint recuperável, sem setState e sem recalcular o painel.
         const agora=Date.now()

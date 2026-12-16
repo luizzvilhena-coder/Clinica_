@@ -27,7 +27,7 @@ export function HistoricoPrescricaoPorDataP6({s,onReplicar,onAdicionarAcrescimos
      {aberto&&<>
       <ol className="mt-2 list-decimal space-y-1 pl-5">{r.itens.map((texto,i)=><li key={i} className="whitespace-pre-wrap">{texto}</li>)}</ol>
       <div className="mt-2 flex flex-wrap justify-end gap-2">
-       <button type="button" className="rounded border px-3 py-2 font-semibold" onClick={async()=>{try{await navigator.clipboard.writeText(r.itens.join('\n'));setAviso('Prescrição copiada.')}catch{setAviso('Não foi possível copiar a prescrição.')}}}>Copiar</button>
+       <button type="button" className="rounded border px-3 py-2 font-semibold" onClick={async()=>{try{await navigator.clipboard.writeText(r.itens.join('\n').toLocaleUpperCase('pt-BR'));setAviso('Prescrição copiada.')}catch{setAviso('Não foi possível copiar a prescrição.')}}}>Copiar</button>
        <button type="button" className="rounded border px-3 py-2 font-semibold" onClick={()=>onReplicar(r)}>Replicar esta prescrição</button>
       </div>
      </>}

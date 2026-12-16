@@ -23,7 +23,7 @@ export function DetalhePediatrico({protocolo:p,regimesPediatricos=[]}:{protocolo
 export function DetalheConduta({protocolo:p}:{protocolo:ProtocoloConduta}){
   const [copia,setCopia]=useState('')
   async function copiar(){
-    try{await navigator.clipboard.writeText(textoConduta(p));setCopia('Referência copiada para revisão médica.')}
+    try{await navigator.clipboard.writeText(textoConduta(p).toLocaleUpperCase('pt-BR'));setCopia('Referência copiada para revisão médica.')}
     catch{setCopia('A cópia não foi permitida. Selecione o texto do protocolo e copie pelo navegador.')}
   }
   return <article className="min-w-0 space-y-3 rounded-lg border bg-background p-3" aria-label={p.titulo}>

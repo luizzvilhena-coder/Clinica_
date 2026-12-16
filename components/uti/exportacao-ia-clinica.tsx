@@ -64,10 +64,10 @@ export function ExportacaoIaClinica({s,abertoInicial=false}: {s:LeitoState;abert
   const texto=textoEditado??textoBase
   const copiar=async()=>{
     try {
-      await navigator.clipboard.writeText(texto)
+      await navigator.clipboard.writeText(texto.toLocaleUpperCase('pt-BR'))
     } catch {
       const area=document.createElement('textarea')
-      area.value=texto; area.setAttribute('readonly',''); area.style.position='fixed'; area.style.opacity='0'
+      area.value=texto.toLocaleUpperCase('pt-BR'); area.setAttribute('readonly',''); area.style.position='fixed'; area.style.opacity='0'
       document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove()
     }
   }

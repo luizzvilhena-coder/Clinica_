@@ -1,6 +1,6 @@
 'use client'
 import {useEffect} from 'react'
-import {textoEmMaiusculas} from '@/lib/texto-maiusculo'
+import {textoEmMaiusculas,copiarSelecaoMaiusculaP6} from '@/lib/texto-maiusculo'
 
 export function TextoMaiusculoAutomaticoP6() {
   useEffect(()=>{
@@ -42,11 +42,13 @@ export function TextoMaiusculoAutomaticoP6() {
       const alvo=campo(event.target)
       if(alvo&&/\s$/.test(alvo.value.slice(0,alvo.selectionStart??alvo.value.length)))transformar(alvo,true)
     }
+    document.addEventListener('copy',copiarSelecaoMaiusculaP6)
     document.addEventListener('input',aoDigitar,true)
     document.addEventListener('keydown',aoEnter)
     document.addEventListener('compositionstart',iniciar)
     document.addEventListener('compositionend',terminar)
     return()=>{
+      document.removeEventListener('copy',copiarSelecaoMaiusculaP6)
       document.removeEventListener('input',aoDigitar,true)
       document.removeEventListener('keydown',aoEnter)
       document.removeEventListener('compositionstart',iniciar)

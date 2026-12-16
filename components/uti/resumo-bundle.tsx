@@ -77,7 +77,7 @@ function ConteudoResumoBundle({s,leito,leitos,setor,chave,onLeito,onClose,zoom,o
  const relatos=s?relatosClinicosBundleP6(s,chave):[]
  const narrativas=new Map(relatos.map(r=>[r.id,r.linhas]))
  const data=chave.split(':')[0].split('-').reverse().join('/'),turno=chave.split(':').slice(1).join(':')
- const copiar=async()=>{if(!s)return;try{await navigator.clipboard.writeText(`LEITO ${rotuloLeitoP6(setor,leito)}${s.iniciais?' — '+s.iniciais:''}\nREVISÃO DO BUNDLE — ${data} · ${turno}\n\n`+relatos.filter(r=>r.linhas.length).map(r=>'# '+r.titulo+'\n'+r.linhas.join(' ')).join('\n\n'));setCopia('Copiado')}catch{setCopia('Falha ao copiar')}}
+ const copiar=async()=>{if(!s)return;try{await navigator.clipboard.writeText((`LEITO ${rotuloLeitoP6(setor,leito)}${s.iniciais?' — '+s.iniciais:''}\nREVISÃO DO BUNDLE — ${data} · ${turno}\n\n`+relatos.filter(r=>r.linhas.length).map(r=>'# '+r.titulo+'\n'+r.linhas.join(' ')).join('\n\n')).toLocaleUpperCase('pt-BR'));setCopia('Copiado')}catch{setCopia('Falha ao copiar')}}
  return <div data-p6-resumo-bundle={!embutido||undefined} className={embutido?"p6-bundle-resumo-embutido":"p6-bundle-resumo-fundo"} onClick={e=>{if(e.target===e.currentTarget)onClose()}}>
  <div ref={painel} tabIndex={-1} role={embutido?"region":"dialog"} aria-modal={embutido?undefined:true} aria-label="Revisão do bundle" className="p6-bundle-resumo-painel">
   {!embutido&&<CabecalhoResumo identidade={'LEITO '+rotuloLeitoP6(setor,leito)+((s?.nomeCompleto||s?.iniciais)?' — '+(s.nomeCompleto||s.iniciais):'')} diagnostico={s?.diag} zoom={zoom} onZoom={onZoom} padrao={padrao} area="bundle" onClose={onClose} acoes={<button type="button" className="p6-bundle-copiar" disabled={!s} onClick={()=>void copiar()}>{copia||'Copiar'}</button>}/>}

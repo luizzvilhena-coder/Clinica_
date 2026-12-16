@@ -27,7 +27,7 @@ export function prepararCondutasPorColunas(texto:string){
  return {quantidade:condutas.length,texto:tsv,html,celulas}
 }
 export async function copiarCondutasPorColunas(texto:string,informarFormato?:(formatado:boolean)=>void){
- const copia=prepararCondutasPorColunas(texto)
+ const copia=prepararCondutasPorColunas(texto.toLocaleUpperCase('pt-BR'))
  if(!copia.quantidade)return 0
  if(typeof ClipboardItem!=='undefined'&&navigator.clipboard?.write){
   try{
