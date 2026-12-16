@@ -1,13 +1,13 @@
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript'),{PDFDocument}=require('pdf-lib');
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{PDFDocument}=require('pdf-lib');
 const root=path.resolve(__dirname,'..'),modelos=require('../lib/documentos-adicionados-p6.json');
-const m={exports:{}};
-new Function('module','exports','require',ts.transpileModule(fs.readFileSync(path.join(root,'lib/pdf-documentos-adicionados-p6.ts'),'utf8'),{compilerOptions:{module:1,target:99,esModuleInterop:true}}).outputText)(m,m.exports,p=>p.startsWith('.')?require(path.resolve(root,'lib',p)):require(p));
+const load=require('./helpers/carregar-ts.cjs')()
+const {preencherDocumentoAdicionadoP6}=load('lib/pdf-documentos-adicionados-p6')
 for(const[id,modelo]of Object.entries(modelos))test(id+': preserva campos editáveis e opções nativas',async()=>{
  const bytes=fs.readFileSync(path.join(root,'public',modelo.pdf));
- const vazio=await PDFDocument.load(await m.exports.preencherDocumentoAdicionadoP6(bytes,id,{}));
+ const vazio=await PDFDocument.load(await preencherDocumentoAdicionadoP6(bytes,id,{}));
  for(const f of modelo.fields){const field=vazio.getForm().getField(f.name);if(f.kind==='radio')assert.equal(field.getSelected(),undefined);if(f.kind==='check')assert.equal(field.isChecked(),false);}
  const valores=Object.fromEntries(modelo.fields.map(f=>[f.name,f.kind==='text'?'1':f.options[0]||'Yes']));
- const original=await PDFDocument.load(bytes),pdf=await PDFDocument.load(await m.exports.preencherDocumentoAdicionadoP6(bytes,id,valores));
+ const original=await PDFDocument.load(bytes),pdf=await PDFDocument.load(await preencherDocumentoAdicionadoP6(bytes,id,valores));
  assert.equal(pdf.getForm().getFields().length,original.getForm().getFields().length);
  for(const f of modelo.fields){
   const field=pdf.getForm().getField(f.name);
@@ -18,9 +18,7 @@ for(const[id,modelo]of Object.entries(modelos))test(id+': preserva campos editá
   else assert.equal(field.isChecked(),true);
  }
 });
-const dadosModule={exports:{}};
-new Function('module','exports',ts.transpileModule(fs.readFileSync(path.join(root,'lib/documentos-adicionados-p6.ts'),'utf8'),{compilerOptions:{module:1,target:99}}).outputText)(dadosModule,dadosModule.exports);
-const {dadosDocumentoAdicionadoP6,alterarValorDocumentoP6}=dadosModule.exports;
+const {dadosDocumentoAdicionadoP6,alterarValorDocumentoP6}=load('lib/documentos-adicionados-p6')
 test('preenche identificação e conselho sem escolher esquema clínico',()=>{
  const s={nomeCompleto:'PACIENTE TESTE',prontuario:'123456.7',idade:'50',peso:'70',cartaoSus:'123456789012345',nomeMae:'MAE TESTE',sexo:'Feminino'},auto={notificacao:'06/12/2026',nascimento:'01/01/1976',cnes:'1234567',unidade:'HOSPITAL TESTE'};
  const np=dadosDocumentoAdicionadoP6('parenteral',s,3,'Enfermaria','MEDICO TESTE — CRM PA 1234',auto);
@@ -36,7 +34,6 @@ test('trocar via, formulação ou esquema remove a marcação anterior',()=>{
 for(const[id,modelo]of Object.entries(modelos))test(id+': todos os campos têm posição na ficha',()=>{for(const f of modelo.fields){const p=modelo.pages[f.page];assert.ok(p);assert.ok(f.w>0&&f.h>0);assert.ok(f.x>=0&&f.y>=0&&f.x+f.w<=p.w+.01&&f.y+f.h<=p.h+.01,f.name);}});
 
 test('a ficha de NPT escolhida determina a prévia e o PDF em qualquer local de plantão',()=>{
- const load=require('./helpers/carregar-ts.cjs')()
  const {DocumentosAdicionadosP6}=load('components/uti/documentos-adicionados-p6')
  const {HOSPITAIS_DOCUMENTOS}=load('lib/hospitais-documentos-p6')
  const {createLeito}=load('lib/uti')

@@ -91,6 +91,8 @@ export function textoDietaCompacto(texto:string){
  const direto=texto.trim().replace(/^Dieta\s*:\s*/i,'Dieta ')
  const parenteral=direto.match(/^Dieta\s+(?:via\s+)?(?:parenteral(?:\s+(?:central|perif[eé]rica))?|NPT)\b/i)
  if(parenteral){
+  // Manter a identificação da bolsa industrializada também no texto impresso.
+  if(/\bKabiven\s+1\.?026\s*mL\b/i.test(direto))return direto
   const vazao=direto.match(/\b(\d+(?:[.,]\d+)?)\s*mL\s*\/\s*h(?:ora)?\b/i)?.[1]
   return parenteral[0]+(vazao?', '+vazao+' mL/h':'')
  }

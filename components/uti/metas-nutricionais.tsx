@@ -1,6 +1,8 @@
 'use client'
 import {OutrasCalorias} from './outras-calorias'
 import {GuiaDietas} from './guia-dietas'
+import {KABIVEN_1026} from '@/lib/kabiven-1026-p6'
+import {ComposicaoKabivenP6} from './kabiven-1026-p6'
 import {RevisaoNptPrescricaoP6} from './npt-prescricao-p6'
 import {viaNptPrescricaoP6} from '@/lib/npt-prescricao-p6'
 import {CARACTERISTICAS_DIETA,filtrarEnteral} from '@/lib/caracteristicas-dieta'
@@ -51,6 +53,7 @@ export function MetasNutricionais({s,dados,dado}:Props){
   {info.motivo&&<p className="text-[11px] text-amber-800 dark:text-amber-200">{info.motivo}</p>}
   {info.kcal!==null&&<p className="text-xs font-semibold">{br(info.kcal)} kcal/dia · {info.proteina!==null?br(info.proteina)+' g de proteína/dia':'proteína não quantificada'}</p>}
   {f&&<details className="text-[11px]"><summary>Composição, fonte e cálculo para meta</summary><div className="mt-1 space-y-1"><p>{f.kcalMl.toLocaleString('pt-BR',{maximumFractionDigits:4})} kcal/mL · {br(f.proteinaGL)} g/L. {f.edicao}.</p>{f.mercado&&<p>{f.mercado}. Selecionar somente se o rótulo local corresponder.</p>}{f.tipo==='2 em 1'&&<p>Sem lipídios: não representa nutrição parenteral completa. Não adicionar calorias de lipídio sem registrar a oferta separadamente.</p>}
+  {f.id===KABIVEN_1026.id&&<ComposicaoKabivenP6/>}
   {r.energiaCompleta&&alvo.vet!==null&&numeroNutri(o.horas)>0&&numeroNutri(o.horas)<=24&&<p>Para completar o VET com esta fórmula, mantendo as outras ofertas: {br(Math.max(0,alvo.vet-(r.kcal-(info.kcal||0)))/f.kcalMl)} mL/dia · {br(Math.max(0,alvo.vet-(r.kcal-(info.kcal||0)))/f.kcalMl/numeroNutri(o.horas))} mL/h. Cálculo teórico, sem alterar prescrição.</p>}
   {f.maxMlKgH&&alvo.peso>0&&info.volume!==null&&numeroNutri(o.horas)>0&&info.volume/numeroNutri(o.horas)>f.maxMlKgH*alvo.peso&&<p className="font-bold">Vazão excede o limite da bula ({f.maxMlKgH} mL/kg/h); rever a oferta.</p>}{f.maxMlKgDia&&alvo.peso>0&&info.volume!==null&&info.volume>f.maxMlKgDia*alvo.peso&&<p className="font-bold">Volume excede o limite diário da bula ({f.maxMlKgDia} mL/kg/dia).</p>}
   <a className="underline" href={f.fonte} target="_blank" rel="noreferrer">Abrir ficha do fabricante</a></div></details>}

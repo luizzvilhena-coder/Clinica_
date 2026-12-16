@@ -1,3 +1,5 @@
+import {KABIVEN_1026 as kabiven} from './kabiven-1026-p6'
+
 export type FormulaNutricional={id:string;nome:string;via:'enteral'|'oral'|'parenteral';tipo:string;kcalMl:number;proteinaGL:number;volumes:number[];fonte:string;edicao:string;acesso?:'central'|'periferico';mercado?:string;maxMlKgH?:number;maxMlKgDia?:number;semEletrolitosAdicionados?:boolean}
 const danone='https://danonenutricia.com.br/produtos/details/'
 const guiaDanone='https://www.danonehealthacademy.com.br/content/dam/sn/local/bra/academia/material-cientifico/institucional/guia-produtos-hospitalar/guia-produtos-adultos-hospitalar-2024.pdf'
@@ -33,6 +35,7 @@ export const FORMULAS_NUTRICIONAIS:FormulaNutricional[]=[
  oral('nutridrink-protein','NUTRIDRINK PROTEIN LÍQUIDO',1.5,92,200,guiaDanone),
  oral('nutridrink-compact','NUTRIDRINK COMPACT PROTEIN — BAUNILHA (guia 2024)',2.41,150,125,guiaDanone),
  oral('fresubin-drink','FRESUBIN 2 KCAL FIBRE DRINK — CHOCOLATE',2,100,200,'https://www.fresubin.com/br/product/fresubin-2-kcal-fibre-drink'),
+ pn(kabiven.id,kabiven.nome,kabiven.volume,kabiven.kcal,kabiven.proteina,kabiven.fonte,'central',{maxMlKgH:kabiven.maxMlKgH,maxMlKgDia:kabiven.maxMlKgDia}),
  ...[[986,1100],[1477,1600],[1970,2200],[2463,2700]].map(([v,k])=>pn('smof-'+v,'SMOFKABIVEN '+v+' ML',v,k,51*v/1000,smof,'central',{maxMlKgH:2,maxMlKgDia:35})),
  ...[[1206,800],[1448,1000],[1904,1300]].map(([v,k])=>pn('smof-peri-'+v,'SMOFKABIVEN PERIPHERAL '+v+' ML',v,k,32*v/1000,smof,'periferico',{maxMlKgH:3,maxMlKgDia:40})),
  ...[[506,450],[1012,900],[1518,1350],[2025,1800],[2531,2250]].map(([v,k])=>pn('smof-extra-'+v,'SMOFKABIVEN EXTRA NITROGEN '+v+' ML',v,k,65.5*v/1000,smof,'central',{maxMlKgH:1.5,maxMlKgDia:31})),

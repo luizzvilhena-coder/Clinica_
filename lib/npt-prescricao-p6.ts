@@ -1,10 +1,11 @@
 import {calcularAporteParenteralP6,volumesEtapasParenteralP6} from './aporte-parenteral-p6'
 import modelos from './documentos-adicionados-p6.json'
-import {aplicarPadraoParenteralP6,PADROES_PARENTERAL_P6,type PadraoParenteralP6} from './padroes-parenteral-p6'
+import {aplicarPadraoParenteralP6,PADROES_PARENTERAL_P6,type ComposicaoParenteralP6} from './padroes-parenteral-p6'
+import {KABIVEN_1026} from './kabiven-1026-p6'
 import {identidadeCondutas} from './identidade-condutas'
 import type {LeitoState} from './uti'
 
-export type TipoNptPrescricaoP6=PadraoParenteralP6|'individual'
+export type TipoNptPrescricaoP6=ComposicaoParenteralP6
 export type NptPrescricaoP6={pacienteChave:string;tipo:TipoNptPrescricaoP6;componentes:Record<string,string>}
 export const CAMPOS_NPT_PRESCRICAO_P6=[
  ...modelos.parenteral.fields.filter(({name})=>name.startsWith('np-')||name.startsWith('volumeTotal-')||name==='bolsasDia'),
@@ -14,7 +15,8 @@ export const CAMPOS_NPT_PRESCRICAO_P6=[
  }))),
  ...[1,2].map(etapa=>({name:`np-oligo5ml-${etapa}`,label:`Oligoelementos com selênio (Zn, Cu, Mn, Cr, Se) — ${etapa}ª etapa (mL)`})),
 ]
-export const TIPOS_NPT_PRESCRICAO_P6=[...PADROES_PARENTERAL_P6,{id:'individual',nome:'Composição individual'}] as const
+export const TIPOS_NPT_PRESCRICAO_P6=[...PADROES_PARENTERAL_P6,KABIVEN_1026,{id:'individual',nome:'Composição individual'}] as const
+export const viaCentralNptP6=(via:string)=>/\bcentral\b/i.test(via)&&!/perif/i.test(via)
 export const viaNptPrescricaoP6=(via:string)=>/\b(?:parenteral|npt)\b/i.test(via||'')
 
 export function limparNptPorMudancaDeViaP6(viaAnterior:string,novaVia:string):Partial<LeitoState>{
@@ -31,6 +33,7 @@ export function lerNptPrescricaoP6(s:LeitoState){
 export function selecionarTipoNptPrescricaoP6(s:LeitoState,tipo:TipoNptPrescricaoP6):NptPrescricaoP6{
  const atual=lerNptPrescricaoP6(s)
  if(atual?.tipo===tipo)return atual
+ if(tipo===KABIVEN_1026.id)return {pacienteChave:identidadeCondutas(0,'',s),tipo,componentes:{}}
  // O padrão é apenas um preenchimento de referência; trocar de padrão não
  // reaproveita volumes ou densidades personalizadas da composição anterior.
  const proximo=tipo==='individual'?atual?.componentes||{}:aplicarPadraoParenteralP6({},tipo,CAMPOS_NPT_PRESCRICAO_P6.map(f=>f.name))
@@ -39,7 +42,9 @@ export function selecionarTipoNptPrescricaoP6(s:LeitoState,tipo:TipoNptPrescrica
 }
 
 export function valoresNptPrescricaoP6(s:LeitoState):Record<string,string>{
- const valores={...lerNptPrescricaoP6(s)?.componentes,gotejamento:s.dietaVazao||''} as Record<string,string>
+ const npt=lerNptPrescricaoP6(s)
+ if(npt?.tipo===KABIVEN_1026.id)return {padraoParenteral:npt.tipo,gotejamento:s.dietaVazao||'',viaPeriferica:viaCentralNptP6(s.dietaVia)?'':'Yes'}
+ const valores={...npt?.componentes,gotejamento:s.dietaVazao||''} as Record<string,string>
  for(const v of volumesEtapasParenteralP6(valores,CAMPOS_NPT_PRESCRICAO_P6)){
   if(!valores[`volumeTotal-${v.etapa}`]?.trim()&&v.preenchido&&!v.incompleto&&!v.erro)valores[`volumeTotal-${v.etapa}`]=String(v.soma).replace('.',',')
  }
@@ -47,6 +52,7 @@ export function valoresNptPrescricaoP6(s:LeitoState):Record<string,string>{
 }
 
 export function alterarComponenteNptP6(npt:NptPrescricaoP6,name:string,value:string):NptPrescricaoP6{
+ if(npt.tipo===KABIVEN_1026.id)return npt
  const componentes={...npt.componentes,[name]:value}
  const etapa=/^np-oligo5ml-([12])$/.exec(name)?.[1]
  // Registros antigos eram em ampolas. Só o preenchimento explícito em mL os substitui.

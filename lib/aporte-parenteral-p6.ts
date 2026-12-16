@@ -1,3 +1,5 @@
+import {KABIVEN_1026} from './kabiven-1026-p6'
+
 const kcalPorGramaGlicose = 3.4
 const kcalPorGramaAminoacidos = 4
 const horasPorDia = 24
@@ -47,6 +49,12 @@ export function volumesEtapasParenteralP6(valores:Record<string,string>,campos:r
 }
 
 export function calcularAporteParenteralP6(valores: Record<string, string>, campos: readonly CampoParenteralP6[]): AporteParenteralP6 {
+  if (valores.padraoParenteral === KABIVEN_1026.id) {
+    if (valores.viaPeriferica) return {aviso: 'Kabiven 1026 mL requer via central.'}
+    // Usar a energia declarada pelo fabricante, sem reconstruir uma mistura manipulada.
+    const {volume, kcal, proteina} = KABIVEN_1026
+    return resumirEtapas(valores, [{volume, kcal, proteina}])
+  }
   const etapasPreenchidas = [1, 2].filter(etapa => (valores[`volumeTotal-${etapa}`]?.trim() && lerDecimal(valores[`volumeTotal-${etapa}`]) !== 0) ||
     campos.some(({name}) => name.startsWith('np-') && name.endsWith(`-${etapa}`) && valores[name]?.trim() && lerDecimal(valores[name]) !== 0),
   )
@@ -100,6 +108,10 @@ export function calcularAporteParenteralP6(valores: Record<string, string>, camp
     etapas.push({volume, kcal, proteina})
   }
 
+  return resumirEtapas(valores, etapas, volumeEstimado, componentesDesconhecidos)
+}
+
+function resumirEtapas(valores: Record<string,string>, etapas: Aporte[], volumeEstimado=false, componentesDesconhecidos=false): AporteParenteralP6 {
   const total = {volume: 0, kcal: 0, proteina: 0}
   for (const etapa of etapas) {
     total.volume += etapa.volume
@@ -111,9 +123,11 @@ export function calcularAporteParenteralP6(valores: Record<string, string>, camp
   if (!valores.gotejamento?.trim()) {
     return {...resultado, motivoDia: 'Preencha a velocidade de infusão (mL/h) na ficha para ver a estimativa em 24 h.'}
   }
-  const velocidade = lerDecimal(valores.gotejamento)
+  const kabiven = valores.padraoParenteral === KABIVEN_1026.id
+  const velocidade = lerDecimal(valores.gotejamento, !kabiven)
   if (!Number.isFinite(velocidade)) return {...resultado, motivoDia: 'Confira a velocidade de infusão (mL/h).'}
   if (valores.bolsasDia?.trim() && lerDecimal(valores.bolsasDia) !== etapas.length) {
+    if (kabiven) return {...resultado, motivoDia: 'A estimativa desta apresentação considera uma única bolsa. Confira o número de bolsas por dia.'}
     return {...resultado, motivoDia: 'Para estimar 24 h, confira se o número de bolsas/dia corresponde às etapas preenchidas.'}
   }
 

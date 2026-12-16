@@ -1,6 +1,6 @@
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript'),{PDFDocument}=require('pdf-lib');
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{PDFDocument}=require('pdf-lib');
 const root=path.resolve(__dirname,'..'),meta=require('../lib/documentos-adicionados-p6.json');
-function load(file){const m={exports:{}};new Function('module','exports','require',ts.transpileModule(fs.readFileSync(path.join(root,file),'utf8'),{compilerOptions:{module:1,target:99,esModuleInterop:true}}).outputText)(m,m.exports,p=>p.startsWith('.')?require(path.resolve(root,'lib',p)):require(p));return m.exports}
+const load=require('./helpers/carregar-ts.cjs')()
 const {aplicarPadraoParenteralP6}=load('lib/padroes-parenteral-p6.ts'),{preencherDocumentoAdicionadoP6}=load('lib/pdf-documentos-adicionados-p6.ts'),campos=meta.parenteral.fields.map(f=>f.name);
 const {calcularAporteParenteralP6}=load('lib/aporte-parenteral-p6.ts');
 // Valores das quatro colunas da tabela anterior, na ordem: AA10, G50, G10, G5, lip20, insulina.

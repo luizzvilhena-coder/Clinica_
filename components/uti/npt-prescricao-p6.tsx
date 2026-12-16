@@ -1,8 +1,9 @@
 'use client'
 import {useState} from 'react'
 import {AporteParenteralP6} from './aporte-parenteral-p6'
+import {KABIVEN_1026} from '@/lib/kabiven-1026-p6'
 import {volumesEtapasParenteralP6} from '@/lib/aporte-parenteral-p6'
-import {CAMPOS_NPT_PRESCRICAO_P6,TIPOS_NPT_PRESCRICAO_P6,lerNptPrescricaoP6,selecionarTipoNptPrescricaoP6,valoresNptPrescricaoP6,alterarComponenteNptP6,type NptPrescricaoP6 as ComposicaoNpt} from '@/lib/npt-prescricao-p6'
+import {CAMPOS_NPT_PRESCRICAO_P6,TIPOS_NPT_PRESCRICAO_P6,lerNptPrescricaoP6,selecionarTipoNptPrescricaoP6,valoresNptPrescricaoP6,alterarComponenteNptP6,viaCentralNptP6,type NptPrescricaoP6 as ComposicaoNpt} from '@/lib/npt-prescricao-p6'
 import type {LeitoState} from '@/lib/uti'
 
 const macros=/^np-(?:amino10|glicose5|glicose10|glicose50|lip10|lip20|tcm10|tcm20)-[12]$/
@@ -15,12 +16,15 @@ const formato=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:6})
 
 export function NptPrescricaoP6({s,set}:{s:LeitoState;set:(v:Partial<LeitoState>)=>void}){
  const npt=lerNptPrescricaoP6(s)
+ const kabiven=npt?.tipo===KABIVEN_1026.id
+ const opcoes=TIPOS_NPT_PRESCRICAO_P6.filter(t=>t.id!==KABIVEN_1026.id||viaCentralNptP6(s.dietaVia)||kabiven)
  return <section className="p6-npt-composicao col-span-2 min-w-0 space-y-2 rounded-md border p-2 text-xs normal-case" aria-label="Composição da NPT">
   <label className="block font-semibold">Tipo de NPT<select className={campo} value={npt?.tipo||''} onChange={e=>{
-   const tipo=TIPOS_NPT_PRESCRICAO_P6.find(t=>t.id===e.target.value)?.id
-   set({dietaNptP6:tipo?selecionarTipoNptPrescricaoP6(s,tipo):undefined})
-  }}><option value="">Selecionar tipo</option>{TIPOS_NPT_PRESCRICAO_P6.map(t=><option value={t.id} key={t.id}>{t.nome}</option>)}</select></label>
-  {npt&&<ComposicaoNptP6 key={npt.pacienteChave+':'+npt.tipo} npt={npt} s={s} set={set}/>}
+   const tipo=opcoes.find(t=>t.id===e.target.value)?.id
+   const trocarBolsa=kabiven||!!npt&&tipo===KABIVEN_1026.id
+   set({dietaNptP6:tipo?selecionarTipoNptPrescricaoP6(s,tipo):undefined,...(trocarBolsa?{dietaVazao:''}:{})})
+  }}><option value="">Selecionar tipo</option>{opcoes.map(t=><option value={t.id} key={t.id}>{t.nome}</option>)}</select></label>
+  {kabiven?<AporteParenteralP6 valores={valoresNptPrescricaoP6(s)} campos={CAMPOS_NPT_PRESCRICAO_P6}/>:npt&&<ComposicaoNptP6 key={npt.pacienteChave+':'+npt.tipo} npt={npt} s={s} set={set}/>}
  </section>
 }
 
