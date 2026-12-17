@@ -22,6 +22,9 @@ export function aplicarPadraoParenteralP6(valores:Record<string,string>,padrao:C
  const proximo:Record<string,string>={...sairDaKabivenP6(valores),padraoParenteral:padrao}
  if(!padrao||padrao==='individual'){proximo.referenciaPadrao=padrao?'Composição individual.':proximo.referenciaPadrao||'';return proximo}
  const volumes=VOLUMES_PARENTERAL_P6[padrao]
+ proximo.volumeFinal=''
+ proximo.bolsasDia=''
+ for(const campo of Object.keys(proximo))if(campo.startsWith('npt-kcal-'))delete proximo[campo]
  for(const campo of campos)if(campo.startsWith('np-')||campo.startsWith('volumeTotal-')||campo==='outrosDescricao')proximo[campo]=''
  for(const [item,etapas]of Object.entries(volumes))for(const [i,volume]of etapas.entries())proximo['np-'+item+'-'+(i+1)]=volume
  proximo.referenciaPadrao='Referência: '+PADROES_PARENTERAL_P6.find(p=>p.id===padrao)!.nome+'. Conferir complexo B, vitamina C e oligoelementos.'

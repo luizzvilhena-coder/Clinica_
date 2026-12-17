@@ -14,9 +14,11 @@ export const EMULSOES_PARENTERAL_P6 = [
 export type CampoParenteralP6 = {name: string; label: string}
 type Aporte = {volume: number; kcal: number; proteina: number}
 type AporteParenteralP6 = {
+  etapas?: (Aporte & {etapa:number})[]
   total?: Aporte
   dia?: Aporte
   aviso?: string
+  volumeDivergente?: boolean
   motivoDia?: string
   volumeEstimado?: boolean
   componentesDesconhecidos?: boolean
@@ -53,14 +55,14 @@ export function calcularAporteParenteralP6(valores: Record<string, string>, camp
     if (valores.viaPeriferica) return {aviso: 'Kabiven 1026 mL requer via central.'}
     // Usar a energia declarada pelo fabricante, sem reconstruir uma mistura manipulada.
     const {volume, kcal, proteina} = KABIVEN_1026
-    return resumirEtapas(valores, [{volume, kcal, proteina}])
+    return resumirEtapas(valores, [{volume, kcal, proteina, etapa:1}])
   }
   const etapasPreenchidas = [1, 2].filter(etapa => (valores[`volumeTotal-${etapa}`]?.trim() && lerDecimal(valores[`volumeTotal-${etapa}`]) !== 0) ||
     campos.some(({name}) => name.startsWith('np-') && name.endsWith(`-${etapa}`) && valores[name]?.trim() && lerDecimal(valores[name]) !== 0),
   )
   if (!etapasPreenchidas.length) return {aviso: 'Preencha os componentes da NPT para calcular o aporte.'}
 
-  const etapas: Aporte[] = []
+  const etapas: (Aporte & {etapa:number})[] = []
   let volumeEstimado = false
   let componentesDesconhecidos = false
 
@@ -105,13 +107,20 @@ export function calcularAporteParenteralP6(valores: Record<string, string>, camp
       kcal += quantidade * densidade
     }
     componentesDesconhecidos ||= !!componentes.outros
-    etapas.push({volume, kcal, proteina})
+    etapas.push({volume, kcal, proteina, etapa})
   }
 
+  if (valores.volumeFinal?.trim()) {
+    const final = lerDecimal(valores.volumeFinal)
+    const soma = etapas.reduce((s,e)=>s+e.volume,0)
+    if (!Number.isFinite(final) || Math.abs(final-soma)>0.01) {
+      return {volumeDivergente:true,aviso:'O volume final difere da soma das etapas ('+soma.toLocaleString('pt-BR')+' mL). Confira os campos ou apague o volume final para recalcular.'}
+    }
+  }
   return resumirEtapas(valores, etapas, volumeEstimado, componentesDesconhecidos)
 }
 
-function resumirEtapas(valores: Record<string,string>, etapas: Aporte[], volumeEstimado=false, componentesDesconhecidos=false): AporteParenteralP6 {
+function resumirEtapas(valores: Record<string,string>, etapas: (Aporte & {etapa:number})[], volumeEstimado=false, componentesDesconhecidos=false): AporteParenteralP6 {
   const total = {volume: 0, kcal: 0, proteina: 0}
   for (const etapa of etapas) {
     total.volume += etapa.volume
@@ -119,12 +128,12 @@ function resumirEtapas(valores: Record<string,string>, etapas: Aporte[], volumeE
     total.proteina += etapa.proteina
   }
   if (!Object.values(total).every(Number.isFinite)) return {aviso: 'Confira os valores da composição da NPT.'}
-  const resultado = {total, volumeEstimado, componentesDesconhecidos}
+  const resultado = {total, etapas, volumeEstimado, componentesDesconhecidos}
   if (!valores.gotejamento?.trim()) {
     return {...resultado, motivoDia: 'Preencha a velocidade de infusão (mL/h) na ficha para ver a estimativa em 24 h.'}
   }
   const kabiven = valores.padraoParenteral === KABIVEN_1026.id
-  const velocidade = lerDecimal(valores.gotejamento, !kabiven)
+  const velocidade = lerDecimal(valores.gotejamento, false)
   if (!Number.isFinite(velocidade)) return {...resultado, motivoDia: 'Confira a velocidade de infusão (mL/h).'}
   if (valores.bolsasDia?.trim() && lerDecimal(valores.bolsasDia) !== etapas.length) {
     if (kabiven) return {...resultado, motivoDia: 'A estimativa desta apresentação considera uma única bolsa. Confira o número de bolsas por dia.'}

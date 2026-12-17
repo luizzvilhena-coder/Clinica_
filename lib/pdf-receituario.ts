@@ -24,15 +24,24 @@ function linhasTexto(texto:string,font:PDFFont,size:number,width:number){
  return saida
 }
 /** Duas vias em cada A4 horizontal; uma ocupa exatamente cada metade. */
-export async function gerarPdfReceituario(dados:DadosReceituario){
+export async function gerarPdfReceituario(dados:DadosReceituario,escalaFonte=1){
  conferirReceituario(dados)
  const pdf=await PDFDocument.create()
  const font=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold)
  const hospital=HOSPITAIS_DOCUMENTOS.find(h=>h.cnes===dados.hospitalCnes)!
  const data=dados.data.split('-').reverse().join('/')
  const largura=841.89,altura=595.28,metade=largura/2,margem=23
- const area=metade-2*margem,tamanho=10,alturaLinha=12.2,porPagina=26
+ const area=metade-2*margem,tamanho=10*escalaFonte,alturaLinha=12.2*escalaFonte,porPagina=Math.floor(26/escalaFonte)
  const linhas=linhasTexto(dados.texto,font,tamanho,area)
+ function ajustarNome(texto:string,base:number,limite:number){
+  let size=Math.min(limite,base*escalaFonte)
+  while(linhasTexto(texto,bold,size,area).length>2&&size>3)size-=.25
+  const linhas=linhasTexto(texto,bold,size,area)
+  if(linhas.length>2)throw Error('O nome excedeu o espaço disponível no receituário.')
+  return {size,linhas}
+ }
+ const paciente=ajustarNome('PACIENTE: '+dados.paciente,9.6,11)
+ const medico=ajustarNome(dados.autor.nomeCompleto,8.5,9)
  const paginas=Math.max(1,Math.ceil(linhas.length/porPagina))
  const ink=rgb(.06,.08,.12)
  pdf.setTitle('Receituário - duas vias lado a lado - A4 horizontal')
@@ -56,12 +65,11 @@ export async function gerarPdfReceituario(dados:DadosReceituario){
    page.drawLine({start:{x,y:504},end:{x:x+area,y:504},thickness:.7,color:ink})
    centralizar('RECEITUÁRIO',484,13.5,true)
    centralizar(`${via+1}ª VIA${paginas>1?' - PÁGINA '+(indice+1)+'/'+paginas:''}`,468,8.5)
-   const paciente=linhasTexto('PACIENTE: '+dados.paciente,bold,9.6,area)
-   paciente.slice(0,2).forEach((linha,i)=>page.drawText(linha,{x,y:450-i*12,size:9.6,font:bold,color:ink}))
-   page.drawText('DATA: '+data,{x,y:414,size:9.5,font,color:ink})
+   paciente.linhas.forEach((linha,i)=>page.drawText(linha,{x,y:450-i*12,size:paciente.size,font:bold,color:ink}))
+   page.drawText('DATA: '+data,{x,y:414,size:Math.min(12,9.5*escalaFonte),font,color:ink})
    if(dados.prontuario){
-    const prontuario=linhasTexto('PRONTUÁRIO: '+dados.prontuario,font,8.5,area-140)
-    if(prontuario[0])page.drawText(prontuario[0],{x:x+140,y:414,size:8.5,font,color:ink})
+    const prontuario=textoSeguro('PRONTUÁRIO: '+dados.prontuario).replace(/\s+/g,' ')
+    page.drawText(prontuario,{x:x+140,y:414,size:Math.min(8.5*escalaFonte,(area-140)/Math.max(1,font.widthOfTextAtSize(prontuario,1))),font,color:ink})
    }
    let y=393
    for(const linha of linhas.slice(indice*porPagina,(indice+1)*porPagina)){
@@ -69,9 +77,8 @@ export async function gerarPdfReceituario(dados:DadosReceituario){
     y-=alturaLinha
    }
    page.drawLine({start:{x,y:66},end:{x:x+area*.62,y:66},thickness:.6,color:ink})
-   const medico=linhasTexto(dados.autor.nomeCompleto,bold,8.5,area)
-   medico.slice(0,2).forEach((linha,i)=>page.drawText(linha,{x,y:52-i*10,size:8.5,font:bold,color:ink}))
-   page.drawText(`CRM ${dados.autor.crmUf} ${dados.autor.crmNumero}`,{x,y:23,size:8,font,color:ink})
+   medico.linhas.forEach((linha,i)=>page.drawText(linha,{x,y:52-i*10,size:medico.size,font:bold,color:ink}))
+   page.drawText(`CRM ${dados.autor.crmUf} ${dados.autor.crmNumero}`,{x,y:23,size:8*escalaFonte,font,color:ink})
    page.drawText('Assinatura / carimbo',{x:x+area*.64,y:23,size:8,font,color:ink})
   }
  }

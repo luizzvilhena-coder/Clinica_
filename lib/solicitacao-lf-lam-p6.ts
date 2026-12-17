@@ -27,8 +27,8 @@ export function textoLfLamP6(c:CamposLfLamP6){return [
  'JUSTIFICATIVA CLÍNICA',c.justificativa||'Não preenchida','',
  'Modelo editável do Clinic para solicitação de exame. Não é laudo de resultado nem impresso oficial de uma instituição.',
 ].join('\n')}
-export async function gerarPdfLfLamP6(c:CamposLfLamP6,assinatura:Pick<DadosLaudoMedicoP6,'medico'|'crmNumero'|'crmUf'>){
+export async function gerarPdfLfLamP6(c:CamposLfLamP6,assinatura:Pick<DadosLaudoMedicoP6,'medico'|'crmNumero'|'crmUf'>,escalaFonte=1){
  if(!c.unidade.trim())throw Error('Informe a unidade solicitante.')
  if(!c.justificativa.trim())throw Error('Preencha a justificativa clínica e revise antes de emitir.')
- return gerarPdfLaudoMedico({paciente:c.paciente,data:c.data,texto:textoLfLamP6(c),titulo:TITULO_LF_LAM_P6,...assinatura})
+ return gerarPdfLaudoMedico({paciente:c.paciente,data:c.data,texto:textoLfLamP6(c),titulo:TITULO_LF_LAM_P6,...assinatura},escalaFonte)
 }

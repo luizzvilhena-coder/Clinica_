@@ -1,4 +1,5 @@
 import {mesmoConteudo} from './confirmar-salvamento'
+import {mudouSoBundleAutomaticoP6,sincronizarBlocoBundleP6} from './atualizacao-evolucao-p6'
 const objeto=(v:unknown):v is Record<string,any>=>v!==null&&typeof v==='object'&&!Array.isArray(v)
 /** Three-way merge: collection entries are identified by id/date, never by position. */
 export function mesclarAlteracoesLocais<T>(base:T,local:T,remoto:T,preferirRemoto=false):T{
@@ -49,6 +50,14 @@ export function mesclarAlteracoesLocais<T>(base:T,local:T,remoto:T,preferirRemot
    // inteiro, mesmo quando os dois documentos têm textos iguais e datas distintas.
    const mudouRemoto=salva.data!==anterior?.data||salva.texto!==anterior?.texto
    const mudouLocal=edicao.data!==anterior?.data||edicao.texto!==anterior?.texto
+   // O servidor recalculou unicamente o Bundle. Não tratar isso como uma
+   // edição concorrente da narrativa digitada no outro aparelho.
+   if(mudouLocal&&mudouRemoto&&!preferirRemoto&&edicao.data===salva.data&&edicao.id===salva.id&&
+      typeof edicao.texto==='string'&&typeof edicao.baseGerada==='string'&&mudouSoBundleAutomaticoP6(anterior,salva)){
+    const r=sincronizarBlocoBundleP6(edicao.texto,edicao.baseGerada,salva.baseGerada)
+    out.evolucoesRecentesP6={...out.evolucoesRecentesP6,[autor]:{...edicao,texto:r.texto,baseGerada:r.base}}
+    continue
+   }
    const usarRemoto=mudouRemoto||!mudouLocal&&(preferirRemoto||!mesmoConteudo(salva,anterior))
    out.evolucoesRecentesP6={...out.evolucoesRecentesP6,[autor]:usarRemoto?salva:edicao}
    if(usarRemoto&&mudouLocal&&local.evolucaoRascunhoP6!==base.evolucaoRascunhoP6)

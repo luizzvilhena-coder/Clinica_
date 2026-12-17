@@ -18,14 +18,15 @@ function montar(props, resultados) {
     useState: initial => [typeof initial === 'function' ? initial() : initial, v => estados.push(v)],
     useRef: initial => ({ current: initial }),
     useEffect: () => {},
-    useMemo: fn => fn(),
+    useMemo: fn => fn(), useDeferredValue: v=>v,
   }
   const aba = { location: {}, close: () => { resultados.fechou = true } }
   const contexto = {
     module, exports: module.exports,
-    require: name => name === 'react' ? react : name === 'pdf-lib' ? pdfLib :
-      { LAYOUTS: Object.fromEntries(['antimicrobiano','controlados','sumarioAlta'].map(m=>[m,{largura:842,altura:1191}])) },
+    require: name => name === './fonte-documento-p6' ? {useFonteDocumentoP6:()=>({escalaFonte:1,controleFonte:null})} : name === 'react' ? react : name === 'pdf-lib' ? pdfLib :
+      { lerLocalPlantao:()=>'',hospitalDocumento:()=>({cnes:'2694778'}),HOSPITAIS_DOCUMENTOS:[{cnes:'2694778',nome:'TESTE'}], LAYOUTS: Object.fromEntries(['antimicrobiano','controlados','sumarioAlta'].map(m=>[m,{largura:842,altura:1191}])) },
     fetch: async url => ({ ok: true, arrayBuffer: async () => fs.readFileSync(path.join(pastaModelos, path.basename(url))) }),
+    localStorage:{getItem:()=>null},sessionStorage:{getItem:()=>null},
     window: { open: () => aba, setTimeout: () => {} },
     URL: { createObjectURL: blob => { resultados.blob = blob; return 'blob:teste' }, revokeObjectURL: () => {} },
     Blob, Uint8Array,
@@ -52,7 +53,7 @@ function montar(props, resultados) {
         setor: 'UTI', sugestoes: [], catalogo: [], dadosAutomaticos: {}, valores: {},
         onChange: () => {}, onSave: () => {}, salvando: false, avisoSalvamento: '',
       }
-      if (modelo === 'antimicrobiano') props.valores['CARIMBO E ASSINATURA DO MÉDICO'] = carimbo
+      if (modelo === 'antimicrobiano') props.valores={Medicamento:'TESTE','Via adm':'TESTE','Diagnóstico infeccioso':'TESTE','Dose diária':'TESTE',T:'sim',N:'sim','CARIMBO E ASSINATURA DO MÉDICO':carimbo}
       if (modelo === 'controlados') props.valores.Carimbo = carimbo
       if (modelo === 'sumarioAlta') props.valores['secao:motivo'] = 'PRIMEIRA LINHA\nSEGUNDA LINHA'
       await montar(props, resultados).gerarPdf()

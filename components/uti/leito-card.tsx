@@ -11,6 +11,7 @@ import {plantaoAtual} from '@/lib/plantao-atual'
 import {CabecalhoPacienteLateral} from './cabecalho-paciente-lateral'
 import {EvolucaoCompletaResumo,gerarBaseCardsEvolucaoP6} from './evolucao-completa-resumo'
 import {atualizarEvolucaoConfirmadaP6} from '@/lib/evolucao-confirmada-p6'
+import {mudouSoBundleAutomaticoP6} from '@/lib/atualizacao-evolucao-p6'
 import {EvolucaoAtualP6} from './evolucao-atual-p6'
 import {pacienteCadastradoP6} from '@/lib/texto-comparativo-p6'
 import type {PedidoConfiguracaoEvolucaoP6} from '@/lib/configuracao-evolucao-p6'
@@ -408,6 +409,8 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
         !mesmoConteudo(anterior.evolucoesRecentesP6,resultado.dados.evolucoesRecentesP6)||
         !mesmoConteudo(anterior.evolucaoAtualComparativaP6,resultado.dados.evolucaoAtualComparativaP6)
       const atualizarResumo=mudouEvolucao||mudouPaciente(anterior,resultado.dados)||
+        !mesmoConteudo(anterior.bundleUtiP6,resultado.dados.bundleUtiP6)||
+        !mesmoConteudo(anterior.p6Integracoes,resultado.dados.p6Integracoes)||
         !mesmoConteudo(anterior.labHistory,resultado.dados.labHistory)||
         !mesmoConteudo(anterior.condutas,resultado.dados.condutas)||
         !mesmoConteudo(anterior.exportarCondutaP6,resultado.dados.exportarCondutaP6)||
@@ -497,6 +500,8 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
     let poll:number|undefined
     let retomarTimer:number|undefined
     const consultarPeriodico=()=>{if(document.visibilityState==='visible'&&!sincronizacaoEmPausaP6())void pull()}
+    const aoGravar=(e:Event)=>{if((e as CustomEvent<string>).detail===setor)consultarPeriodico()}
+    window.addEventListener('uti:reler-setor',aoGravar)
     const inicioPoll=window.setTimeout(()=>{
       consultarPeriodico()
       poll=window.setInterval(consultarPeriodico,3000)
@@ -508,7 +513,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
     window.addEventListener('online',onFocus)
     window.addEventListener('pageshow',onFocus)
     document.addEventListener('visibilitychange',onFocus)
-    return()=>{cancelled=true;window.clearTimeout(inicioPoll);window.clearTimeout(retomarTimer);window.removeEventListener('uti:retomar-painel',retomar);if(poll!==undefined)window.clearInterval(poll);window.removeEventListener('focus',onFocus);window.removeEventListener('online',onFocus);window.removeEventListener('pageshow',onFocus);document.removeEventListener('visibilitychange',onFocus)}
+    return()=>{cancelled=true;window.removeEventListener('uti:reler-setor',aoGravar);window.clearTimeout(inicioPoll);window.clearTimeout(retomarTimer);window.removeEventListener('uti:retomar-painel',retomar);if(poll!==undefined)window.clearInterval(poll);window.removeEventListener('focus',onFocus);window.removeEventListener('online',onFocus);window.removeEventListener('pageshow',onFocus);document.removeEventListener('visibilitychange',onFocus)}
   },[numero,setor,receberSnapshot])
 
   const sincronizarLeito = useCallback(async (duranteLimpeza=false):Promise<boolean>=>{
@@ -554,7 +559,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
         serverSnapshotRef.current=remoto
         readyRef.current=true
         let snapshot=stateRef.current
-        snapshot=atualizarEvolucaoConfirmadaP6(remoto,snapshot,chaveAutorEvolucaoP6(profissional),hoje,dados=>gerarBaseCardsEvolucaoP6(dados,hoje,setor,numero,hospital,!!premium))
+        snapshot=atualizarEvolucaoConfirmadaP6(remoto,snapshot,chaveAutorEvolucaoP6(profissional),hoje,dados=>gerarBaseCardsEvolucaoP6(dados,hoje,setor,numero,hospital,!!premium,hoje+':'+turno))
         snapshot=comVersoesAnterioresP6(remoto,snapshot)
         if(snapshot!==stateRef.current){
           stateRef.current=snapshot
@@ -790,7 +795,8 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
     dirtyRef.current=true
     editSeqRef.current++
     setSyncStatus('pendente')
-    if(anterior.lamgSim!==atualizado.lamgSim||anterior.lamgTxt!==atualizado.lamgTxt||anterior.tevSim!==atualizado.tevSim||anterior.tevTxt!==atualizado.tevTxt||anterior.atbSim!==atualizado.atbSim||anterior.atbPrevSim!==atualizado.atbPrevSim||anterior.atbs!==atualizado.atbs||anterior.atbsPrev!==atualizado.atbsPrev||anterior.prescOcultos!==atualizado.prescOcultos||anterior.condutas!==atualizado.condutas){
+    if(anterior.bundleUtiP6!==atualizado.bundleUtiP6||anterior.p6Integracoes!==atualizado.p6Integracoes||
+       anterior.lamgSim!==atualizado.lamgSim||anterior.lamgTxt!==atualizado.lamgTxt||anterior.tevSim!==atualizado.tevSim||anterior.tevTxt!==atualizado.tevTxt||anterior.atbSim!==atualizado.atbSim||anterior.atbPrevSim!==atualizado.atbPrevSim||anterior.atbs!==atualizado.atbs||anterior.atbsPrev!==atualizado.atbsPrev||anterior.prescOcultos!==atualizado.prescOcultos||anterior.condutas!==atualizado.condutas){
       window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:atualizado}}))
     }
   }, [numero,setor,hoje,somenteLeitura])
@@ -1124,7 +1130,8 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
       const documentoConfirmado=(atual:LeitoState)=>{
         const salvo=atual.evolucoesRecentesP6?.[chaveAutor]
         return identidadeCondutas(numero,setor,atual)===d.identidade&&
-          atual.evolucaoRascunhoP6===narrativa&&(!recente||salvo?.texto===recente.texto&&salvo.data===recente.data)
+          atual.evolucaoRascunhoP6===narrativa&&(!recente||salvo?.texto===recente.texto&&salvo.data===recente.data||
+            mudouSoBundleAutomaticoP6(recente,salvo))
       }
       if(!dirtyRef.current&&!sendingRef.current&&readyRef.current&&!d.salvar&&documentoConfirmado(stateRef.current)&&(!d.baseGerada||stateRef.current.evolucoesRecentesP6?.[chaveAutor]?.baseGerada===d.baseGerada)){d.concluir(true);return}
       if(!d.salvar&&!limpandoRef.current&&document.documentElement.dataset.p6ResumoPausado==='true'){

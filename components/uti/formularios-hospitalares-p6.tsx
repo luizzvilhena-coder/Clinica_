@@ -1,4 +1,5 @@
 'use client'
+import {useFonteDocumentoP6} from './fonte-documento-p6'
 import {alinharAcoesDireitaP6} from './form'
 import {ControleZoom} from './controle-zoom'
 
@@ -138,7 +139,7 @@ function tamanhoCampo(campo: PDFTextField, texto: string, base: number, larguraT
   const necessario = campo.isMultiline()
     ? Math.max(0, ...linhas.map(linha=>larguraTexto(linha)))
     : larguraTexto(linhas.join(' '))
-  return Math.max(5, Math.min(base, necessario ? espaco/necessario : base))
+  return Math.max(5, Math.min(base, ...limites.map(c=>Math.max(5,Math.min(c.width,c.height)*.95)), necessario ? espaco/necessario : base))
 }
 
 function tamanhoMultilinha(texto:string, fonte:PDFFont, caixa:{width:number;height:number}, base:number) {
@@ -189,42 +190,44 @@ export function preencherCampoSumarioP6(campo:PDFTextField,valor:string){
  campo.setText(valor)
 }
 
-export function planejarSumarioP6(pdf:PDFDocument,fonte:PDFFont,valor:(secao:SecaoSumario)=>string){
+export function planejarSumarioP6(pdf:PDFDocument,fonte:PDFFont,valor:(secao:SecaoSumario)=>string,escalaFonte=1){
  const linhas:Record<string,string>={},continuacoes:{secao:SecaoSumario;texto:string}[]=[]
  for(const secao of SECOES_SUMARIO){
   const texto=valor(secao)
-  try{Object.assign(linhas,distribuirSecao(secao,texto,secao.campos.map(nome=>pdf.getForm().getTextField(nome)),t=>fonte.widthOfTextAtSize(t,12.5)))}
+  try{Object.assign(linhas,distribuirSecao(secao,texto,secao.campos.map(nome=>pdf.getForm().getTextField(nome)),t=>fonte.widthOfTextAtSize(t,12.5*escalaFonte)))}
   catch(erro){if(!(erro instanceof Error)||!erro.message.includes('o texto excedeu as'))throw erro
    continuacoes.push({secao,texto});for(const [i,nome] of secao.campos.entries())linhas[nome]=i===0?'CONTINUACAO EM ANEXO - TEXTO INTEGRAL':''
   }
  }
  return {linhas,continuacoes}
 }
-export function anexarSumarioP6(pdf:PDFDocument,fonte:PDFFont,continuacoes:ReturnType<typeof planejarSumarioP6>['continuacoes'],paciente:string){
+export function anexarSumarioP6(pdf:PDFDocument,fonte:PDFFont,continuacoes:ReturnType<typeof planejarSumarioP6>['continuacoes'],paciente:string,escalaFonte=1){
+ const tamanho=10*escalaFonte,porPagina=Math.floor(50/escalaFonte)
  for(const [indice,{secao,texto}] of continuacoes.entries()){
   const linhas:string[]=[]
   for(const paragrafo of texto.replace(/\r/g,'').split('\n')){
    let atual=''
    for(const palavra of paragrafo.split(/\s+/).filter(Boolean)){
-    if(atual&&fonte.widthOfTextAtSize(atual+' '+palavra,10)>525){linhas.push(atual);atual=''}
+    if(atual&&fonte.widthOfTextAtSize(atual+' '+palavra,tamanho)>525){linhas.push(atual);atual=''}
     if(atual)atual+=' '
-    for(const letra of palavra){if(fonte.widthOfTextAtSize(atual+letra,10)>525){linhas.push(atual);atual=''}atual+=letra}
+    for(const letra of palavra){if(fonte.widthOfTextAtSize(atual+letra,tamanho)>525){linhas.push(atual);atual=''}atual+=letra}
    }
    linhas.push(atual)
   }
-  for(let inicio=0;inicio<linhas.length;inicio+=50){
+  for(let inicio=0;inicio<linhas.length;inicio+=porPagina){
    const page=pdf.addPage([595,842])
    page.drawText('SUMARIO DE ALTA - CONTINUACAO',{x:32,y:806,size:12,font:fonte})
    page.drawText(paciente,{x:32,y:784,size:Math.min(10,525/Math.max(1,fonte.widthOfTextAtSize(paciente,1))),font:fonte})
    page.drawText(secao.titulo,{x:32,y:764,size:Math.min(10,525/Math.max(1,fonte.widthOfTextAtSize(secao.titulo,1))),font:fonte})
    const campo=pdf.getForm().createTextField('sumario_anexo_'+indice+'_'+inicio)
-   campo.enableMultiline();campo.setText(linhas.slice(inicio,inicio+50).join('\n'));campo.addToPage(page,{x:32,y:74,width:531,height:670,borderWidth:0});campo.setFontSize(10);campo.updateAppearances(fonte)
+   campo.enableMultiline();campo.setText(linhas.slice(inicio,inicio+porPagina).join('\n'));campo.addToPage(page,{x:32,y:74,width:531,height:670,borderWidth:0});campo.setFontSize(tamanho);campo.updateAppearances(fonte)
    page.drawText('Continuacao do mesmo sumario - pagina '+pdf.getPageCount(),{x:32,y:38,size:8,font:fonte})
   }
  }
 }
 
 export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, dataHoje, dataAdmissao, setor, sugestoes, catalogo, dadosAutomaticos={}, valores, onChange, onSave, salvando, avisoSalvamento,pacientesDocumentos=[],leitoOrigem }: Props) {
+ const {escalaFonte,controleFonte}=useFonteDocumentoP6(modelo)
   const config = MODELOS[modelo]
   const layout = LAYOUTS[modelo]
   const oficial = modelo === 'AIH' || modelo === 'APAC'
@@ -315,9 +318,9 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
     const erros:string[]=[]
     const pdf=modeloRef.current,fonte=fonteRef.current
     let plano:ReturnType<typeof planejarSumarioP6>={linhas:{},continuacoes:[]}
-    if(valoresAssinatura&&pdf&&fonte)try{plano=planejarSumarioP6(pdf,fonte,valorSecao)}catch(erro){erros.push(erro instanceof Error?erro.message:'Revise o texto do sumário.')}
+    if(valoresAssinatura&&pdf&&fonte)try{plano=planejarSumarioP6(pdf,fonte,valorSecao,escalaFonte)}catch(erro){erros.push(erro instanceof Error?erro.message:'Revise o texto do sumário.')}
     return {...plano,erros}
-  },[modelo,campos,valoresAssinatura])
+  },[modelo,campos,valoresAssinatura,escalaFonte])
   const valorNoDocumento=(nome:string)=>valorCampo(nome)
   const medirTexto=(texto:string)=>{try{return fonteRef.current?.widthOfTextAtSize(texto.replace(/\n/g,' '),1)||0}catch{return texto.length*0.55}}
   const escalaDocumento=larguraDisponivel*zoom/100/layout.largura
@@ -342,7 +345,7 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
       const pdf = await PDFDocument.load(await resposta.arrayBuffer())
       const form = pdf.getForm()
       const fonte = await pdf.embedFont(StandardFonts.Helvetica)
-      const planoSumario=modelo==='sumarioAlta'?planejarSumarioP6(pdf,fonte,valorSecao):{linhas:{},continuacoes:[]}
+      const planoSumario=modelo==='sumarioAlta'?planejarSumarioP6(pdf,fonte,valorSecao,escalaFonte):{linhas:{},continuacoes:[]}
       const distribuido=planoSumario.linhas
       const valorPdf = (nome:string)=>Object.prototype.hasOwnProperty.call(distribuido,nome)?distribuido[nome]:valorCampo(nome)
       for (const nome of config.nomes){const campo=form.getTextField(nome);if(modelo==='sumarioAlta')preencherCampoSumarioP6(campo,valorCampo(nome));else campo.setText(valorCampo(nome))}
@@ -355,7 +358,7 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
         }
         else {const check=form.getCheckBox(campo.nome);if(valor==='sim')check.check();else check.uncheck()}
       }
-      const tamanhoBase = modelo === 'sumarioAlta' ? 12.5 : modelo === 'controlados' ? 11.5 : 11
+      const tamanhoBase = (modelo === 'sumarioAlta' ? 12.5 : modelo === 'controlados' ? 11.5 : 11)*escalaFonte
       for (const field of form.getFields()) {
         if (!(field instanceof PDFTextField) || /^FUNDO\d*$/.test(field.getName())) continue
         const texto = valorPdf(field.getName())
@@ -374,7 +377,7 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
           page.drawText(nomeCabecalho,{x:modelo==='controlados'?c.x+(c.w-fonteCabecalho.widthOfTextAtSize(nomeCabecalho,size))/2:c.x+1,y:altura-c.y-c.h+(c.h-size)/2+1,size,font:fonteCabecalho,color:rgb(0,0,0)})
         }
       }
-      if(modelo==='sumarioAlta')anexarSumarioP6(pdf,fonte,planoSumario.continuacoes,valorCampo('PACIENTE LEITO')+(valorCampo('LEITO')?' - LEITO '+valorCampo('LEITO'):''))
+      if(modelo==='sumarioAlta')anexarSumarioP6(pdf,fonte,planoSumario.continuacoes,valorCampo('PACIENTE LEITO')+(valorCampo('LEITO')?' - LEITO '+valorCampo('LEITO'):''),escalaFonte)
       const bytes = await pdf.save()
       const arquivo = new Blob([new Uint8Array(bytes)], { type: 'application/pdf' })
       const url = URL.createObjectURL(arquivo)
@@ -416,6 +419,7 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
   const acoesDireita = modelo==='antimicrobiano'||modelo==='controlados'||modelo==='sumarioAlta'
   const botaoSalvarRascunho = <button type="button" className="rounded-md border-2 border-[#056579] bg-[#056579] px-4 py-2 text-sm font-extrabold text-white shadow-md disabled:opacity-50" onClick={()=>onSave({...automaticos,...valores})} disabled={!campos.length||salvando||outraIdentificacao}>{salvando?'SALVANDO...':'💾 SALVAR RASCUNHO NO BANCO'}</button>
   return <div className="mt-3 rounded-lg border border-primary/30 p-3">
+  {controleFonte}
     <h3 className="text-sm font-bold">{config.titulo}</h3>
     {hospitalPlantao&&<p className="mt-2 text-sm font-semibold">Unidade: {hospitalPlantao.nome}</p>}
     {!hospitalPlantao&&oficial&&<label className="mt-2 flex flex-wrap items-center gap-2 text-sm font-semibold">Hospital<select aria-label="Hospital e CNES do documento" className="max-w-full rounded-md border bg-background px-2 py-1.5" value={HOSPITAIS_DOCUMENTOS.some(item=>item.cnes===valorCampo('cnes'))?valorCampo('cnes'):''} onChange={event=>{const hospital=HOSPITAIS_DOCUMENTOS.find(item=>item.cnes===event.target.value);if(hospital)for(const [nome,valor] of Object.entries({hospital:hospital.nome,cnes:hospital.cnes,executante:hospital.nome,cnesExecutante:hospital.cnes}))onChange(nome,valor)}}><option value="" disabled>Escolha o hospital</option>{HOSPITAIS_DOCUMENTOS.map(item=><option key={item.cnes} value={item.cnes}>{item.rotulo} — CNES {item.cnes}</option>)}</select></label>}
@@ -474,12 +478,12 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
               const caixas=layout.campos.filter(c=>secao.campos.includes(c.nome)),x=Math.min(...caixas.map(c=>c.x)),y=Math.min(...caixas.map(c=>c.y)),w=Math.max(...caixas.map(c=>c.x+c.w))-x,h=Math.max(...caixas.map(c=>c.y+c.h))-y
               const entrelinha=caixas.length>1?caixas[1].y-caixas[0].y:17.64
               const inicio=y+(campo.x>x+1?entrelinha:0),altura=h-(inicio-y)
-              return <textarea key={secao.chave} aria-label={secao.titulo+' — texto contínuo'} value={valorSecao(secao)} onChange={e=>onChange('secao:'+secao.chave,e.target.value)} className="rounded-none border border-sky-300/50 bg-transparent text-black focus:bg-sky-100/20 focus:outline-sky-600" style={{position:'absolute',left:x*escalaDocumento,top:inicio*escalaDocumento,width:w*escalaDocumento,height:altura*escalaDocumento,resize:'none',boxSizing:'border-box',overflow:'auto'}} ref={el=>{if(el){el.style.setProperty('font-size',12.5*escalaDocumento+'px','important');el.style.setProperty('font-family','Arial, sans-serif','important');el.style.setProperty('line-height',entrelinha*escalaDocumento+'px','important');el.style.setProperty('padding','0 2px','important');el.style.setProperty('min-height','0','important');el.style.setProperty('height',altura*escalaDocumento+'px','important')}}}/>
+              return <textarea key={secao.chave} aria-label={secao.titulo+' — texto contínuo'} value={valorSecao(secao)} onChange={e=>onChange('secao:'+secao.chave,e.target.value)} className="rounded-none border border-sky-300/50 bg-transparent text-black focus:bg-sky-100/20 focus:outline-sky-600" style={{position:'absolute',left:x*escalaDocumento,top:inicio*escalaDocumento,width:w*escalaDocumento,height:altura*escalaDocumento,resize:'none',boxSizing:'border-box',overflow:'auto'}} ref={el=>{if(el){el.style.setProperty('font-size',Math.min(12.5*escalaFonte,entrelinha*.95)*escalaDocumento+'px','important');el.style.setProperty('font-family','Arial, sans-serif','important');el.style.setProperty('line-height',entrelinha*escalaDocumento+'px','important');el.style.setProperty('padding','0 2px','important');el.style.setProperty('min-height','0','important');el.style.setProperty('height',altura*escalaDocumento+'px','important')}}}/>
             }
-            const base=modelo==='sumarioAlta'?12.5:modelo==='controlados'?11.5:11
+            const base=(modelo==='sumarioAlta'?12.5:modelo==='controlados'?11.5:11)*escalaFonte
             const texto=valorNoDocumento(campo.nome)
             const larguraTexto=medirTexto(texto)
-            let pontos=Math.max(5,Math.min(base,larguraTexto?(campo.w-6)/larguraTexto:base))
+            let pontos=Math.max(5,Math.min(base,campo.h*.95,larguraTexto?(campo.w-6)/larguraTexto:base))
             if(campo.multilinha&&fonteRef.current)try{pontos=tamanhoMultilinha(texto,fonteRef.current,{width:campo.w,height:campo.h},base)}catch{pontos=5}
             const tamanho=pontos*escalaDocumento
             const estilo={position:'absolute' as const,left:campo.x*escalaDocumento,top:campo.y*escalaDocumento,width:campo.w*escalaDocumento,height:campo.h*escalaDocumento,boxSizing:'border-box' as const}

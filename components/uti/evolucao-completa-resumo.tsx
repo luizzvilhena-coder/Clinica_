@@ -1,6 +1,7 @@
 'use client'
 import {linhasDispositivosEvolucaoP6} from '@/lib/controles-dispositivos-p6'
-import {acrescentarDispositivosAusentesP6,atualizarEvolucaoIncrementalP6} from '@/lib/atualizacao-evolucao-p6'
+import {acrescentarDispositivosAusentesP6,atualizarEvolucaoIncrementalP6,sincronizarBlocoBundleP6,mudouSoBundleAutomaticoP6} from '@/lib/atualizacao-evolucao-p6'
+import {linhasBundleEvolucaoP6,atualizarBlocoBundleEvolucaoP6} from '@/lib/bundle-evolucao-p6'
 import {dadosConfirmadosGeracaoP6} from '@/lib/dados-geracao-evolucao-p6'
 import {guardarContextoLeitoP6} from '@/lib/contexto-leito-p6'
 import {ProntuarioMedicoP6} from './prontuario-medico-p6'
@@ -171,8 +172,10 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
  const [revisaoCopia,setRevisaoCopia]=useState(0)
  const espelharCampos=(valor:string)=>{
    for(const campo of [ref.current,refComparacao.current])if(campo&&campo.value!==valor){
-    const a=campo.selectionStart,b=campo.selectionEnd
-    campo.value=valor;campo.setSelectionRange(Math.min(a,valor.length),Math.min(b,valor.length))
+    const a=campo.selectionStart,b=campo.selectionEnd,anterior=campo.value,rolagem=campo.scrollTop
+    const delta=valor.length-anterior.length
+    const pos=(i:number)=>Math.min(valor.length,i>0&&i+delta>=0&&anterior.slice(i)===valor.slice(i+delta)&&anterior.slice(0,i)!==valor.slice(0,i)?i+delta:i)
+    campo.value=valor;campo.setSelectionRange(pos(a),pos(b));campo.scrollTop=rolagem
    }
  }
  const aplicarTexto=(valor:string,atualizarBase=true)=>{
@@ -215,7 +218,8 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    const atuais=dadosRecentes()
    const salva=evolucaoDoAutorP6(atuais,profissional,dataSalvar)
    const anterior=evolucaoDoAutorP6(fonteInicial.current,profissional,dataSalvar)
-   if(!forcar&&salva.completo&&salva.texto!==anterior.texto&&salva.texto!==base&&salva.texto!==valor){
+   if(!forcar&&salva.completo&&salva.texto!==anterior.texto&&salva.texto!==base&&salva.texto!==valor&&
+      !mudouSoBundleAutomaticoP6(fonteInicial.current.evolucoesRecentesP6?.[chaveAutor],atuais.evolucoesRecentesP6?.[chaveAutor])){
     // Uma atualização recebida durante a digitação não deve ser reenviada
     // por cima do outro aparelho ao disparar o temporizador ou sair da aba.
     try{localStorage.setItem(chaveLocal,valor)}catch{return false}
@@ -252,8 +256,9 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
      if((ok||copiaGravada)&&aguardandoEspelho.current===valor)aguardandoEspelho.current=null
      if(montado.current){
        setSalvando(false)
-       if(textoAtual.current===valor&&pendente.current===null){
+       if(pendente.current===null&&!naoConfirmados.current.size){
         setHaPendentes(false)
+        if(ok)receberDocumento(dadosRecentes())
         if(!ok&&copiaGravada){
          receberDocumento(dadosRecentes())
          setRevisaoCopia(v=>v+1)
@@ -344,21 +349,48 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
  const dadosRecentes=()=>{let atual=s;window.dispatchEvent(new CustomEvent('uti:ler-leito-evolucao-diaria',{detail:{numero,setor,receber:(dados:LeitoState)=>{if(identidadeCondutas(numero,setor,dados)===identidade)atual=dados}}}));return atual}
  // Foco sozinho não é edição. O cursor é preservado por espelharCampos.
  const receberDocumento=(dados:LeitoState)=>{
-   if(pendente.current!==null||naoConfirmados.current.size)return
    const data=plantaoAtual().data
    const documento=evolucaoDoAutorP6(dados,profissional,data)
-   if(!documento.completo)return
-   if(aguardandoEspelho.current!==null&&aguardandoEspelho.current!==documento.texto)return
+   const recente=dados.evolucoesRecentesP6?.[chaveAutor]
+   const emEdicao=pendente.current!==null||naoConfirmados.current.size>0||
+    (aguardandoEspelho.current!==null&&aguardandoEspelho.current!==documento.texto)
+   const podeProjetar=premium&&dataSalvar===data&&(setor==='Sala Vermelha'||/^UTI(?:\s|$)/.test(setor))
+   const projetar=(texto:string,base:string|undefined)=>{
+    if(!podeProjetar)return {texto,base,conflito:false}
+    const linhas=linhasBundleEvolucaoP6(dados,data,setor,chaveBundle)
+    const novo=atualizarBlocoBundleEvolucaoP6('',linhas).trim().replace(/\s*\|\s*/g,'; ')
+    if(!texto.trim()&&!emEdicao&&!documento.completo&&novo){
+     const previa=gerarDosCards(dados)
+     return {texto:previa,base:previa,conflito:false}
+    }
+    if(!base&&!novo&&!texto.includes('# BUNDLE DE UTI'))return {texto,base,conflito:false}
+    return sincronizarBlocoBundleP6(texto,base??gerarDosCards(fonteInicial.current),novo)
+   }
+   if(emEdicao){
+    // Não substituir o rascunho pelo documento do servidor. O temporizador
+    // deve enviar o mesmo bloco que o profissional já vê no campo.
+    const r=projetar(textoAtual.current,baseGerada.current)
+    baseGerada.current=r.base
+    if(r.texto!==textoAtual.current){
+     if(pendente.current!==null)pendente.current=r.texto
+     aplicarTexto(r.texto,false)
+    }
+    if(r.conflito)setAviso('Bundle atualizado. Confira o trecho que você editou manualmente.')
+    return
+   }
+   if(!documento.completo&&!podeProjetar)return
+   const r=projetar(documento.completo?documento.texto:textoAtual.current,
+    recente?.data===data?recente.baseGerada:baseGerada.current)
    aguardandoEspelho.current=null
    fonteInicial.current=dados
-   const recente=dados.evolucoesRecentesP6?.[chaveAutor]
-   baseGerada.current=recente?.data===data?recente.baseGerada:undefined
-   if(documento.texto!==textoAtual.current){
+   baseGerada.current=r.base
+   if(r.texto!==textoAtual.current){
     setRevisaoCopia(v=>v+1)
-    aplicarTexto(documento.texto)
+    aplicarTexto(r.texto)
     setAviso('Evolução atualizada.')
     setHaPendentes(false)
    }
+   if(r.conflito)setAviso('Bundle atualizado. Confira o trecho que você editou manualmente.')
  }
  useEffect(()=>{
   const receber=(ev:Event)=>{
@@ -368,10 +400,10 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
   }
   window.addEventListener('uti:leito-state-updated',receber)
   return()=>window.removeEventListener('uti:leito-state-updated',receber)
- },[identidade,chaveAutor,numero,setor])
+ },[identidade,chaveAutor,numero,setor,chaveBundle,premium,dataSalvar])
  useEffect(()=>{
    receberDocumento(dadosRecentes())
- },[identidade,chaveAutor,origemDocumento,s.evolucoesRecentesP6])
+ },[identidade,chaveAutor,origemDocumento,s.evolucoesRecentesP6,s.bundleUtiP6,chaveBundle,premium,dataSalvar])
  useEffect(()=>{montado.current=true;const ocultar=()=>{if(document.visibilityState==='hidden')flush()};window.addEventListener('uti:flush-evolucao-completa',flush);window.addEventListener('uti:salvar-tudo',concluirEdicao,true);window.addEventListener('pagehide',flush,true);document.addEventListener('visibilitychange',ocultar,true);return()=>{montado.current=false;flush();window.removeEventListener('uti:flush-evolucao-completa',flush);window.removeEventListener('uti:salvar-tudo',concluirEdicao,true);window.removeEventListener('pagehide',flush,true);document.removeEventListener('visibilitychange',ocultar,true)}},[identidade])
  const [opcoesGeracao,setOpcoesGeracao]=useState(false)
  const abrirConfiguracao=()=>{setEscopoConfig('leito');setErroConfig('');const atual=dadosRecentes();setRascunhoConfig([...configuracaoEvolucaoDoLeitoP6(atual,setor)]);setOpcoesGeracao(true)}

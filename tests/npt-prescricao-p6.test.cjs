@@ -38,7 +38,7 @@ test('o padrão permanece editável, e a revisão recalcula composição e infus
  proximo(resultado.dia.proteina,45*600/990)
  assert.equal(revisarNptPrescricaoP6({...editado,dietaVazao:'0'}).dia.volume,0)
  assert.match(revisarNptPrescricaoP6({...editado,dietaVazao:''}).motivoDia,/velocidade/)
- assert.match(linhasDietaHidratacao(editado)[0],/Parenteral central — Padrão 3:1 — 25 ML\/H/)
+ assert.equal(linhasDietaHidratacao(editado)[0],'Dieta: Parenteral central — 25 ML/H')
 })
 
 test('individual mantém edições; outro padrão não carrega volumes, bolsa ou densidade usados anteriormente',()=>{
@@ -96,12 +96,17 @@ test('editor da prescrição mostra os campos editáveis; a revisão mostra valo
  assert.doesNotMatch(revisao,/<input/)
 })
 
-test('entrada de prescrição exige confirmação e preserva a NPT em rascunho e histórico; VET só a mostra para via parenteral',()=>{
+test('prescrição simples preserva a NPT anterior em rascunho e histórico; VET só a mostra para via parenteral',()=>{
  const arquivo=(nome)=>fs.readFileSync(path.join(root,nome),'utf8')
  const presc=arquivo('components/uti/sections/prescricao.tsx')
- assert.match(presc,/if\(categoria==='dieta'&&lerNptPrescricaoP6\(draft\)\)/)
+ assert.doesNotMatch(presc,/revisarNptPrescricaoP6/)
  assert.equal(presc.match(/dietaNptP6:lerNptPrescricaoP6\(s\)/g)?.length,2)
  assert.match(presc,/dietaNptP6:snap\.dietaNptP6/)
- assert.match(arquivo('components/uti/dieta-hidratacao.tsx'),/prescricao&&viaNptPrescricaoP6\(s.dietaVia\)&&<NptPrescricaoP6/)
+ const {DietaHidratacao}=carregar('components/uti/dieta-hidratacao')
+ const html=renderToStaticMarkup(React.createElement(DietaHidratacao,{s:{...comPadrao(),dietaVazao:'80'},parte:'dieta',prescricao:true,set(){}}))
+ assert.match(html,/aria-label="Dieta"/)
+ assert.match(html,/aria-label="Tipo de dieta"/)
+ assert.match(html,/value="80"/)
+ assert.doesNotMatch(html,/kcal|Padrão 3:1|composição da NPT/i)
  assert.match(arquivo('components/uti/metas-nutricionais.tsx'),/viaNptPrescricaoP6\(s.dietaVia\)&&<RevisaoNptPrescricaoP6/)
 })

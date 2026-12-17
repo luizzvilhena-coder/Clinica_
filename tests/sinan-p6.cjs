@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),crypto=require('node:crypto'),load=require('./helpers/carregar-ts.cjs')(),{PDFDocument}=require('pdf-lib')
-const {FICHAS_SINAN_P6,buscarFichasSinanP6}=load('lib/catalogo-sinan-p6.ts'),{dadosSinanP6,chavePacienteSinanP6,valorCampoSinanP6,celulasCampoSinanP6,editarCelulaSinanP6}=load('lib/sinan-p6.ts'),{preencherSinanPdfP6}=load('lib/sinan-pdf-p6.ts'),{createLeito}=load('lib/uti.ts'),modelos=require('../lib/sinan-modelos-p6.json')
+const {FICHAS_SINAN_P6,buscarFichasSinanP6}=load('lib/catalogo-sinan-p6.ts'),{dadosSinanP6,chavePacienteSinanP6,valorCampoSinanP6,celulasCampoSinanP6,editarCelulaSinanP6}=load('lib/sinan-p6.ts'),{preencherSinanPdfP6}=load('lib/sinan-pdf-p6.ts'),{createLeito}=load('lib/uti.ts'),modelos={...require('../lib/sinan-modelos-p6.json'),'sivep-malaria':require('../lib/sivep-malaria-modelo-p6.json')}
 ;(async()=>{
  const paciente={...createLeito(),nomeCompleto:'PACIENTE EXEMPLO DA SILVA',nomeMae:'MARIA EXEMPLO DA SILVA',dataNascimento:'1980-12-05',cartaoSus:'123456789012345',prontuario:'1234567.8',sexo:'Masculino'}
  const valores=dadosSinanP6(paciente,'2026-12-05','HPSM DR HUMBERTO MARADEI PEREIRA')

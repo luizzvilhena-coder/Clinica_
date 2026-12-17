@@ -1,4 +1,5 @@
 'use client'
+import {useFonteDocumentoP6} from './fonte-documento-p6'
 import {ExamesDocumentosP6} from './exames-documentos-p6'
 import {useState,useRef,useEffect,useId} from 'react'
 import {HEMOPA_W,HEMOPA_H,HEMOPA_IMAGENS,HEMOPA_CAMPOS,HEMOPA_MARCAS,alterarMarcaHemopa,subcamposHemopaP6,type CampoHemopa} from '@/lib/hemopa-rev3'
@@ -8,10 +9,10 @@ import {layoutCampoHemopaP6} from '@/lib/hemopa-fonte-p6'
 import {ControleZoom} from './controle-zoom'
 type Props={s:LeitoState;numero:number;setor?:string;hoje:string;profissional:string;hospital:string;update:(fn:(s:LeitoState)=>LeitoState)=>void;confirmarSalvamento:(confere:(s:LeitoState)=>boolean)=>Promise<boolean>}
 const grupos=[...new Set([...HEMOPA_CAMPOS.map(f=>f.grupo),...HEMOPA_MARCAS.map(m=>m.grupo)])]
-function CampoNaImagem({campo,valor,escala,medir,onChange}:{campo:CampoHemopa;valor:string;escala:number;medir:(t:string)=>number;onChange:(v:string)=>void}){
+function CampoNaImagem({escalaFonte,campo,valor,escala,medir,onChange}:{escalaFonte:number;campo:CampoHemopa;valor:string;escala:number;medir:(t:string)=>number;onChange:(v:string)=>void}){
  const [editando,setEditando]=useState(false)
  const seguro=(t:string)=>{try{return medir(t)}catch{return Infinity}}
- const layout=layoutCampoHemopaP6(campo,valor,seguro),Input=campo.multi?'textarea':'input'
+ const layout=layoutCampoHemopaP6(campo,valor,seguro,escalaFonte),Input=campo.multi?'textarea':'input'
  return <div data-hemopa-campo={campo.key} className="absolute" style={{left:campo.x*escala,top:campo.y*escala,width:campo.w*escala,height:campo.h*escala}}>
  {!editando&&<svg aria-hidden="true" viewBox={'0 0 '+campo.w+' '+campo.h} className="pointer-events-none absolute inset-0 size-full" style={{overflow:'hidden'}}>{layout.linhas.map((linha,i)=><text key={i} x={1} y={layout.baseline+i*layout.entrelinhas} ref={el=>{if(el)for(const [k,v] of Object.entries({'font-family':'Arial,Helvetica,sans-serif','font-size':layout.size+'px','font-weight':'400','text-transform':'none','letter-spacing':'0',fill:'#000'}))el.style.setProperty(k,v,'important')}}>{linha}</text>)}</svg>}
  <Input aria-label={campo.label+' no formulário'} title={campo.label} value={valor} aria-invalid={layout.excede||undefined} onFocus={()=>setEditando(true)} onBlur={()=>setEditando(false)} onChange={e=>onChange(e.target.value)}
@@ -19,6 +20,7 @@ function CampoNaImagem({campo,valor,escala,medir,onChange}:{campo:CampoHemopa;va
  </div>
 }
 export function HemopaRev3Documento({s,numero,setor='',hoje,profissional,hospital,update,confirmarSalvamento}:Props){
+ const {escalaFonte,controleFonte}=useFonteDocumentoP6('hemopaRev3')
  const chave=chaveHemopa(s),identidade=[setor,numero,chave].join('|')
  const lerManual=()=>s.hemopaRev3P6?.pacienteChave===chave?s.hemopaRev3P6.campos:{}
  const [rascunho,setRascunho]=useState(()=>({identidade,campos:lerManual()}))
@@ -31,7 +33,7 @@ export function HemopaRev3Documento({s,numero,setor='',hoje,profissional,hospita
  useEffect(()=>{const el=viewport.current;if(!el)return;const medir=()=>setLargura(Math.max(160,el.clientWidth-18));medir();const ro=new ResizeObserver(medir);ro.observe(el);return()=>ro.disconnect()},[])
  const campos=camposHemopaP6(s,numero,hoje,profissional,hospital,setor,manual)
  const identificacaoAvisoId=useId(),identificacaoPendente=identificacaoPendenteHemopaP6(campos)
- const problemas=medir?avisosCamposHemopaP6(campos,medir):[]
+ const problemas=medir?avisosCamposHemopaP6(campos,medir,escalaFonte):[]
  const escala=largura/HEMOPA_W*zoom/100
  const alterar=(key:string,valor:string)=>{setRascunho(prev=>({identidade,campos:{...(prev.identidade===identidade?prev.campos:lerManual()),[key]:valor}}));setAviso('')}
  const marcar=(key:string,on:boolean)=>{setRascunho(prev=>({identidade,campos:alterarMarcaHemopa(prev.identidade===identidade?prev.campos:lerManual(),key,on)}));setAviso('')}
@@ -49,13 +51,14 @@ export function HemopaRev3Documento({s,numero,setor='',hoje,profissional,hospita
   const origem=identidade,aba=window.open('','_blank');if(!aba){setAviso('Permita a abertura de uma nova aba para o PDF.');return}
   aba.opener=null;setBusy(true);setAviso('')
   try{
-   const bytes=await gerarHemopaPdf(campos)
+   const bytes=await gerarHemopaPdf(campos,undefined,escalaFonte)
    if(atual.current!==origem){aba.close();return}
    const url=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:'application/pdf'}));aba.location.href=url;window.setTimeout(()=>URL.revokeObjectURL(url),120000);setAviso(identificacaoPendente.length?'PDF aberto com identificação incompleta. Confira os campos sinalizados antes de usar.':'PDF de duas páginas aberto. Confira os dados e colha as assinaturas necessárias.')
   }catch(e){aba.close();if(atual.current===origem)setAviso(e instanceof Error?e.message:'Falha na geração do PDF.')}finally{if(atual.current===origem)setBusy(false)}
  }
  const input='w-full min-w-0 rounded border bg-background px-2 py-2'
  return <section className="mt-3 min-w-0 space-y-3 rounded border p-3">
+  {controleFonte}
  <h3 className="font-bold">HEMOPA — solicitação hemoterápica (Rev. 3)</h3>
  <p className="text-sm text-muted-foreground">Impresso anexado: Formulário de requisição de sangue — FORM AT 10, duas páginas. Confira a identificação e os últimos exames do leito. Decisões clínicas, termos, consentimento e assinaturas ficam para preenchimento manual.</p>
  <ExamesDocumentosP6 s={s} campos={['hb','ht','plaquetas','tp','ttpa']}/>
@@ -69,7 +72,7 @@ export function HemopaRev3Documento({s,numero,setor='',hoje,profissional,hospita
  <div ref={viewport} className="mx-auto w-full max-w-[760px] max-h-[80vh] overflow-auto rounded border bg-muted p-2">
  <div className="relative bg-white text-black" style={{width:HEMOPA_W*escala,height:HEMOPA_H*escala}}>
  <img src={HEMOPA_IMAGENS[pagina]} alt={'Impresso original — página '+(pagina+1)} draggable={false} className="pointer-events-none absolute inset-0 size-full"/>
- {medir&&HEMOPA_CAMPOS.filter(f=>f.page===pagina).flatMap(f=>subcamposHemopaP6(f,campos[f.key]||'').map(sub=><CampoNaImagem key={sub.key} campo={sub} valor={sub.valor} escala={escala} medir={medir} onChange={valor=>{
+ {medir&&HEMOPA_CAMPOS.filter(f=>f.page===pagina).flatMap(f=>subcamposHemopaP6(f,campos[f.key]||'').map(sub=><CampoNaImagem escalaFonte={escalaFonte} key={sub.key} campo={sub} valor={sub.valor} escala={escala} medir={medir} onChange={valor=>{
   if(!f.partes){alterar(f.key,valor);return}
   const partes=(campos[f.key]||'').split('/'),indice=Number(sub.key.split('__')[1]);while(partes.length<3)partes.push('');partes[indice]=valor;alterar(f.key,partes.join('/'))
  }}/>))}

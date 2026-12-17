@@ -19,6 +19,7 @@ export function aplicarPadraoPinottiP6(valores:Record<string,string>,padrao:Comp
  const proximo:Record<string,string>={...sairDaKabivenP6(valores),padraoParenteral:padrao}
  for(const {id} of PADROES_PARENTERAL_P6)proximo[id]=id===padrao?'Yes':''
  if(!padrao||padrao==='individual')return recalcularFichaPinottiP6(proximo)
+ delete proximo['npt-kcal-lip20']
  const volumes:Record<string,readonly string[]>={...VOLUMES_PARENTERAL_P6[padrao],oligo:['','2'],complexob:['2',''],vitc:['5','']}
  linhas.forEach((item,i)=>{for(const etapa of [1,2])proximo[`componente-${i}-${etapa}`]=volumes[item]?.[etapa-1]||''})
  return recalcularFichaPinottiP6(proximo)

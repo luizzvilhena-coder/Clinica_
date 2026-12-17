@@ -3,16 +3,16 @@ import type {DadosLaudoMedicoP6} from './pdf-laudo-medico'
 import {REFERENCIA_W as W,REFERENCIA_H as H,CAIXAS_REFERENCIA_BELEM,TEXTOS_REFERENCIA_BELEM,CAMPOS_REFERENCIA_BELEM,MARCAS_REFERENCIA_BELEM,LINHAS_REFERENCIA_BELEM,formatarDataReferencia,FONTE_REFERENCIA_BELEM} from './referencia-belem-modelo-p6'
 import type {CamposReferenciaP6} from './referencia-contrarreferencia-p6'
 const seguro=(s:string)=>s.replace(/[–—]/g,'-').replace(/[^\x09\x0A\x0D\x20-\x7E\u00A0-\u00FF]/g,' ').replace(/\r\n?/g,'\n')
-function cabe(text:string,font:PDFFont,w:number,h:number,multi=false){
+function cabe(text:string,font:PDFFont,w:number,h:number,multi=false,escalaFonte=1){
  if(text.length>12000)throw Error('Texto excede o espaço da ficha.')
- for(let size=9;size>=5;size-=.25){
+ for(let size=9*escalaFonte;size>=5;size-=.25){
   if(!multi){if(font.widthOfTextAtSize(text.replace(/\s/g,' '),size)<=w-4&&font.heightAtSize(size)*1.2<=h-4)return size;continue}
   const layout=layoutMultilineText(text,{font,fontSize:size,alignment:TextAlignment.Left,bounds:{x:0,y:0,width:w-4,height:h-4}})
   if(layout.lines.every(line=>line.width<=w-4)&&layout.lines.length*layout.lineHeight<=h-4)return size
  }
  throw Error('Há texto que não cabe na ficha. Reduza o conteúdo do campo e confira a visualização.')
 }
-export async function gerarPdfReferenciaBelemP6(c:CamposReferenciaP6,assinatura:Pick<DadosLaudoMedicoP6,'medico'|'crmNumero'|'crmUf'>){
+export async function gerarPdfReferenciaBelemP6(c:CamposReferenciaP6,assinatura:Pick<DadosLaudoMedicoP6,'medico'|'crmNumero'|'crmUf'>,escalaFonte=1){
  if(!c.paciente.trim())throw Error('Informe o nome do paciente.')
  if(!/^\d{4}-\d{2}-\d{2}$/.test(c.data)||!Number.isFinite(Date.parse(c.data+'T12:00:00Z'))||new Date(c.data+'T12:00:00Z').toISOString().slice(0,10)!==c.data)throw Error('Confira a data do documento.')
  const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold),form=pdf.getForm()
@@ -35,7 +35,7 @@ export async function gerarPdfReferenciaBelemP6(c:CamposReferenciaP6,assinatura:
   const value=seguro(f.data?formatarDataReferencia(valores[f.key]||''):valores[f.key]||''),field=form.createTextField(f.key)
   if(f.multi)field.enableMultiline();field.setText(value)
   field.addToPage(pdf.getPage(f.page),{x:f.x,y:H-f.y-f.h,width:f.w,height:f.h,borderWidth:0,backgroundColor:undefined,borderColor:undefined,font,textColor:rgb(0,0,0)})
-  try{field.setFontSize(cabe(value,font,f.w,f.h,f.multi));field.updateAppearances(font)}catch{throw Error('O campo “'+f.label+'” excedeu o espaço da ficha. Reduza o texto antes de gerar o PDF.')}
+  try{field.setFontSize(cabe(value,font,f.w,f.h,f.multi,escalaFonte));field.updateAppearances(font)}catch{throw Error('O campo “'+f.label+'” excedeu o espaço da ficha. Reduza o texto antes de gerar o PDF.')}
  }
  const radios=new Map<string,ReturnType<typeof form.createRadioGroup>>()
  for(const m of MARCAS_REFERENCIA_BELEM){const opts={x:m.x+1,y:H-m.y-m.h+1,width:m.w-2,height:m.h-2,borderWidth:0,backgroundColor:undefined,borderColor:undefined,textColor:rgb(0,0,0)}

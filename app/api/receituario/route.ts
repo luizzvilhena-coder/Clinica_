@@ -10,7 +10,9 @@ async function GETAutenticado(req:NextRequest){try{
  const db=supabaseServer(),id=req.nextUrl.searchParams.get('pdf')
  if(id){if(!/^[a-f0-9-]{36}$/i.test(id))return json({error:'Documento inválido.'},400)
   const r=await db.from('clinica_receituarios').select('*').eq('id',id).eq('aplicativo',CONFIG_PROFISSIONAL.app).maybeSingle();if(r.error)throw r.error;if(!r.data)return json({error:'Receituário não encontrado.'},404)
-  const bytes=await gerarPdfReceituario({paciente:r.data.paciente,prontuario:r.data.prontuario,data:r.data.data,hospitalCnes:r.data.hospital_cnes,texto:r.data.texto,autor:r.data.autor})
+  const percentual=Number(req.nextUrl.searchParams.get("fonte"))
+  const escalaFonte=percentual>=70&&percentual<=150&&percentual%10===0?percentual/100:1
+  const bytes=await gerarPdfReceituario({paciente:r.data.paciente,prontuario:r.data.prontuario,data:r.data.data,hospitalCnes:r.data.hospital_cnes,texto:r.data.texto,autor:r.data.autor},escalaFonte)
   return new NextResponse(new Uint8Array(bytes),{headers:{'Content-Type':'application/pdf','Content-Disposition':'inline; filename="receituario-duas-vias.pdf"','Cache-Control':'private, no-store'}})
  }
  const chave=req.nextUrl.searchParams.get('pacienteChave')||'';if(!/^[a-f0-9]{64}$/.test(chave))return json({error:'Paciente inválido.'},400)

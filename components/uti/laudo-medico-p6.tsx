@@ -1,4 +1,5 @@
 'use client'
+import {useFonteDocumentoP6} from './fonte-documento-p6'
 import {DocumentoLivreImagemP6} from './documento-livre-imagem-p6'
 import {useState} from 'react'
 import {HOSPITAIS_DOCUMENTOS} from '@/lib/hospitais-documentos-p6'
@@ -19,6 +20,7 @@ type Rascunho={identidade:string;paciente:string;data:string;texto:string;hospit
 const input='mt-1 w-full rounded-md border border-sky-400 bg-background px-3 py-2 text-sm'
 const dados=(s:LeitoState)=>((s as LeitoState&{documentosP6?:{laudoMedico?:Rascunho}}).documentosP6||{}).laudoMedico
 export function LaudoMedicoP6({s,update,confirmarSalvamento,hoje,hospital,profissional}:Props){
+ const {escalaFonte,controleFonte}=useFonteDocumentoP6('laudo')
  const identidade=[s.nomeCompleto,s.prontuario,s.dataNascimento].join('|')
  const salvo=dados(s)?.identidade===identidade?dados(s):undefined
  const [paciente,setPaciente]=useState(salvo?.paciente||s.nomeCompleto||'')
@@ -60,7 +62,7 @@ export function LaudoMedicoP6({s,update,confirmarSalvamento,hoje,hospital,profis
     medico:perfil?.nomeCompleto||profissional,
     crmNumero:perfil?.crmNumero,crmUf:perfil?.crmUf
    }
-   const arquivo=await gerarPdfLaudoMedico(pdf)
+   const arquivo=await gerarPdfLaudoMedico(pdf,escalaFonte)
    const url=URL.createObjectURL(new Blob([new Uint8Array(arquivo)],{type:'application/pdf'}))
    if(janela)janela.location.href=url
    else {const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener';link.click()}
@@ -72,6 +74,7 @@ export function LaudoMedicoP6({s,update,confirmarSalvamento,hoje,hospital,profis
   }finally{setBusy(false)}
  }
  return <section className="mt-3 space-y-3 rounded-lg border border-sky-300 bg-card p-3">
+  {controleFonte}
   <div className="flex items-center gap-2 font-bold"><FileText className="size-4 text-sky-700"/> LAUDO MÉDICO — A4</div>
   <p className="text-xs text-muted-foreground">Uma via em folha A4 vertical. Nome do paciente e data vêm preenchidos do prontuário; revise antes de imprimir.</p>
   <label className="block text-sm font-semibold">Hospital do cabeçalho<select className={input} value={cnes} disabled={somenteLeitura} onChange={e=>{setCnes(e.target.value);atualizar({hospitalCnes:e.target.value})}}><option value="" disabled>Selecione</option>{HOSPITAIS_DOCUMENTOS.map(h=><option key={h.cnes} value={h.cnes}>{h.rotulo}</option>)}</select></label>
@@ -80,7 +83,7 @@ export function LaudoMedicoP6({s,update,confirmarSalvamento,hoje,hospital,profis
    <label className="text-sm font-semibold">Data<input type="date" className={input} value={data} disabled={somenteLeitura} onChange={e=>{setData(e.target.value);atualizar({data:e.target.value})}}/></label>
   </div>
   <label className="block text-sm font-semibold">Texto do laudo médico<textarea className={input+' min-h-72 resize-y leading-relaxed'} value={texto} readOnly={somenteLeitura} onChange={e=>{setTexto(e.target.value);atualizar({texto:e.target.value})}} placeholder="Digite o laudo médico. Este texto será impresso em uma via no A4."/></label>
-  </details><DocumentoLivreImagemP6 titulo="Laudo médico" hospital={hospitalEscolhido?.nome||''} paciente={paciente} data={data} texto={texto} profissional={profissional} somenteLeitura={somenteLeitura} onPaciente={v=>{setPaciente(v);atualizar({paciente:v})}} onData={v=>{setData(v);atualizar({data:v})}} onTexto={v=>{setTexto(v);atualizar({texto:v})}}/>
+  </details><DocumentoLivreImagemP6 escalaFonte={escalaFonte} titulo="Laudo médico" hospital={hospitalEscolhido?.nome||''} paciente={paciente} data={data} texto={texto} profissional={profissional} somenteLeitura={somenteLeitura} onPaciente={v=>{setPaciente(v);atualizar({paciente:v})}} onData={v=>{setData(v);atualizar({data:v})}} onTexto={v=>{setTexto(v);atualizar({texto:v})}}/>
   {!somenteLeitura&&<div className="flex flex-wrap gap-2">
    <button type="button" disabled={busy||!paciente.trim()||!texto.trim()} className="rounded-md border border-sky-500 px-4 py-2 text-sm font-bold disabled:opacity-40" onClick={()=>void salvar()}>{busy?'Processando…':'Salvar rascunho no leito'}</button>
    <button type="button" disabled={busy||!paciente.trim()||!texto.trim()||!data||!hospitalEscolhido} className="rounded-md bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-40" onClick={()=>void gerar()}>Gerar laudo médico em A4</button>

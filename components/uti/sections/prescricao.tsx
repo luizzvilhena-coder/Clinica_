@@ -24,7 +24,7 @@ import {useDicionarioClinicoP6} from '@/lib/dicionario-clinico-cliente-p6'
 import {nomeCadastradoP6,nomesCadastradosP6} from '@/lib/dicionario-clinico-p6'
 import {DietaHidratacao} from '../dieta-hidratacao'
 import {linhasDietaHidratacao,textoSolucaoPrescricaoP6} from '@/lib/dieta-hidratacao'
-import {lerNptPrescricaoP6,revisarNptPrescricaoP6} from '@/lib/npt-prescricao-p6'
+import {lerNptPrescricaoP6} from '@/lib/npt-prescricao-p6'
 import {nomeAntibioticoCardP6,antibioticoNoInicioP6,somenteNomeAntibioticoP6} from '@/lib/antibioticos-alias-p6'
 import {lerProfilaxiaPrescrita} from '@/lib/profilaxias-prescricao'
 import {ANTIBIOTICOS,emptyAtb,atualizarLamgPrescricao} from '@/lib/uti'
@@ -629,10 +629,6 @@ function LinhaBasePrescricaoP6({setor,categoria,numero,s,update,hoje,confirmarSa
    categoria==='atb'&&draft.atbSim&&(!draft.atbs.length||draft.atbs.some(a=>!a.nome.trim()))){setErro('Selecione o item antes de confirmar.');return}
   if(categoria==='atb'&&draft.atbPrevSim&&draft.atbsPrev.some(a=>!a.nome.trim())&&(!base.current.atbPrevSim||!mesmoConteudo(draft.atbsPrev,base.current.atbsPrev))){
    setErro('Confirme o nome do antibiótico prévio ou exclua a linha vazia.');return
-  }
-  if(categoria==='dieta'&&lerNptPrescricaoP6(draft)){
-   const revisao=revisarNptPrescricaoP6(draft)
-   if(!revisao.total){setErro(revisao.aviso||'Confira a composição da NPT antes de confirmar.');return}
   }
   const inicio=base.current,paciente=identidadeCondutas(0,'',inicio)
   let aplicado:LeitoState|undefined,antes:LeitoState|undefined

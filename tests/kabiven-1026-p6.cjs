@@ -44,7 +44,7 @@ test('Kabiven central tem uma apresentação, valores por bolsa e composição d
  assert.match(html,/Cloreto de potássio/)
 })
 
-test('a prescrição identifica a bolsa, calcula uma fração ou uma bolsa e não transfere a mistura',()=>{
+test('o registro anterior identifica a bolsa, calcula uma fração ou uma bolsa e não transfere a mistura',()=>{
  const s=paciente()
  s.dietaNptP6=selecionar(s,'padrao31')
  s.dietaNptP6=selecionar(s,b.id)
@@ -58,7 +58,7 @@ test('a prescrição identifica a bolsa, calcula uma fração ou uma bolsa e nã
  assert.equal(revisar({...s,prontuario:'OUTRO'}).total,undefined)
  const salvo=JSON.parse(JSON.stringify(s))
  assert.deepEqual(revisar(salvo),revisar(s))
- assert.match(prescricaoVisualAtual(salvo)[0].texto,/KABIVEN 1026 ML.*900 KCAL.*21,375 ML\/H/)
+ assert.equal(prescricaoVisualAtual(salvo)[0].texto,'DIETA PARENTERAL CENTRAL, 21,375 ML/H')
  for(const componente of [NptPrescricaoP6,RevisaoNptPrescricaoP6]){
   const html=desenhar(componente,salvo)
   assert.match(html,/Kabiven 1026 mL/)

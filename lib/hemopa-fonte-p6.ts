@@ -13,10 +13,10 @@ function quebrar(texto:string,largura:number,medir:(s:string)=>number,size:numbe
  }
  return linhas
 }
-export function layoutCampoHemopaP6(campo:Pick<CampoHemopa,'w'|'h'|'multi'>,texto:string,medir:(texto:string)=>number):LayoutHemopaP6{
+export function layoutCampoHemopaP6(campo:Pick<CampoHemopa,'w'|'h'|'multi'>,texto:string,medir:(texto:string)=>number,escalaFonte=1):LayoutHemopaP6{
  const valor=texto.replace(/\r\n?/g,'\n'),largura=Math.max(1,campo.w-2)
  let ultimo:LayoutHemopaP6={size:7,linhas:[valor],baseline:campo.h/2+1.8,entrelinhas:7.7,excede:true}
- for(let decimos=95;decimos>=70;decimos--){
+ for(let decimos=Math.round(95*escalaFonte);decimos>=Math.min(70,Math.round(95*escalaFonte));decimos--){
   const size=decimos/10,linhas=campo.multi?quebrar(valor,largura,medir,size):[valor],altura=size*(.925+(linhas.length-1)*1.1)
   const excede=altura>campo.h-1||linhas.some(l=>medir(l)*size>largura)||(!campo.multi&&valor.includes('\n'))
   ultimo={size,linhas,baseline:(campo.h-altura)/2+.718*size,entrelinhas:size*1.1,excede}

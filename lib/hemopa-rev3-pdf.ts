@@ -21,7 +21,7 @@ export function camposHemopaP6(s:LeitoState,numero:number,hoje:string,profission
 export function identificacaoPendenteHemopaP6(campos:Record<string,string>){
  return [!campos.nome?.trim()?'Nome completo':'',!campos.sexo?.trim()?'Sexo':''].filter(Boolean)
 }
-export function avisosCamposHemopaP6(campos:Record<string,string>,medir:(t:string)=>number){
+export function avisosCamposHemopaP6(campos:Record<string,string>,medir:(t:string)=>number,escalaFonte=1){
  const avisos:string[]=[]
  for(const f of HEMOPA_CAMPOS){
   const valor=campos[f.key]||''
@@ -29,7 +29,7 @@ export function avisosCamposHemopaP6(campos:Record<string,string>,medir:(t:strin
   if(f.partes&&!/^(\d{0,2})(?:\/(\d{0,2}))?(?:\/(\d{0,4}))?$/.test(formatarDataHemopa(valor))){avisos.push(f.label+': confira a data (DD/MM/AAAA).');continue}
   for(const sub of subcamposHemopaP6(f,valor)){
    let caracteres=true;const seguro=(t:string)=>{try{return medir(t)}catch{caracteres=false;return Infinity}}
-   const layout=layoutCampoHemopaP6(sub,sub.valor,seguro)
+   const layout=layoutCampoHemopaP6(sub,sub.valor,seguro,escalaFonte)
    if(!caracteres){avisos.push(f.label+': contém um caractere não suportado pela fonte do impresso.');break}
    if(layout.excede){avisos.push(f.label+': o texto não cabe de forma legível. Revise ou abrevie antes de gerar.');break}
   }
@@ -40,10 +40,10 @@ let fonteMedida:Promise<(texto:string)=>number>|undefined
 export function carregarMedidorHemopaP6(){
  return fonteMedida??=(async()=>{const p=await PDFDocument.create(),f=await p.embedFont(StandardFonts.Helvetica);return (t:string)=>f.widthOfTextAtSize(t,1)})()
 }
-export async function gerarHemopaPdf(campos:Record<string,string>,modelo?:Uint8Array){
+export async function gerarHemopaPdf(campos:Record<string,string>,modelo?:Uint8Array,escalaFonte=1){
  const base=modelo||await (async()=>{const r=await fetch(HEMOPA_MODELO);if(!r.ok)throw Error('Não foi possível carregar o impresso anexado. Tente novamente.');return new Uint8Array(await r.arrayBuffer())})()
  const pdf=await PDFDocument.load(base),regular=await pdf.embedFont(StandardFonts.Helvetica),medir=(t:string)=>regular.widthOfTextAtSize(t,1)
- const avisos=avisosCamposHemopaP6(campos,medir)
+ const avisos=avisosCamposHemopaP6(campos,medir,escalaFonte)
  if(avisos.length)throw Error(avisos.join('\n'))
  // Substitui os widgets vazios do anexo por campos com nomes estáveis e coordenadas conferidas.
  const outrasAnotacoes=pdf.getPages().map(p=>(p.node.Annots()?.asArray()||[]).filter(ref=>{
@@ -55,7 +55,7 @@ export async function gerarHemopaPdf(campos:Record<string,string>,modelo?:Uint8A
  // Remover suas referências evita anotações duplicadas ou referências quebradas.
  pdf.getPages().forEach((p,i)=>p.node.set(PDFName.of('Annots'),pdf.context.obj(outrasAnotacoes[i])))
  for(const f of HEMOPA_CAMPOS)for(const sub of subcamposHemopaP6(f,campos[f.key]||'')){
-  const campo=form.createTextField(sub.key),layout=layoutCampoHemopaP6(sub,sub.valor,medir),page=pdf.getPage(f.page)
+  const campo=form.createTextField(sub.key),layout=layoutCampoHemopaP6(sub,sub.valor,medir,escalaFonte),page=pdf.getPage(f.page)
   campo.setText(sub.valor);if(sub.multi)campo.enableMultiline()
   campo.addToPage(page,{x:sub.x,y:page.getHeight()-sub.y-sub.h,width:sub.w,height:sub.h,borderWidth:0,borderColor:undefined,backgroundColor:undefined,font:regular,textColor:rgb(0,0,0)})
   campo.setFontSize(layout.size)

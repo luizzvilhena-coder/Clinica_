@@ -1,7 +1,8 @@
+import {fonteMultilinhaP6} from './fonte-campo-pdf-p6'
 import {PDFDocument,StandardFonts,rgb,TextAlignment} from 'pdf-lib'
 import {celulasCampoSinanP6,valorCampoSinanP6,type ModeloSinanP6,type CampoSinanP6} from './sinan-p6'
 const seguro=(v:string)=>v.replace(/[–—]/g,'-').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[^\u0020-\u007e\u00a0-\u00ff\n]/g,'?')
-export async function preencherSinanPdfP6(bytes:Uint8Array,modelo:ModeloSinanP6,valores:Record<string,string>,extras:CampoSinanP6[]=[]){
+export async function preencherSinanPdfP6(bytes:Uint8Array,modelo:ModeloSinanP6,valores:Record<string,string>,extras:CampoSinanP6[]=[],escalaFonte=1){
  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array(bytes)))).map(v=>v.toString(16).padStart(2,'0')).join('')
  if(hash!==modelo.sha256)throw Error('O modelo foi atualizado. Atualize a página antes de preencher para manter o alinhamento.')
  const doc=await PDFDocument.load(bytes),font=await doc.embedFont(StandardFonts.Helvetica),form=doc.getForm()
@@ -23,7 +24,7 @@ export async function preencherSinanPdfP6(bytes:Uint8Array,modelo:ModeloSinanP6,
     if(c.x<0||c.y<0||c.w<=0||c.h<=0||c.x+c.w>page.getWidth()||c.y+c.h>page.getHeight())throw Error('Quadrinho fora da página: '+f.label)
     const digito=form.createTextField('p6_'+f.id+'_digito_'+(i+1));digito.setText(texto[i]==='_'?'':texto[i]||'');digito.setMaxLength(1);digito.setAlignment(TextAlignment.Center)
     digito.addToPage(page,{x:c.x,y:page.getHeight()-c.y-c.h,width:c.w,height:c.h,font,borderWidth:0,backgroundColor:undefined,borderColor:undefined,textColor:rgb(0,0,0)})
-    digito.setFontSize(Math.max(2,Math.min(10,c.h*.85,c.w*1.2)));digito.updateAppearances(font)
+    digito.setFontSize(Math.max(2,Math.min(10*escalaFonte,c.h*.85,c.w*1.2)));digito.updateAppearances(font)
    }
    continue
   }
@@ -35,7 +36,7 @@ export async function preencherSinanPdfP6(bytes:Uint8Array,modelo:ModeloSinanP6,
   else if(f.h>=24)campo.enableMultiline()
   const w=font.widthOfTextAtSize(texto.replace(/\n/g,' '),1)
   campo.addToPage(page,{x:f.x,y:page.getHeight()-f.y-f.h,width:f.w,height:f.h,font,borderWidth:0,backgroundColor:undefined,borderColor:undefined,textColor:rgb(0,0,0)})
-  campo.setFontSize(Math.max(.5,Math.min(10,f.h/1.3,f.comb?9:f.h>=24?9:(f.w-3)/Math.max(.01,w))))
+  campo.setFontSize(Math.max(.5,Math.min(10*escalaFonte,f.h/1.3,f.comb?9*escalaFonte:f.h>=24?fonteMultilinhaP6(texto,font,f.w,f.h,9*escalaFonte):(f.w-3)/Math.max(.01,w))))
   campo.updateAppearances(font)
  }
  doc.setTitle(modelo.titulo||'Ficha de notificação / investigação — SINAN')

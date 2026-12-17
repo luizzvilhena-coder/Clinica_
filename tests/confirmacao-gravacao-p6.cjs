@@ -28,8 +28,10 @@ async function testar(setor,modo){
   },
   rpc:()=>({data:modo==='conflito'?{error:'conflito'}:{ok:true,versao:3}}),
  }
+ const avisos=[]
  const mocks={
-  'next/server':{NextResponse:Response},
+  'next/server':{NextResponse:Response,after:fn=>fn()},
+  '@/lib/avisos-leitos-server-p6':{avisarGravacaoP6:setor=>avisos.push(setor)},
   '@/lib/contexto-profissional-server':{comAutorRota:f=>f},
   '@/lib/supabase-server':{supabaseServer:()=>db},
   '@/lib/historico-unico':{guardarHistoricoUnico:async()=>{if(modo==='erroHistorico')throw Error('falha')}},
@@ -38,6 +40,7 @@ async function testar(setor,modo){
  const {PUT}=carregar('app/api/leito/route.ts',mocks)
  const r=await PUT(new Request('https://teste.invalid/api/leito?setor='+encodeURIComponent(setor),{method:'PUT',body:JSON.stringify({numero:1,versao:2,geracao:1,dados})}))
  const resultado=await r.json()
+ assert.deepEqual(avisos,modo==='conflito'||setor==='Enfermaria'?[]:[setor])
  if(modo==='conflito'){assert.equal(r.status,409);assert.ok(!resultado.conteudoConfirmado);return}
  assert.equal(r.status,200,JSON.stringify(resultado))
  assert.equal(resultado.conteudoConfirmado,['igual','erroHistorico'].includes(modo))

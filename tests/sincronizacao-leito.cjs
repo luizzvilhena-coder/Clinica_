@@ -1,7 +1,8 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const ts=require('typescript');
 const compile=(src,name)=>ts.transpileModule(src,{fileName:name,reportDiagnostics:true,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
-function load(repo,name){const src=fs.readFileSync(repo+'/lib/'+name+'.ts','utf8'),module={exports:{}};vm.runInNewContext(compile(src,name+'.ts'),{module,exports:module.exports,require:p=>load(repo,p.replace('./',''))});return module.exports;}
+const carregar=require('./helpers/carregar-ts.cjs')()
+function load(repo,name){return carregar('lib/'+name)}
 const clone=x=>JSON.parse(JSON.stringify(x));
 const patient=(n='TESTE A')=>({nomeCompleto:n,dataNascimento:'1970-01-01',prontuario:n,diag:'Teste',fc:'80',pa:'120',saps3Justificativas:[],desfecho:{tipo:'Alta',data:'2026-11-18',hora:'12:00'}});
 const vazio=()=>({nomeCompleto:'',dataNascimento:'',prontuario:'',diag:'',fc:'',pa:'',saps3Justificativas:[],desfecho:{tipo:'',data:'',hora:''}});

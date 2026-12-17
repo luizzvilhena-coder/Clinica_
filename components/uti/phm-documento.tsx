@@ -1,4 +1,5 @@
 'use client'
+import {useFonteDocumentoP6} from './fonte-documento-p6'
 import {ExamesDocumentosP6} from './exames-documentos-p6'
 import {useEffect,useState} from 'react'
 import type {LeitoState} from '@/lib/uti'
@@ -12,6 +13,7 @@ const familias:Record<string,string>={montserrat:'PhmMontserrat',lexend:'PhmLexe
 const fonteCampo=(nome:string)=>familias[nome.replace(/-(regular|bold)$/,'')]
 
 export function PhmDocumento({s,numero,hoje,profissional,update,onClose,dadosBase,camposIniciais,exigirRevisao=false}:Props){
+ const {escalaFonte,controleFonte}=useFonteDocumentoP6('phm')
  const chave=chavePacientePhm(s)
  const [manual,setManual]=useState<Record<string,string>>(()=>camposIniciais|| (s.phmP6?.pacienteChave===chave?s.phmP6.campos:{}))
  const [revisado,setRevisado]=useState(false)
@@ -33,7 +35,7 @@ export function PhmDocumento({s,numero,hoje,profissional,update,onClose,dadosBas
   setGerando(true);setAviso('')
   try{
    const pedido={...(dadosBase||dadosAutomaticosPhm(s,numero,hoje,profissional)),...manual}
-   const bytes=await carregarPdfPhm(pedido)
+   const bytes=await carregarPdfPhm(pedido,escalaFonte)
    const url=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:'application/pdf'}))
    visualizacao.location.href=url
    window.setTimeout(()=>URL.revokeObjectURL(url),60_000)
@@ -43,13 +45,15 @@ export function PhmDocumento({s,numero,hoje,profissional,update,onClose,dadosBas
   finally{setGerando(false)}
  }
  const tamanhoCampo=(f:typeof CAMPOS_PHM[number],texto:string)=>{
-  if(f.multi||!texto||!fontesProntas)return f.size
+  const base=Math.min(f.size*escalaFonte,Math.max(f.size,f.h*.85))
+  if(f.multi||!texto||!fontesProntas)return base
   const contexto=document.createElement('canvas').getContext('2d')
-  if(!contexto)return f.size
+  if(!contexto)return base
   contexto.font=`${f.font.endsWith('-bold')?'700':'400'} 100px ${fonteCampo(f.font)}`
-  return Math.max(3,Math.min(f.size,(f.w-2)*100/Math.max(1,contexto.measureText(texto.toLocaleUpperCase('pt-BR')).width)))
+  return Math.max(3,Math.min(base,(f.w-2)*100/Math.max(1,contexto.measureText(texto.toLocaleUpperCase('pt-BR')).width)))
  }
  return <div className="mt-3 rounded-lg border border-primary/30 p-3">
+  {controleFonte}
   <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold">PHM — solicitação de procedimentos e produtos hemoterápicos</h3><button data-p6-x type="button" onClick={onClose} aria-label="Fechar PHM" className="p6-fechar-clinico">×</button></div>
   <p className="mt-1 text-sm text-muted-foreground">{dadosBase?'Confira a identificação e a prescrição na área de conferência. Os demais dados e marcações dependem de preenchimento e revisão manual.':'Dados do paciente, data e hora aparecem automaticamente. Edite nos campos acima ou diretamente no documento. As duas páginas ficam sincronizadas.'}</p>
   <ExamesDocumentosP6 s={s} campos={['hb','ht','plaquetas','tp','ttpa']}/>

@@ -11,7 +11,7 @@ export function AporteParenteralP6({valores, campos, alterar, persistir, titulo=
   persistir?: () => void
   titulo?: string
 }) {
-  const {total, dia, aviso, motivoDia, volumeEstimado, componentesDesconhecidos} = calcularAporteParenteralP6(valores, campos)
+  const {total, etapas, dia, aviso, motivoDia, volumeEstimado, componentesDesconhecidos} = calcularAporteParenteralP6(valores, campos)
   const kabiven = valores.padraoParenteral===KABIVEN_1026.id
   const emUso = EMULSOES_PARENTERAL_P6.filter(({id}) => [1, 2].some(etapa => valores[`np-${id}-${etapa}`]?.trim()))
 
@@ -23,7 +23,8 @@ export function AporteParenteralP6({valores, campos, alterar, persistir, titulo=
       <div className="overflow-x-auto"><table className="w-full text-left tabular-nums">
         <thead><tr><th scope="col">Período</th><th scope="col">Volume (mL)</th><th scope="col">Energia (kcal)</th><th scope="col">Proteína (g)</th></tr></thead>
         <tbody>
-          <tr className="border-t"><th scope="row" className="py-2 pr-2 font-medium">{kabiven?'Bolsa inteira':'Composição completa'}</th><td>{formatar.format(total.volume)}</td><td>{formatar.format(total.kcal)}</td><td>{formatar.format(total.proteina)}</td></tr>
+          {!kabiven&&etapas?.map(e=><tr key={e.etapa} className="border-t"><th scope="row" className="py-2 pr-2 font-medium">{e.etapa}ª etapa</th><td>{formatar.format(e.volume)}</td><td>{formatar.format(e.kcal)}</td><td>{formatar.format(e.proteina)}</td></tr>)}
+          <tr className="border-t font-semibold"><th scope="row" className="py-2 pr-2">{kabiven?'Bolsa inteira':'Total preparado'}</th><td>{formatar.format(total.volume)}</td><td>{formatar.format(total.kcal)}</td><td>{formatar.format(total.proteina)}</td></tr>
           {dia && <tr className="border-t font-semibold"><th scope="row" className="py-2 pr-2">Infusão em 24 h</th><td>{formatar.format(dia.volume)}</td><td>{formatar.format(dia.kcal)}</td><td>{formatar.format(dia.proteina)}</td></tr>}
         </tbody>
       </table></div>

@@ -1,4 +1,5 @@
 'use client'
+import {acompanharGravacoesP6} from '@/lib/avisos-leitos-cliente-p6'
 import {FuncoesEliminacoesP6} from './funcoes-eliminacoes-p6'
 import {alterarEliminacoesP6} from '@/lib/funcoes-eliminacoes-p6'
 import {textosComparativosP6} from '@/lib/texto-comparativo-p6'
@@ -356,6 +357,7 @@ export function Painel({ setor }: { setor: string }) {
   usePadraoSubcards()
   const premium=usePremium()
   const bundleDisponivel=premium&&usaBundleUti(setor)
+  useEffect(()=>{if(bundleDisponivel)return acompanharGravacoesP6(setor)},[bundleDisponivel,setor])
   const carrosselRef = useRef<HTMLElement | null>(null)
   const rolagemTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [geracao, setGeracao] = useState(0)

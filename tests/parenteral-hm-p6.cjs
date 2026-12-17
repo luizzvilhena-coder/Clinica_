@@ -10,7 +10,8 @@ for(const[padrao,esperado]of Object.entries(esperados))test(padrao+': copia etap
  for(const etapa of [1,2]){for(const[k,i]of [['amino10',0],['glicose50',1],['glicose10',2],['glicose5',3],['lip20',4],['insulina',5]])assert.equal(v['np-'+k+'-'+etapa],esperado[i]?String(esperado[i]):'',k);for(const k of ['nacl10','kcl10','mg10','fosfato2'])assert.equal(v['np-'+k+'-'+etapa],'10');assert.equal(v['np-calcio10-'+etapa],etapa===2?'10':'');for(const k of ['agua','heparina5000','nacl20','kcl191','mg50','mg1','fosfato10','frutovitam','oligo4','oligo5','lip10','tcm10','tcm20'])assert.equal(v['np-'+k+'-'+etapa],'');}
  assert.equal(v.nome,'PACIENTE TESTE');assert.equal(v.viaCentral,'Yes');assert.equal(v.peso,'70');assert.equal(v['volumeTotal-1'],'');assert.match(v.referenciaPadrao,/Conferir complexo B/);
  const out=await preencherDocumentoAdicionadoP6(fs.readFileSync(path.join(root,'public',meta.parenteral.pdf)),'parenteral',v),pdf=await PDFDocument.load(out);
- for(const f of meta.parenteral.fields){const field=pdf.getForm().getField(f.name);assert.ok(field.acroField.getWidgets().length);if(f.kind==='text')assert.equal(field.getText()||'',v[f.name]||'');}
+ const esperadosPdf={...v,volumeFinal:'2090','volumeTotal-1':'1040','volumeTotal-2':'1050'}
+ for(const f of meta.parenteral.fields){const field=pdf.getForm().getField(f.name);assert.ok(field.acroField.getWidgets().length);if(f.kind==='text')assert.equal(field.getText()||'',esperadosPdf[f.name]||'');}
  assert.ok(meta.parenteral.fields.find(f=>f.name==='np-insulina-1').label.endsWith('(UI)'));
 });
 test('individual mantém edição; trocar padrão limpa composição anterior sem alterar identificação',()=>{

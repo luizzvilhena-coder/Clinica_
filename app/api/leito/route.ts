@@ -2,7 +2,9 @@ import {mesmoConteudo} from '@/lib/confirmar-salvamento'
 import {preservarRegistrosMedicosP6} from '@/lib/preservar-registros-medicos-p6'
 import {comAutorRota} from '@/lib/contexto-profissional-server'
 import {setorAtual,setorSolicitado,leitoExtra} from '@/lib/setor-api'
-import { NextRequest, NextResponse } from 'next/server'
+import { after, NextRequest, NextResponse } from 'next/server'
+import {avisarGravacaoP6} from '@/lib/avisos-leitos-server-p6'
+import {usaBundleUti} from '@/lib/bundle-uti'
 import { supabaseServer } from '@/lib/supabase-server'
 import { guardarHistoricoUnico } from '@/lib/historico-unico'
 async function generation(){const {data,error}=await supabaseServer().from('uti_painel_estado').select('geracao').eq('id',1).single();if(error)throw error;return Number(data.geracao)}
@@ -55,6 +57,11 @@ return NextResponse.json(data,{headers:{'Cache-Control':'no-store'}})
 }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Erro'},{status:500})}}
 
 export const GET=comAutorRota(GETAutenticado)
-export const PUT=comAutorRota(PUTAutenticado)
+export const PUT=comAutorRota(async(req:Request)=>{
+ const resposta=await PUTAutenticado(req)
+ const setor=setorSolicitado(req)
+ if(resposta.ok&&setor&&usaBundleUti(setor))after(()=>avisarGravacaoP6(setor))
+ return resposta
+})
 export const DELETE=comAutorRota(DELETEAutenticado)
 

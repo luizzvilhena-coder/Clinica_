@@ -124,6 +124,42 @@ export function atualizarEvolucaoIncrementalP6(atual:string,base:string,novo:str
  return {texto:resultado.map(b=>b.texto).join(''),base:bases.map(b=>b.texto).join(''),conflitos}
 }
 
+// Uma mudança do Bundle pode chegar enquanto o restante do texto ainda está no teclado.
+// Atualizar somente este bloco, mantendo a referência dos demais tópicos intacta.
+const trechoBundle=(t:string)=>/^[ \t]*#[ \t]*BUNDLE DE UTI[ \t]*:?[ \t]*(?:\r?\n|$)[\s\S]*?(?=^[ \t]*#|(?![\s\S]))/im.exec(t)?.[0].trimEnd()||''
+function trocarTrecho(texto:string,anterior:string,novo:string){
+ if(anterior===novo)return texto
+ if(anterior){
+  const i=texto.indexOf(anterior),fim=i+anterior.length
+  if(!novo&&fim===texto.length&&texto.slice(0,i).endsWith('\n\n'))return texto.slice(0,i-2)
+  return texto.slice(0,i)+novo+texto.slice(fim)
+ }
+ const conduta=/^[ \t]*#[ \t]*CONDUTAS?[ \t]*:?[ \t]*(?:\r?\n|$)[\s\S]*?(?=^[ \t]*#|(?![\s\S]))/im.exec(texto)
+ const i=conduta?conduta.index+conduta[0].trimEnd().length:texto.trimEnd().length
+ return texto.slice(0,i)+(i?'\n\n':'')+novo+texto.slice(i)
+}
+
+export function sincronizarBlocoBundleP6(texto:string,base:string,gerado:string){
+ const antes=trechoBundle(base),novo=trechoBundle(gerado)
+ const manter={texto,base,conflito:false}
+ if(antes===novo||!texto.trim())return manter
+ const atual=trechoBundle(texto)
+ // A remoção manual de um tópico também é uma edição.
+ if(antes&&!atual)return manter
+ if(!antes&&atual&&atual!==novo||!novo&&atual!==antes)return {...manter,conflito:true}
+ const r=mesclarBloco(antes,atual,novo)
+ return {texto:trocarTrecho(texto,atual,r.texto),base:trocarTrecho(base,antes,r.base),conflito:r.conflito}
+}
+
+type DocumentoBundle={texto:string;baseGerada?:string;data:string;id:string;salvoEm:string}
+export function mudouSoBundleAutomaticoP6(antes?:Partial<DocumentoBundle>,depois?:Partial<DocumentoBundle>){
+ if(!antes?.baseGerada||!depois?.baseGerada||!antes.texto||!depois.texto||!antes.id||!antes.data||
+    antes.data!==depois.data||antes.id!==depois.id||
+    antes.salvoEm!==depois.salvoEm||antes.texto===depois.texto)return false
+ const r=sincronizarBlocoBundleP6(antes.texto,antes.baseGerada,depois.baseGerada)
+ return r.texto===depois.texto
+}
+
 /** Older documents have no generation reference. Missing device identities can
  * still be added without guessing which existing sentences were edited. */
 export function acrescentarDispositivosAusentesP6(texto:string,linhas:string[]){

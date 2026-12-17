@@ -2,16 +2,16 @@
 import {Fragment,useRef} from 'react'
 import {celulasCampoSinanP6,editarCelulaSinanP6,valorCampoSinanP6,type CampoSinanP6,type ModeloSinanP6} from '@/lib/sinan-p6'
 
-type Props={campo:CampoSinanP6;valor:string;onChange:(v:string)=>void;onBlur:()=>void;pagina?:ModeloSinanP6['pages'][number];onSelect?:()=>void}
+type Props={escalaFonte?:number;campo:CampoSinanP6;valor:string;onChange:(v:string)=>void;onBlur:()=>void;pagina?:ModeloSinanP6['pages'][number];onSelect?:()=>void}
 
 /** The form list and the original page edit the same individual digits. */
-export function CampoSinanP6Editor({campo:f,valor,onChange,onBlur,pagina,onSelect}:Props){
+export function CampoSinanP6Editor({escalaFonte=1,campo:f,valor,onChange,onBlur,pagina,onSelect}:Props){
  const refs=useRef<(HTMLInputElement|null)[]>([]),cells=celulasCampoSinanP6(f),texto=valorCampoSinanP6(f,valor)
  const focar=(i:number)=>{refs.current[i]?.focus();refs.current[i]?.select()}
  const aplicar=(el:HTMLInputElement|HTMLButtonElement|null,c:{x:number;y:number;w:number;h:number},centrado=false)=>{
   if(!el)return
   if(!pagina){if(centrado&&!f.square)for(const[k,v]of Object.entries({width:'1.65rem',height:'2rem','min-width':'1.65rem','max-width':'1.65rem','min-height':'2rem','max-height':'2rem',padding:'0','text-align':'center','box-sizing':'border-box','flex-shrink':'0'}))el.style.setProperty(k,v,'important');return}
-  const css:Record<string,string>={position:'absolute',left:100*c.x/pagina.w+'%',top:100*c.y/pagina.h+'%',width:100*c.w/pagina.w+'%',height:100*c.h/pagina.h+'%',padding:centrado?'0':'0 1px',margin:'0',border:'0',background:'#dbeafe',color:'#000','font-family':'Arial, sans-serif','font-size':(Math.min(10,c.h*.85,centrado?c.w*.9:10)/pagina.w*100)+'cqw','line-height':'1','min-height':'0','max-height':'none','border-radius':'0','box-shadow':'inset 0 0 0 0.5px #93c5fd','box-sizing':'border-box','text-transform':'none','text-align':centrado?'center':'left'}
+  const css:Record<string,string>={position:'absolute',left:100*c.x/pagina.w+'%',top:100*c.y/pagina.h+'%',width:100*c.w/pagina.w+'%',height:100*c.h/pagina.h+'%',padding:centrado?'0':'0 1px',margin:'0',border:'0',background:'#dbeafe',color:'#000','font-family':'Arial, sans-serif','font-size':(Math.min(10*escalaFonte,c.h*.85,centrado?c.w*.9:10*escalaFonte)/pagina.w*100)+'cqw','line-height':'1','min-height':'0','max-height':'none','border-radius':'0','box-shadow':'inset 0 0 0 0.5px #93c5fd','box-sizing':'border-box','text-transform':'none','text-align':centrado?'center':'left'}
   for(const[k,v]of Object.entries(css))el.style.setProperty(k,v,'important')
  }
  const comum='min-w-0 rounded-md border bg-background text-foreground'
