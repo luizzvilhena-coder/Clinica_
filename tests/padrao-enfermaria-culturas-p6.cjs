@@ -21,7 +21,7 @@ new Function('require','module','exports',code)(p=>isolados[p]||load(p.startsWit
 const base={...createLeito(),nomeCompleto:'PACIENTE DE TESTE',procedencia:'PROCEDÊNCIA PREENCHIDA',diag:'DIAGNÓSTICO MANTIDO',rass:'0'}
 const gerar=(s,setor)=>m.exports.montarEvolucaoP6(s,'2026-12-03',setor,'EVOLUÇÃO DO DIA')
 const secoes=gerar(base,'Enfermaria'),visiveis=config.filtrarSecoesEvolucaoP6(secoes,ward),sec=(lista,nome)=>lista.find(s=>s.heading===nome+':')
-for(const h of ['DIAGNÓSTICO SECUNDÁRIO','RECONCILIAÇÃO MEDICAMENTOSA','ANTIBIÓTICOS PRÉVIOS','CULTURAS','EXAMES DE IMAGEM','AVALIAÇÃO','PENDÊNCIAS'])assert.deepEqual(sec(visiveis,h).lines,['- SEM'],h)
+for(const h of ['DIAGNÓSTICO SECUNDÁRIO','RECONCILIAÇÃO MEDICAMENTOSA','ANTIMICROBIANOS PRÉVIOS','CULTURAS','EXAMES DE IMAGEM','AVALIAÇÃO','PENDÊNCIAS'])assert.deepEqual(sec(visiveis,h).lines,['- SEM'],h)
 assert.deepEqual(sec(visiveis,'HIPÓTESE DIAGNÓSTICA').lines,['DIAGNÓSTICO MANTIDO'])
 assert.ok(!sec(visiveis,'PROCEDÊNCIA'))
 assert.ok(!sec(visiveis,'GASOMETRIA'))

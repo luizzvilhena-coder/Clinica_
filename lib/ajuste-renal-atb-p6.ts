@@ -1,5 +1,7 @@
 import {ALIASES_ANTIBIOTICOS_P6} from './antibioticos-alias-p6'
 import type {ANTIBIOTICOS} from './uti'
+import {catalogoAntiP6,type NomeAntiP6} from './catalogo-antimicrobianos-p6'
+import {esquemasAntiP6} from './doses-antimicrobianos-p6'
 
 export const modalidades = {
   sem: 'Sem diálise',
@@ -13,10 +15,12 @@ export const modalidades = {
 } as const
 
 export type Modalidade = keyof typeof modalidades
-export type MedicamentoRenal = typeof ANTIBIOTICOS[number]
+export type MedicamentoRenal = typeof ANTIBIOTICOS[number]|NomeAntiP6
 type Fonte = { nome: string; url: string }
 type Faixa = [limites: string, conduta: string]
-type Orientacao = {
+export type Orientacao = {
+  porPeso?:{mgKg:number;periodo:string;ataque?:number;periodoInicial?:string;faixa?:string;porFaixa?:Record<string,number>}
+  complemento?:Fonte
   titulo: string
   inicio?: string
   manutencao?: string
@@ -28,7 +32,7 @@ type Orientacao = {
   indice?: string
 }
 type Modos = Partial<Record<Modalidade, Orientacao | Orientacao[]>>
-type Protocolo = { fonte: Fonte; modos: Modos }
+export type Protocolo = { fonte: Fonte; modos: Modos }
 type Detalhes = Omit<Orientacao,'titulo'|'faixas'|'manutencao'>
 
 const ilas: Fonte = {nome:'ILAS · Sepse 2024',url:'https://ilas.org.br/wp-content/uploads/2022/02/Guia_ATM_2024.pdf'}
@@ -99,7 +103,8 @@ const intervalos = (inicio:string)=>tabela('IV · Intervalo estendido',[
 
 // Cada entrada é independente. A tabela de manutenção em diálise não herda
 // ataque, intervalo ou suplementação da tabela sem diálise ou de outra fonte.
-export const protocolos:Record<MedicamentoRenal,Protocolo[]>={
+export const protocolos:Record<typeof ANTIBIOTICOS[number],Protocolo[]>&Partial<Record<NomeAntiP6,Protocolo[]>>={
+  ...esquemasAntiP6,
   Meropenem:[
     guia(ilas,{
       sem:mero('Estendida em 3 h.',true),
@@ -342,19 +347,32 @@ export const protocolos:Record<MedicamentoRenal,Protocolo[]>={
     sem:dose(usual,{},'Via oral'),hd:dose(usual,{suplemento:'Sem reposição pós-HD.'},'Via oral'),
   }),guia(bula('Vibramicina · Pfizer','https://www.pfizer.com.br/files/Vibramicina_Comprimidos_Soluveis_Profissional_de_Saude_20.pdf'),{sem:dose(usual,{},'Via oral')})],
   Tigeciclina:[guia(bula('Tygacil · Pfizer','https://www.pfizer.com.br/files/Tygacil_Profissional_de_Saude_25.pdf'),{sem:dose(usual),hd:dose(usual)})],
-  Fluconazol:[guia(ilas,{
+  Fluconazol:[guia({nome:'HC-UFMG · Candidemia + ajuste ILAS 2024',url:'https://www.gov.br/ebserh-/pt-br/hospitais-universitarios/regiao-sudeste/hc-ufmg/saude/protocolos-assistenciais-hc-ufmg-ebserh/PR_191_Manejo_infeccoes_fungicas_invasivas_CCIH_V01.pdf'},{
+    sem:tabela('IV ou VO · Candidemia · Adulto não neutropênico estável, sem azol prévio',[['>50','400 mg a cada 24 h'],['≤50','200 mg a cada 24 h (50% da manutenção)']],{
+      inicio:'800 mg no primeiro dia.',complemento:ilas,
+      nota:'Conferir sensibilidade e elegibilidade. Esquema fixo do HC-UFMG com redução da manutenção pelo ILAS. Não extrapolar para diálise ou outros focos.'
+    }),
+  }),guia({nome:'MS · HIV em adultos, módulo 2, quadro 27',url:'https://www.gov.br/aids/pt-br/central-de-conteudo/pcdts/copy_of_PCDT_HIV_Modulo_2_2024_eletrnicoISBN.pdf/%40%40display-file/file#page=102'},{
+    sem:tabela('VO · HIV · Candidíase orofaríngea leve a moderada · 7 a 14 dias',[['>50','100 mg ao dia'],['≤50','50 mg ao dia (50% da manutenção)']],{
+      complemento:ilas,nota:'Ajuste da manutenção conforme ILAS. Não extrapolar para doença esofágica, invasiva ou diálise.'
+    }),
+  }),guia(ilas,{
     sem:tabela('IV · Múltiplas doses',[['>50','100–400 mg a cada 24 h conforme o foco'],['≤50','Reduzir a manutenção em 50%.']],{inicio:'400–800 mg conforme a indicação.'}),
     hd:pos('200–400 mg a cada 48–72 h ou 100–200 mg a cada 24 h, conforme o foco.'),
     ...continuas('200–400 mg a cada 24 h','400–800 mg a cada 24 h','800 mg a cada 24 h'),
   })],
-  'Anfotericina B':[intacta(usual,undefined,'IV · Exclusivamente lipossomal')],
+  'Anfotericina B':[guia(ilas,{
+    sem:{titulo:'Escolher apresentação',nota:'Identificar a formulação antes de calcular.'},
+    hd:{titulo:'Escolher apresentação',nota:'Identificar a formulação antes de calcular.'}
+  })],
+  'Anfotericina B lipossomal':[...esquemasAntiP6['Anfotericina B lipossomal']!,intacta('3 a 6 mg/kg por dia conforme indicação.',undefined,'IV · Exclusivamente lipossomal')],
   Micafungina:[intacta('100 mg a cada 24 h.')],
   Anidulafungina:[intacta('100 mg a cada 24 h.','200 mg no primeiro dia.')],
   Caspofungina:[intacta('50 mg a cada 24 h.','70 mg no primeiro dia.')],
   Aciclovir:[guia(bula('Zovirax injetável · GSK','https://br.gsk.com/media/6237/zovirax-injet%C3%A1vel.pdf'),{
-    sem:tabela('IV · Base de 5 ou 10 mg/kg conforme indicação',[
-      ['>50','Dose da indicação a cada 8 h'],['>25–50','Dose da indicação a cada 12 h'],['>10–<25','Dose da indicação a cada 24 h'],
-    ],{infusao:'1 h.',nota:'A tabela sobrepõe limites. Para 25 ou ≤10 mL/min, confirmar diretamente com a farmácia.'}),
+    sem:[5,10].map(mgKg=>tabela(mgKg===5?'IV · HSV sem encefalite ou zóster em imunocompetente':'IV · Meningoencefalite herpética ou zóster em imunocomprometido',[
+      ['>50',mgKg+' mg/kg a cada 8 h'],['>25–50',mgKg+' mg/kg a cada 12 h'],['>10–<25',mgKg+' mg/kg a cada 24 h'],
+    ],{infusao:'1 h.',porPeso:{mgKg,periodo:'por dose, no intervalo destacado'},nota:'Na obesidade, utilizar peso ideal. Em 25 ou ≤10 mL/min, confirmar o esquema com a farmácia devido aos limites da tabela.'})),
     hd:dose('A bula descreve fracionamento a cada 24 h e após a diálise.',{nota:'Confirmar fração e necessidade de reposição antes de administrar.'}),
     dpac:dose('A bula descreve fracionar a dose da indicação com intervalo de 24 h.',{nota:'Conferir fração com a farmácia.'}),
   })],
@@ -362,8 +380,8 @@ export const protocolos:Record<MedicamentoRenal,Protocolo[]>={
     sem:['Indução','Manutenção'].map((fase,i)=>tabela('IV · '+fase,[
       ['≥70',i?'5 mg/kg/dia':'5 mg/kg a cada 12 h'],['50–69',i?'2,5 mg/kg/dia':'2,5 mg/kg a cada 12 h'],
       ['>24–49',i?'1,25 mg/kg/dia':'2,5 mg/kg/dia'],['10–<24',i?'0,625 mg/kg/dia':'1,25 mg/kg/dia'],
-    ],{nota:'Existe sobreposição em 24 mL/min na bula. Confirmar o limite. Monitorar hemograma.'})),
-    hd:[pos('1,25 mg/kg três vezes por semana.',{},'IV · Indução · ClCr <10 mL/min'),pos('0,625 mg/kg três vezes por semana.',{},'IV · Manutenção · ClCr <10 mL/min')],
+    ],{porPeso:{mgKg:5,periodo:'por dose, no intervalo destacado',porFaixa:{'≥70':5,'50–69':2.5,'>24–49':i?1.25:2.5,'10–<24':i?0.625:1.25}},nota:'Existe sobreposição em 24 mL/min na bula. Confirmar o limite. Monitorar hemograma.'})),
+    hd:[pos('1,25 mg/kg três vezes por semana.',{porPeso:{mgKg:1.25,periodo:'por dose pós-HD, três vezes por semana'}},'IV · Indução · ClCr <10 mL/min'),pos('0,625 mg/kg três vezes por semana.',{porPeso:{mgKg:0.625,periodo:'por dose pós-HD, três vezes por semana'}},'IV · Manutenção · ClCr <10 mL/min')],
   })],
   Oseltamivir:[guia({nome:'Ministério da Saúde · Influenza, quadro 12',url:'https://www.gov.br/saude/pt-br/centrais-de-conteudo/publicacoes/guias-e-manuais/2024/guia-vigilancia-integrada-da-covid-19-influenza-e-outros-virus-respiratorios-de-importancia-em-saude-publica'},{
     sem:[
@@ -389,7 +407,7 @@ export const alertas:Partial<Record<MedicamentoRenal,string>>={
   Cefepime:'Risco de neurotoxicidade, sobretudo com acúmulo. Reavaliar se houver alteração da consciência, mioclonias ou convulsões.',
   Vancomicina:'Uso IV. Guiar a manutenção por níveis e exposição. Conferir peso, horário das doses e da coleta.',
   Amicacina:monitorar, Gentamicina:monitorar,Tobramicina:monitorar,
-  'Anfotericina B':'Confirmar a apresentação lipossomal. Não usar este esquema para desoxicolato ou complexo lipídico.',
+  'Anfotericina B lipossomal':'Exclusivamente lipossomal. Não intercambiar com desoxicolato ou complexo lipídico.',
   Colistina:'Uso IV. CBA indica atividade de colistina base. Conferir a equivalência em UI da apresentação. Não confundir mg de CBA com mg de colistimetato ou com polimixina B.',
   'Polimixina B':'Não intercambiar com colistimetato de sódio. Monitorar nefrotoxicidade.',
   'Sulfametoxazol/Trimetoprim':'Usar o componente trimetoprima (TMP) para doses por peso. Monitorar potássio.',
@@ -413,6 +431,21 @@ export function faixaClcr(guia:Orientacao,valor:number|null){
   if(!guia.faixas||guia.indice||valor===null||!Number.isFinite(valor)||valor<=0)return null
   const encontradas=guia.faixas.filter(([limite])=>contem(limite,valor))
   return encontradas.length===1?encontradas[0]:null
+}
+
+// O peso de dosagem é confirmado separadamente e não altera o peso do cadastro.
+// Não arredondar o ClCr nem interpolar coeficientes entre linhas.
+export function calcularDosePesoP6(guia:Orientacao,peso:string,clcr:number|null){
+ const p=guia.porPeso
+ if(!p||!/^\d{1,3}(?:[.,]\d{1,3})?$/.test(peso.trim()))return null
+ const kg=Number(peso.trim().replace(',','.'))
+ if(!(kg>0&&kg<=500))return null
+ const linha=faixaClcr(guia,clcr)
+ if(guia.faixas&&(!linha||p.faixa&&p.faixa!==linha[0]))return null
+ const fator=p.porFaixa?p.porFaixa[linha?.[0]||'']:p.mgKg
+ if(!(fator>0))return null
+ const miligramas=(n:number)=>Number((n*kg).toFixed(6))
+ return {kg,fator,mg:miligramas(fator),periodo:p.periodo,ataque:p.ataque?miligramas(p.ataque):null,periodoInicial:p.periodoInicial}
 }
 
 // Dados de suporte para terapia prolongada, separados dos esquemas
@@ -477,7 +510,8 @@ const nebraskaPorAtb:Partial<Record<MedicamentoRenal,Modos>>={
 
 export function opcoesRenais(nome:MedicamentoRenal,modo:Modalidade){
   const extra=nebraskaPorAtb[nome]
-  const lista=extra?[...protocolos[nome],guia(nebraska,extra)]:protocolos[nome]
+  const base=protocolos[nome]||[]
+  const lista=extra?[...base,guia(nebraska,extra)]:base
   return lista.flatMap(({fonte,modos})=>{
     const item=modos[modo]
     if(!item)return []
@@ -492,10 +526,10 @@ const normalizar=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').t
 
 const nomes=new Map<string,MedicamentoRenal>()
 const ambiguos=new Set(['CEF','CF','CFT','MET','POLIMIXINA','AMPI','LINE','TAZO','LEVO','OXA'])
-for(const nome of Object.keys(protocolos) as MedicamentoRenal[])nomes.set(normalizar(nome),nome)
+for(const nome of [...Object.keys(protocolos),...catalogoAntiP6] as MedicamentoRenal[])nomes.set(normalizar(nome),nome)
 for(const [termo,nome] of ALIASES_ANTIBIOTICOS_P6){
   const chave=normalizar(termo)
-  if(!ambiguos.has(chave)&&Object.hasOwn(protocolos,nome))nomes.set(chave,nome as MedicamentoRenal)
+  if(!ambiguos.has(chave)&&nomes.has(normalizar(nome)))nomes.set(chave,nome as MedicamentoRenal)
 }
 const sinonimos:Partial<Record<MedicamentoRenal,string[]>>={
   Cefepime:['Cefepima'],
@@ -509,7 +543,7 @@ const sinonimos:Partial<Record<MedicamentoRenal,string[]>>={
   'Rifampicina/Isoniazida (RH manutenção)':['Rifampicina isoniazida'],
   Colistina:['Polimixina E','Colistimetato','Colistimetato de sódio'],
   Amicacina:['Amikacina'],Ciprofloxacino:['Ciprofloxacina'],Levofloxacino:['Levofloxacina'],
-  'Anfotericina B':['AmBisome'],Cefazolina:['Kefazol'],Doxiciclina:['Vibramicina'],
+  Cefazolina:['Kefazol'],Doxiciclina:['Vibramicina'],
 }
 for(const [nome,lista] of Object.entries(sinonimos)){
   for(const termo of lista)nomes.set(normalizar(termo),nome as MedicamentoRenal)
@@ -519,7 +553,13 @@ for(const [nome,lista] of Object.entries(sinonimos)){
 const padrao=new RegExp('\\b(?:'+[...nomes.keys()].sort((a,b)=>b.length-a.length).join('|')+')\\b','g')
 export function identificarAtbRenal(texto:string):MedicamentoRenal|null {
   const s=normalizar(texto)
-  if(/\b(VABORBACTAM|RELEBACTAM|DURLOBACTAM|ENMETAZOBACTAM|COLIRIO|OFTALMIC[AO]|OTIC[AO]|POMADA|CREME|GEL|TOPIC[AO]|INALATORI[AO]|NEBULIZACAO|DESOXICOLATO|COMPLEXO LIPIDICO)\b/.test(s))return null
+  // Uma associação desconhecida não pode herdar a dose de um dos componentes.
+  if(/[+/]\s*[a-zá-ú]/i.test(texto)){
+    const outros=s.replace(padrao,' ')
+    if(/\b(?:VELPATASVIR|VOXILAPREVIR|COBICISTATE?|ELVITEGRAVIR|BICTEGRAVIR|RILPIVIRINA|DORAVIRINA|EMTRICITABINA|ENTRICITABINA|TENOFOVIR|LAMIVUDINA|GRAZOPREVIR)\b/i.test(outros))return null
+    if(texto.split(/\s*\+\s*/).some(p=>/^[A-Za-zÀ-ú]/.test(p)&&!normalizar(p).match(padrao))&&!s.match(padrao)?.some(t=>t.includes(' ')))return null
+  }
+  if(/\b(VABORBACTAM|RELEBACTAM|DURLOBACTAM|ENMETAZOBACTAM|COLIRIO|OFTALMIC[AO]|OTIC[AO]|POMADA|CREME|GEL|TOPIC[AO]|INALATORI[AO]|NEBULIZACAO|VAGINAL|OFTALMICO|UNGUEAL)\b/.test(s))return null
   if(/\b(VANCOMICINA|VANCO|VANCOCINA)\b/.test(s)&&/\b(VO|ORAL|SNE|SNG|GTT)\b/.test(s))return null
   const termos=s.match(padrao)
   if(!termos?.length)return null
@@ -527,6 +567,16 @@ export function identificarAtbRenal(texto:string):MedicamentoRenal|null {
   if(unicos.size!==1)return null
   const nome=nomes.get(termos[0])
   if(!nome)return null
+  if(['Aciclovir','Voriconazol','Ganciclovir'].includes(nome)&&/\b(VO|ORAL|SNE|SNG|COMPRIMIDOS?|CAPSULAS?|SUSPENSAO)\b/.test(s))return null
+  if(nome==='Posaconazol'&&/\b(COMPRIMIDOS?|IV|EV|INTRAVENOS[AO])\b/.test(s))return null
+  if(nome==='Valganciclovir'&&/\b(SOLUCAO|SUSPENSAO|IV|EV)\b/.test(s))return null
+  if(['Letermovir','Nistatina','Valaciclovir','Fanciclovir','Itraconazol','Oseltamivir'].includes(nome)&&/\b(IV|EV|INTRAVENOS[AO])\b/.test(s))return null
+  if(nome==='Rendesivir'&&/\b(VO|ORAL|COMPRIMIDOS?)\b/.test(s))return null
+  if(nome.startsWith('Anfotericina B')){
+    const formas=[/\b(LIPOSS?OMAL|LIPOSSOMICA|AMBISOME)\b/,/\b(COMPLEXO LIPIDICO|ABELCET)\b/,/\b(DE[SO]OXICOLATO|DEOXICOLATO|CONVENCIONAL|FUNGIZONE)\b/]
+    if(formas.filter(re=>re.test(s)).length>1)return null
+    if(nome==='Anfotericina B'&&formas.some(re=>re.test(s)))return null
+  }
   if(/\b(AVIBACTAM|SULBACTAM|TAZOBACTAM|CLAVULANATO|TAZO|SULB)\b/.test(s.replace(padrao,' ')))return null
   if(nome==='Rifampicina/Isoniazida (RH manutenção)'&&/\b(PIRAZINAMIDA|ETAMBUTOL)\b/.test(s))return null
   return nome

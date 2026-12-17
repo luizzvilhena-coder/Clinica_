@@ -107,8 +107,8 @@ const DESTINOS = [
   ['culturasP6','Cultura'],
   ['tevTxt','Profilaxia TEV'],
   ['lamgTxt','Profilaxia LAMG'],
-  ['atbAtualP6','Antibiótico atual'],
-  ['atbPrevioP6','Antibiótico prévio'],
+  ['atbAtualP6','Antimicrobiano atual'],
+  ['atbPrevioP6','Antimicrobiano prévio'],
   ['dispositivoAtivoP6','Cateter, dispositivo ou cuidado em uso'],
   ['dispositivoRetiradoP6','Dispositivo retirado / cuidado encerrado'],
   ['dietaVia','Via da dieta'],
@@ -151,7 +151,7 @@ const BLOCOS = [
   ['Sedação', ['sedativoP6','sedacaoSituacaoP6']],
   ['Dispositivos', ['dispositivoAtivoP6','dispositivoRetiradoP6']],
   ['Dieta e profilaxias', ['dietaVia','dietaTipo','dietaVazao','hidratacaoPrescritaP6','tevTxt','lamgTxt']],
-  ['Antibióticos', ['atbAtualP6','atbPrevioP6']],
+  ['Antimicrobianos', ['atbAtualP6','atbPrevioP6']],
   ['Prescrição', ['prescManualP6']],
   ['Problemas ativos', ['problemasAtivosP6']],
   ['Condutas', ['condutasP6']],
@@ -272,7 +272,7 @@ function sameJson(a:unknown,b:unknown) {
 function formatAtb(raw:string, data?:string):Atb {
   const text=raw.trim()
   const found=antibioticoNoInicioP6(text)||encontrarAntibioticosP6(text)[0]
-  if(found?.abreviaturaAmbigua)throw Error('Confirme o nome completo do antibiótico '+found.termo+' antes de importar.')
+  if(found?.abreviaturaAmbigua)throw Error('Confirme o nome completo do antimicrobiano '+found.termo+' antes de importar.')
   const nomeBase=found?.nome||text
   const dose=found?text.slice(found.fim).trim().replace(/^[\s:—–-]+/,''):''
   const intervalo=dose.match(/\b(4\/4|6\/6|8\/8|12\/12|18\/18|24\/24|36\/36|48\/48|72\/72)\s*h\b/i)?.[0]?.toUpperCase()||''

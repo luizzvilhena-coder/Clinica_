@@ -35,7 +35,7 @@ export function alertasTopicosP6(s:LeitoState|null|undefined):Record<string,stri
  if(pendencias.some(p=>p.origem==='cultura'||/CULTURA/i.test(p.nome)))aviso('8','Cultura aguardando coleta ou resultado')
  if(pendencias.some(p=>p.origem==='especialista'||/ESPECIALISTA|PARECER|AVALIAÇÃO DA /i.test(p.nome)))aviso('11','Parecer de especialista pendente')
  if(pendencias.some(p=>p.origem==='imagem'||/\bTC\b|TOMOGRAFIA|LAUDO/i.test(p.nome)))aviso('17','Exame de imagem pendente')
- if(s.atbSim&&!(s.atbs||[]).some(a=>a.nome?.trim()))aviso('9','Antibiótico marcado sem medicamento')
+ if(s.atbSim&&!(s.atbs||[]).some(a=>a.nome?.trim()))aviso('9','Antimicrobiano marcado sem medicamento')
  return resultado
 }
 

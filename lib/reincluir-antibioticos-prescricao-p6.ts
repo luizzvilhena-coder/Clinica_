@@ -2,7 +2,7 @@ import {prescricaoAuto,prescricaoVisualAtual,removerItemPrescricao,emptyAtb,type
 import {antibioticoNoInicioP6,encontrarAntibioticosP6,nomeAntibioticoCardP6} from './antibioticos-alias-p6'
 import {mesmoConteudo} from './confirmar-salvamento'
 const nomeDaOrdem=(texto:string)=>{
- const limpa=texto.replace(/^\s*ANTIBI[ÓO]TICOS?\s*:\s*/i,'')
+ const limpa=texto.replace(/^\s*(?:ANTIBI[ÓO]TICOS?|ANTIMICROBIANOS?)\s*:\s*/i,'')
  const atb=antibioticoNoInicioP6(limpa)
  return nomeAntibioticoCardP6(atb&&!atb.abreviaturaAmbigua?atb.nome:limpa).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleUpperCase('pt-BR')
 }
@@ -54,7 +54,7 @@ export function moverAntibioticoParaPreviosP6(s:LeitoState,index:number):{estado
    const reconhecidos=encontrarAntibioticosP6(linha).filter(a=>!a.abreviaturaAmbigua).map(a=>nomeDaOrdem(a.nome))
    return reconhecidos.includes(nome)&&(nomeDaOrdem(linha)!==nome||reconhecidos.some(a=>a!==nome))
   })
-  if(modificado||combinada)return {estado:s,erro:'Revise a ordem combinada ou editada na prescrição antes de mover o antibiótico.'}
+  if(modificado||combinada)return {estado:s,erro:'Revise a ordem combinada ou editada na prescrição antes de mover o antimicrobiano.'}
  }
  let estado=removerAntibioticoAtualP6(s,index)
  if(!permanece){
@@ -97,7 +97,7 @@ export function editarNomeAntibioticoAtualP6(s:LeitoState,index:number,nome:stri
  const fonte='Antibiótico: '+novo+(atual.data?' (Início: '+atual.data.split('-').reverse().join('/')+')':'')
  const mover=<T,>(reg:Record<string,T>|undefined,manter:boolean)=>{const out={...reg};for(const k of Object.keys(out))if(nomeDaOrdem(k)===antes){const v=out[k];delete out[k];if(manter)out[fonte]=v}return out}
  const detalhes={...s.prescManualDetalhes},marcadores={...s.prescManualMarcadores}
- const prescManual=s.prescManual.map((v,i)=>{if(nomeDaOrdem(v)!==antes)return v;if(mesmoFarmaco){const prefixo=/^\s*ANTIBI[ÓO]TICOS?\s*:\s*/i.exec(v)?.[0]||'',corpo=v.slice(prefixo.length),hit=antibioticoNoInicioP6(corpo);return hit?prefixo+novo.toLocaleUpperCase('pt-BR')+corpo.slice(hit.fim):v}delete detalhes[String(i)];delete marcadores[String(i)];return novo.toLocaleUpperCase('pt-BR')})
+ const prescManual=s.prescManual.map((v,i)=>{if(nomeDaOrdem(v)!==antes)return v;if(mesmoFarmaco){const prefixo=/^\s*(?:ANTIBI[ÓO]TICOS?|ANTIMICROBIANOS?)\s*:\s*/i.exec(v)?.[0]||'',corpo=v.slice(prefixo.length),hit=antibioticoNoInicioP6(corpo);return hit?prefixo+novo.toLocaleUpperCase('pt-BR')+corpo.slice(hit.fim):v}delete detalhes[String(i)];delete marcadores[String(i)];return novo.toLocaleUpperCase('pt-BR')})
  return {...s,atbs:s.atbs.map((a,i)=>i===index?{...a,nome:novo}:a),prescManual,prescManualDetalhes:detalhes,prescManualMarcadores:marcadores,prescEditados:mover(s.prescEditados,mesmoFarmaco),prescEditadosDetalhes:mover(s.prescEditadosDetalhes,mesmoFarmaco),prescEditadosMarcadores:mover(s.prescEditadosMarcadores,mesmoFarmaco),prescOcultos:(s.prescOcultos||[]).map(x=>nomeDaOrdem(x)===antes?fonte:x),prescEscolhas:s.prescEscolhas}
 }
 
@@ -131,8 +131,8 @@ export function ajustarQuantidadeAntibioticosPrescricaoP6(s:LeitoState,quantidad
  const preenchidos=s.atbs.filter(a=>a.nome.trim()).length
  if(!Number.isSafeInteger(quantidade)||quantidade<0||quantidade>Math.max(16,s.atbs.length))return {estado:s,erro:'Quantidade inválida.'}
  if(!s.atbSim&&quantidade===0)return {estado:{...s,confirmacoes:{...s.confirmacoes,atb:true}}}
- if(!s.atbSim&&preenchidos)return {estado:s,erro:'Há antibióticos desativados já registrados. Revise os registros atuais antes de iniciar outra seleção.'}
- if(quantidade<preenchidos)return {estado:s,erro:'Para retirar um antibiótico já registrado, mova-o para prévios ou exclua-o explicitamente.'}
+ if(!s.atbSim&&preenchidos)return {estado:s,erro:'Há antimicrobianos desativados já registrados. Revise os registros atuais antes de iniciar outra seleção.'}
+ if(quantidade<preenchidos)return {estado:s,erro:'Para retirar um antimicrobiano já registrado, mova-o para prévios ou exclua-o explicitamente.'}
  let vagas=quantidade-preenchidos
  const atbs=quantidade?s.atbs.filter(a=>a.nome.trim()||vagas-->0):[]
  while(atbs.length<quantidade)atbs.push(emptyAtb())
@@ -142,7 +142,7 @@ export function ajustarQuantidadeAntibioticosPrescricaoP6(s:LeitoState,quantidad
 export function moverAntibioticosParaPreviosEmLoteP6(s:LeitoState,selecionados:readonly {indice:number;original:LeitoState['atbs'][number]}[]){
  const indices=new Set(selecionados.map(x=>x.indice))
  if(!s.atbSim||!indices.size||indices.size!==selecionados.length||selecionados.some(x=>!x.original?.nome?.trim()||!mesmoConteudo(s.atbs[x.indice],x.original))){
-  return {estado:s,erro:'A lista foi alterada. Confira os antibióticos e selecione novamente.'}
+  return {estado:s,erro:'A lista foi alterada. Confira os antimicrobianos e selecione novamente.'}
  }
  let estado=s
  for(const indice of [...indices].sort((a,b)=>b-a)){
@@ -162,10 +162,10 @@ export function prepararEdicoesAtbP6(s:LeitoState,edicoes:EdicoesAtbP6){
   const p=edicoes.get(a)
   if(!p)continue
   const nome=p.nome===nomeAntibioticoCardP6(a.nome)?a.nome:nomeAntibioticoCardP6(p.nome)
-  if(!nome.trim())return {estado:s,erro:'Preencha o nome do antibiótico '+(i+1)+' ou reduza a quantidade.'}
-  if(estado.atbs.some((outro,j)=>i!==j&&outro.nome.trim()&&nomeDaOrdem(outro.nome)===nomeDaOrdem(nome)))return {estado:s,erro:'Este antibiótico já está na lista. Confira a linha '+(i+1)+'.'}
+  if(!nome.trim())return {estado:s,erro:'Preencha o nome do antimicrobiano '+(i+1)+' ou reduza a quantidade.'}
+  if(estado.atbs.some((outro,j)=>i!==j&&outro.nome.trim()&&nomeDaOrdem(outro.nome)===nomeDaOrdem(nome)))return {estado:s,erro:'Este antimicrobiano já está na lista. Confira a linha '+(i+1)+'.'}
   estado=salvarAntibioticoAtualP6(estado,i,{nome,data:p.data})
-  if(estado.atbs[i]?.nome!==nome||estado.atbs[i]?.data!==p.data)return {estado:s,erro:'Confira o nome e a data do antibiótico '+(i+1)+'.'}
+  if(estado.atbs[i]?.nome!==nome||estado.atbs[i]?.data!==p.data)return {estado:s,erro:'Confira o nome e a data do antimicrobiano '+(i+1)+'.'}
  }
  if(s.atbPrevSim&&s.atbsPrev.some(a=>edicoes.has(a))){
   const atbsPrev=s.atbsPrev.map(a=>{

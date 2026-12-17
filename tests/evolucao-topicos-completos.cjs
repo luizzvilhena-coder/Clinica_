@@ -8,8 +8,8 @@ assert.equal(s.dvaSim,false);assert.equal(s.sedoSim,false);assert.equal(s.dva.no
 assert.deepEqual(s.dvaStopDrogas,['Noradrenalina']);assert.deepEqual(s.sedoStopDrogas,['Propofol']);
 const secoes=docs.montarEvolucaoP6(s,'2026-11-26','UTI','NARRATIVA MANUAL');
 const sec=t=>secoes.find(x=>x.heading===t)?.lines.join('\n')||'';
-assert.match(sec('ANTIBIÓTICOS ATUAIS:'),/MEROPENEM.*20\/11\/2026/);
-assert.match(sec('ANTIBIÓTICOS PRÉVIOS:'),/CEFTRIAXONA.*16\/11\/2026.*19\/11\/2026/);
+assert.match(sec('ANTIMICROBIANOS ATUAIS:'),/MEROPENEM.*20\/11\/2026/);
+assert.match(sec('ANTIMICROBIANOS PRÉVIOS:'),/CEFTRIAXONA.*16\/11\/2026.*19\/11\/2026/);
 assert.match(sec('CULTURAS:'),/HEMOCULTURA.*21\/11\/2026.*23\/11\/2026.*E. COLI/);
 assert.match(sec('DROGAS VASOATIVAS:'),/STOP NORADRENALINA.*25\/11\/2026.*15:40/);
 assert.match(sec('SEDAÇÃO:'),/EM STOP DE SEDOANALGESIA DESDE 25\/11\/2026/);
@@ -21,7 +21,7 @@ assert.match(sec('PROBLEMAS ATIVOS:'),/FEBRE/);assert.match(sec('PROBLEMAS ATIVO
 const antigo='# NOME COMPLETO:\nPACIENTE DE TESTE\n\n# EVOLUÇÃO:\n- NARRATIVA REVISADA MANUALMENTE\n\n# PROFILAXIAS:\n- TEXTO REVISTO\n\n# AVALIAÇÕES DE ESPECIALISTAS:\n- PARECER MANUAL\n\n# CONDUTA:\n- CONDUTA REVISADA';
 for(const premium of [false,true]){
  const atual=resumo.gerarTextoEvolucaoResumo(s,'2026-11-26','UTI',antigo,premium);
- assert.ok(atual.includes('# ANTIBIÓTICOS ATUAIS:'));assert.ok(atual.includes('# CULTURAS:'));assert.ok(atual.includes('# PARÂMETROS VENTILATÓRIOS:'));assert.ok(atual.includes('# PROBLEMAS ATIVOS:'));
+ assert.ok(atual.includes('# ANTIMICROBIANOS ATUAIS:'));assert.ok(atual.includes('# CULTURAS:'));assert.ok(atual.includes('# PARÂMETROS VENTILATÓRIOS:'));assert.ok(atual.includes('# PROBLEMAS ATIVOS:'));
  assert.ok(atual.includes('- NARRATIVA REVISADA MANUALMENTE'));assert.doesNotMatch(atual,/CONDUTA REVISADA|PARECER MANUAL|TEXTO REVISTO/);
  assert.equal(resumo.gerarTextoEvolucaoResumo(s,'2026-11-26','UTI',atual,premium),atual,'Gerar duas vezes não duplica tópicos');
  assert.ok(atual.indexOf('# PROFILAXIAS:')<atual.indexOf('# PARÂMETROS VENTILATÓRIOS:'));assert.ok(atual.indexOf('# AVALIAÇÃO:')<atual.indexOf('# PROBLEMAS ATIVOS:'));
@@ -38,16 +38,16 @@ const todas=docs.montarEvolucaoP6(historico,'2026-11-26','UTI','',{todosLabs:tru
 assert.equal(todas.find(x=>x.heading==='LABORATÓRIO:').lines.length,4)
 assert.match(todas.find(x=>x.heading==='LABORATÓRIO:').lines[0],/23\/11\/2026/)
 assert.equal(docs.montarEvolucaoP6(historico,'2026-11-26','UTI').find(x=>x.heading==='LABORATÓRIO:').lines.length,2)
-assert.deepEqual(todas.find(x=>x.heading==='ANTIBIÓTICOS ATUAIS:').lines,['- SEM'])
-assert.deepEqual(todas.find(x=>x.heading==='ANTIBIÓTICOS PRÉVIOS:').lines,['- SEM'])
+assert.deepEqual(todas.find(x=>x.heading==='ANTIMICROBIANOS ATUAIS:').lines,['- SEM'])
+assert.deepEqual(todas.find(x=>x.heading==='ANTIMICROBIANOS PRÉVIOS:').lines,['- SEM'])
 const completo=resumo.gerarTextoEvolucaoResumo(historico,'2026-11-26','UTI',antigo,false,{todosLabs:true})
-assert.match(completo,/20\/11\/2026/);assert.match(completo,/23\/11\/2026/);assert.match(completo,/# ANTIBIÓTICOS ATUAIS:\n- SEM/);assert.match(completo,/# ANTIBIÓTICOS PRÉVIOS:\n- SEM/);assert.match(completo,/NARRATIVA REVISADA MANUALMENTE/)
+assert.match(completo,/20\/11\/2026/);assert.match(completo,/23\/11\/2026/);assert.match(completo,/# ANTIMICROBIANOS ATUAIS:\n- SEM/);assert.match(completo,/# ANTIMICROBIANOS PRÉVIOS:\n- SEM/);assert.match(completo,/NARRATIVA REVISADA MANUALMENTE/)
 assert.equal(resumo.gerarTextoEvolucaoResumo(historico,'2026-11-26','UTI',completo,false,{todosLabs:true}),completo)
-assert.deepEqual(docs.montarEvolucaoP6({...historico,confirmacoes:{}},'2026-11-26','UTI').find(x=>x.heading==='ANTIBIÓTICOS ATUAIS:').lines,['- SEM'])
+assert.deepEqual(docs.montarEvolucaoP6({...historico,confirmacoes:{}},'2026-11-26','UTI').find(x=>x.heading==='ANTIMICROBIANOS ATUAIS:').lines,['- SEM'])
 console.log('OK: histórico integral opcional, ATB ausente confirmado e narrativa preservada.')
 
 const semConfirmacao={...historico,confirmacoes:{}}
-for(const premium of [true,false]){const texto=resumo.gerarTextoEvolucaoResumo(semConfirmacao,'2026-11-26','Enfermaria','# EVOLUÇÃO MÉDICA\nENFERMARIA\n\n# ANTIBIÓTICO ATUAL:\n\n# ANTIBIÓTICOS PRÉVIOS:\n\n# EVOLUÇÃO:\n- REVISADA',premium);assert.match(texto,/# ANTIBIÓTICOS ATUAIS:\n- SEM\n/);assert.match(texto,/# ANTIBIÓTICOS PRÉVIOS:\n- SEM/);assert.doesNotMatch(texto,/# ANTIBIÓTICO ATUAL:/);assert.match(texto,/REVISADA/)}
+for(const premium of [true,false]){const texto=resumo.gerarTextoEvolucaoResumo(semConfirmacao,'2026-11-26','Enfermaria','# EVOLUÇÃO MÉDICA\nENFERMARIA\n\n# ANTIBIÓTICO ATUAL:\n\n# ANTIBIÓTICOS PRÉVIOS:\n\n# EVOLUÇÃO:\n- REVISADA',premium);assert.match(texto,/# ANTIMICROBIANOS ATUAIS:\n- SEM\n/);assert.match(texto,/# ANTIMICROBIANOS PRÉVIOS:\n- SEM/);assert.doesNotMatch(texto,/# ANTIBIÓTICO ATUAL:/);assert.match(texto,/REVISADA/)}
 
 const completoBase={...s,hdaP6:'HISTÓRIA DO MODELO COMPLETO',admissoesP6:[{local:'SV',data:'2026-11-22',texto:'ADMISSÃO REGISTRADA'}],examesFisicosP6:[{id:'ex',data:'2026-11-26',geral:'EXAME REGISTRADO'}],labHistory:[{date:'2026-11-25',text:'HB 9',values:{hb:'9'}}],condutas:['CONDUTA REGISTRADA']}
 const parcial='# EVOLUÇÃO MÉDICA\nENFERMARIA\n\n# HDA:\nHISTÓRIA REVISADA\n\n# EVOLUÇÃO:\nNARRATIVA REVISADA\n\n# EXAME FÍSICO:\nEXAME MANUAL\n\n# CONDUTAS:\nCONDUTA MANUAL\n\n# OBSERVAÇÃO LIVRE:\nTEXTO DO MÉDICO'
@@ -64,7 +64,7 @@ for(const premium of [false,true])for(const incluirAtbs of [false,true]){
 console.log('OK: modelo integral recuperado inclusive de rascunho parcial, preservando seções manuais e todos os títulos.')
 
 // Regression: real reported ordering, reproduced with synthetic text and no patient data.
-const ordemEnfermaria=['EVOLUÇÃO MÉDICA','EVOLUÇÃO','EXAME FÍSICO','LABORATÓRIO','EXAMES DE IMAGEM','AVALIAÇÃO','PROBLEMAS ATIVOS','PENDÊNCIAS','CONDUTA','HIPÓTESE DIAGNÓSTICA','DIAGNÓSTICO SECUNDÁRIO','ANTECEDENTES PESSOAIS','ALERGIAS','ANTIBIÓTICOS ATUAIS','ANTIBIÓTICOS PRÉVIOS','CULTURAS','SEDAÇÃO','DROGAS VASOATIVAS','PROFILAXIAS','PARÂMETROS VENTILATÓRIOS','HDA'];
+const ordemEnfermaria=['EVOLUÇÃO MÉDICA','EVOLUÇÃO','EXAME FÍSICO','LABORATÓRIO','EXAMES DE IMAGEM','AVALIAÇÃO','PROBLEMAS ATIVOS','PENDÊNCIAS','CONDUTA','HIPÓTESE DIAGNÓSTICA','DIAGNÓSTICO SECUNDÁRIO','ANTECEDENTES PESSOAIS','ALERGIAS','ANTIMICROBIANOS ATUAIS','ANTIMICROBIANOS PRÉVIOS','CULTURAS','SEDAÇÃO','DROGAS VASOATIVAS','PROFILAXIAS','PARÂMETROS VENTILATÓRIOS','HDA'];
 const desordenada=ordemEnfermaria.map(t=>'# '+t+(t==='EVOLUÇÃO MÉDICA'?'':' :')+'\n- CONTEÚDO SINTÉTICO '+t).join('\n\n')
 for(const premium of [true,false])for(const todosLabs of [true,false]){
  const opts={todosLabs,incluirAtbs:true}

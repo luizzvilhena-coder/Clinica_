@@ -175,11 +175,11 @@ const TOPICS: Topic[] = [
     },
   ]),
   T("gasometria", "Gasometria", []),
-  T("atb-atual", "Antibióticos atuais", [
-    { label: "Antibióticos atuais", chave: "atbs", tipo: "atb" },
+  T("atb-atual", "Antimicrobianos atuais", [
+    { label: "Antimicrobianos atuais", chave: "atbs", tipo: "atb" },
   ]),
-  T("atb-previo", "Antibióticos prévios", [
-    { label: "Antibióticos prévios", chave: "atbsPrev", tipo: "atb" },
+  T("atb-previo", "Antimicrobianos prévios", [
+    { label: "Antimicrobianos prévios", chave: "atbsPrev", tipo: "atb" },
   ]),
   T("profilaxias", "Profilaxias", [
     { label: "TEV e proteção gástrica", chave: "tevTxt", tipo: "profilaxia" },
@@ -615,11 +615,11 @@ export function GuiaBuscarTodos({
       case "gasometria":return <Gasometria {...props}/>;
       case "laboratorio":return <Laboratorio {...props}/>;
       case "atb-atual":return <div className="space-y-2">
-        <button type="button" className="min-h-10 rounded-md border border-emerald-600 bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-900" disabled={s.atbs.length>=10} onClick={()=>props.set({atbSim:true,confirmacoes:{...s.confirmacoes,atb:true},atbs:[...s.atbs,emptyAtb()]})}>+ Adicionar antibiótico atual</button>
+        <button type="button" className="min-h-10 rounded-md border border-emerald-600 bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-900" disabled={s.atbs.length>=10} onClick={()=>props.set({atbSim:true,confirmacoes:{...s.confirmacoes,atb:true},atbs:[...s.atbs,emptyAtb()]})}>+ Adicionar antimicrobiano atual</button>
         <ProfilaxiasAtb {...props} part="atb-atual"/>
       </div>;
       case "atb-previo":return <div className="space-y-2">
-        <button type="button" className="min-h-10 rounded-md border border-amber-600 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900" disabled={s.atbsPrev.length>=10} onClick={()=>props.set({atbPrevSim:true,confirmacoes:{...s.confirmacoes,atbPrev:true},atbsPrev:[...s.atbsPrev,emptyAtb()]})}>+ Adicionar antibiótico prévio</button>
+        <button type="button" className="min-h-10 rounded-md border border-amber-600 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900" disabled={s.atbsPrev.length>=10} onClick={()=>props.set({atbPrevSim:true,confirmacoes:{...s.confirmacoes,atbPrev:true},atbsPrev:[...s.atbsPrev,emptyAtb()]})}>+ Adicionar antimicrobiano prévio</button>
         <ProfilaxiasAtb {...props} part="atb-previo"/>
       </div>;
       case "profilaxias":return <ProfilaxiasAtb {...props} part="profilaxias"/>;
@@ -1007,7 +1007,7 @@ export function GuiaBuscarTodos({
     if (f.tipo === "atb") {
       const arr = (raw as Atb[] | undefined) || [];
       const prev = f.chave === "atbsPrev";
-      return <div key={String(f.chave)} className="col-span-2 border border-border/80 bg-muted/20 p-1"><p className="mb-1 text-[9px] font-bold uppercase text-primary">{f.label}</p>{arr.map((a, j) => <div key={j} className="mb-1 grid grid-cols-2 gap-1"><input defaultValue={prev?a.nome:a.nome.split(' — ')[0]} placeholder="Antibiótico" className="h-6 min-w-0 border bg-background px-1 text-[10px] uppercase" onBlur={e => gravar(n, f.chave, arr.map((x, k) => k === j ? { ...x, nome: e.target.value.toLocaleUpperCase('pt-BR') } : x))}/><input defaultValue={a.data || ''} type="date" title="Data de início" className="h-6 min-w-0 border bg-background px-1 text-[9px]" onBlur={e => gravar(n, f.chave, arr.map((x, k) => k === j ? { ...x, data: e.target.value } : x))}/>{prev&&<input defaultValue={a.fim || ''} type="date" title="Data de finalização" className="col-span-2 h-6 border bg-background px-1 text-[9px]" onBlur={e => gravar(n, f.chave, arr.map((x, k) => k === j ? { ...x, fim: e.target.value } : x))}/>}</div>)}<button type="button" className="border px-1 py-0.5 text-[9px]" onClick={() => gravar(n, f.chave, [...arr, { nome: '', data: '', conc: '', vazao: '', fim: '', aprazamento: '' }])}>+ Adicionar</button></div>;
+      return <div key={String(f.chave)} className="col-span-2 border border-border/80 bg-muted/20 p-1"><p className="mb-1 text-[9px] font-bold uppercase text-primary">{f.label}</p>{arr.map((a, j) => <div key={j} className="mb-1 grid grid-cols-2 gap-1"><input defaultValue={prev?a.nome:a.nome.split(' — ')[0]} placeholder="Antimicrobiano" className="h-6 min-w-0 border bg-background px-1 text-[10px] uppercase" onBlur={e => gravar(n, f.chave, arr.map((x, k) => k === j ? { ...x, nome: e.target.value.toLocaleUpperCase('pt-BR') } : x))}/><input defaultValue={a.data || ''} type="date" title="Data de início" className="h-6 min-w-0 border bg-background px-1 text-[9px]" onBlur={e => gravar(n, f.chave, arr.map((x, k) => k === j ? { ...x, data: e.target.value } : x))}/>{prev&&<input defaultValue={a.fim || ''} type="date" title="Data de finalização" className="col-span-2 h-6 border bg-background px-1 text-[9px]" onBlur={e => gravar(n, f.chave, arr.map((x, k) => k === j ? { ...x, fim: e.target.value } : x))}/>}</div>)}<button type="button" className="border px-1 py-0.5 text-[9px]" onClick={() => gravar(n, f.chave, [...arr, { nome: '', data: '', conc: '', vazao: '', fim: '', aprazamento: '' }])}>+ Adicionar</button></div>;
     }
     if (f.tipo === "lab") {
       const parsed = currentLab(s);

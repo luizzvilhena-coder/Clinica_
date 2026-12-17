@@ -1,13 +1,13 @@
 import type {LeitoState} from './uti'
 export type SecaoEvolucaoP6={heading:string;lines:string[]}
 type Item={id:string;label:string;filhos?:Item[]}
-export const chaveTopicoEvolucaoP6=(v:string)=>{const n=v.split(':')[0].normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();return n.startsWith('RECEBE (')?'PRESCRICAO':n==='AVALIACAO'||n==='AVALIACOES DE ESPECIALISTAS'?'AVALIACAO DE ESPECIALISTAS':n==='SEDACAO E ANALGESIA'?'SEDACAO':n==='LABORATORIOS'?'LABORATORIO':n==='GASOMETRIAS'?'GASOMETRIA':n}
+export const chaveTopicoEvolucaoP6=(v:string)=>{const n=v.split(':')[0].normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim().replace(/^ANTIMICROBIANOS\b/,'ANTIBIOTICOS');return n.startsWith('RECEBE (')?'PRESCRICAO':n==='AVALIACAO'||n==='AVALIACOES DE ESPECIALISTAS'?'AVALIACAO DE ESPECIALISTAS':n==='SEDACAO E ANALGESIA'?'SEDACAO':n==='LABORATORIOS'?'LABORATORIO':n==='GASOMETRIAS'?'GASOMETRIA':n}
 const item=(label:string,filhos?:Item[]):Item=>({id:chaveTopicoEvolucaoP6(label),label,filhos})
 const sub=(pai:string,label:string):Item=>({id:chaveTopicoEvolucaoP6(pai)+'/'+chaveTopicoEvolucaoP6(label),label})
 export const gruposEvolucaoP6:Item[]=[
  {id:'grupo:identificacao',label:'Identificação e história',filhos:[item('Hipótese diagnóstica'),item('Diagnóstico secundário'),item('Antecedentes pessoais'),item('Antecedentes familiares'),item('Procedência'),item('Alergias'),item('Reconciliação medicamentosa')]},
  {id:'grupo:suportes',label:'Suportes intensivos',filhos:[item('Parâmetros ventilatórios'),item('Sedação'),item('Drogas vasoativas'),item('Dispositivos'),item('Avaliação neurológica',[sub('Avaliação neurológica','RASS'),sub('Avaliação neurológica','BPS'),sub('Avaliação neurológica','Glasgow'),sub('Avaliação neurológica','Pupilas'),sub('Avaliação neurológica','Descrição')]),item('Hemodiálise')]},
- {id:'grupo:bundle',label:'Bundle e cuidados',filhos:[item('Culturas'),item('Antibióticos atuais'),item('Antibióticos prévios'),item('Profilaxias',[sub('Profilaxias','TEV'),sub('Profilaxias','LAMG')]),item('Dieta'),item('Hidratação'),item('Prescrição')]},
+ {id:'grupo:bundle',label:'Bundle e cuidados',filhos:[item('Culturas'),item('Antimicrobianos atuais'),item('Antimicrobianos prévios'),item('Profilaxias',[sub('Profilaxias','TEV'),sub('Profilaxias','LAMG')]),item('Dieta'),item('Hidratação'),item('Prescrição')]},
  {id:'grupo:controles',label:'Controles e sinais vitais',filhos:[item('Sinais vitais',[sub('Sinais vitais','FC'),sub('Sinais vitais','PA'),sub('Sinais vitais','FR'),sub('Sinais vitais','SpO2'),sub('Sinais vitais','Temperatura'),sub('Sinais vitais','Glicemia')]),item('Diurese e balanço hídrico',[sub('Diurese e balanço hídrico','Diurese'),sub('Diurese e balanço hídrico','Balanço hídrico')]),item('Evacuação')]},
  {id:'grupo:prontuario',label:'Prontuário',filhos:[item('HDA'),item('Admissões'),item('Evolução'),item('Exame físico',['Geral','Neurológico','AP','AC','ABD','GU','Extremidades'].map(x=>sub('Exame físico',x)))]},
  {id:'grupo:exames',label:'Exames complementares',filhos:[item('Laboratórios'),item('Gasometrias'),item('Exames de imagem'),item('Avaliação de especialistas')]},

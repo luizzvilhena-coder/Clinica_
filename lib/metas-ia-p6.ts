@@ -41,7 +41,7 @@ export function contextoMetasP6(texto:string,setor:string){
  const problemas=ativosTexto(['PROBLEMAS ATIVOS','HIPOTESE DIAGNOSTICA','HD','EVOLUCAO','EXAME FISICO','PENDENCIAS','CONDUTA'])
  const suporte=ativosTexto(['DROGAS VASOATIVAS'])
  const vent=ativosTexto(['PARAMETROS VENTILATORIOS'])
- const atb=ativosTexto(['ANTIBIOTICOS ATUAIS'])
+ const atb=ativosTexto(['ANTIBIOTICOS ATUAIS','ANTIMICROBIANOS ATUAIS'])
  const culturas=ativosTexto(['CULTURAS'])
  const sinais=(re:RegExp,ls=problemas)=>ls.some(l=>re.test(l))
  const ids:string[]=[]

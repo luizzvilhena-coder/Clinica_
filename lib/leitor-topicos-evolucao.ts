@@ -13,7 +13,7 @@ import {normalizarNomeDispositivoP6} from './nomes-dispositivos-p6'
 
 export const TOPICOS_EVOLUCAO_P6=[
  ['HIPÓTESE DIAGNÓSTICA','HD diagnóstico'],['DIAGNÓSTICO SECUNDÁRIO','diagnóstico'],['ANTECEDENTES PESSOAIS','AMP antecedentes'],['ANTECEDENTES FAMILIARES','AMF'],['PROCEDÊNCIA','procedencia'],['ALERGIAS','alergia'],['RECONCILIAÇÃO MEDICAMENTOSA','reconciliacao medicamentos de uso habitual'],
- ['ANTIBIÓTICOS ATUAIS','ATB ATBS antimicrobianos atuais'],['ANTIBIÓTICOS PRÉVIOS','ATB ATBS antimicrobianos prévios anteriores'],
+ ['ANTIMICROBIANOS ATUAIS','ATB ATBS antibióticos antimicrobianos atuais'],['ANTIMICROBIANOS PRÉVIOS','ATB ATBS antibióticos antimicrobianos prévios anteriores'],
  ['CULTURAS','hemocultura urocultura'],['DISPOSITIVOS','cateteres acessos'],['DISPOSITIVOS PRÉVIOS','cateteres retirados'],['SEDAÇÃO','sedativos analgesia'],['DROGAS VASOATIVAS','DVA vasopressores'],
  ['PROFILAXIAS','TEV LAMG'],['PARÂMETROS VENTILATÓRIOS','VM O2 ventilação oxigênio'],['SINAIS VITAIS','SV controles'],['DIETA','nutrição'],['HIDRATAÇÃO','água fluidos'],['HDA','história'],['ADMISSÕES','admissão'],['EVOLUÇÃO','narrativa'],
  ['EXAME FÍSICO','EF exame'],['LABORATÓRIO','LAB exames laboratoriais'],['EXAMES DE IMAGEM','imagem TC RX USG RM'],['AVALIAÇÃO DE ESPECIALISTAS','parecer interconsulta avaliação especialistas'],['PROBLEMAS ATIVOS','problemas'],['PENDÊNCIAS','pendência'],['CONDUTA','condutas plano'],['METAS','plano de cuidado'],['GASOMETRIA','gaso gasometria arterial venosa capilar'],['AVALIAÇÃO NEUROLÓGICA','RASS BPS Glasgow'],
@@ -44,7 +44,7 @@ export function contextoLinhaP6(texto:string,pos:number){
 }
 export const TOPICOS_DIRETOS_P6=new Set(['HIPOTESE DIAGNOSTICA','DIAGNOSTICO SECUNDARIO','PROCEDENCIA','RECONCILIACAO MEDICAMENTOSA','ANTECEDENTES PESSOAIS','ALERGIAS','HDA','EVOLUCAO','CONDUTA','EXAME FISICO'])
 
-const aliasTopicosP6:Record<string,string>={'ADMISSAO':'ADMISSOES','ADMISSAO HOSPITALAR':'ADMISSOES','DISPOSITIVO':'DISPOSITIVOS','LABORATORIOS':'LABORATORIO','GASOMETRIAS':'GASOMETRIA','GASOMETRIA ARTERIAL':'GASOMETRIA','GASOMETRIA VENOSA':'GASOMETRIA','GASOMETRIA CAPILAR':'GASOMETRIA','SEDACAO E ANALGESIA':'SEDACAO','AVALIACAO':'AVALIACAO DE ESPECIALISTAS','AVALIACOES DE ESPECIALISTAS':'AVALIACAO DE ESPECIALISTAS','PARECERES':'AVALIACAO DE ESPECIALISTAS','ATBS ATUAIS':'ANTIBIOTICOS ATUAIS','ATBS PREVIOS':'ANTIBIOTICOS PREVIOS','ATB ATUAL':'ANTIBIOTICOS ATUAIS','ATB PREVIO':'ANTIBIOTICOS PREVIOS','CONDUTAS':'CONDUTA','HD':'HIPOTESE DIAGNOSTICA','AMP':'ANTECEDENTES PESSOAIS','AMF':'ANTECEDENTES FAMILIARES','LAB':'LABORATORIO'}
+const aliasTopicosP6:Record<string,string>={'ANTIMICROBIANOS ATUAIS':'ANTIBIOTICOS ATUAIS','ANTIMICROBIANOS PREVIOS':'ANTIBIOTICOS PREVIOS','ADMISSAO':'ADMISSOES','ADMISSAO HOSPITALAR':'ADMISSOES','DISPOSITIVO':'DISPOSITIVOS','LABORATORIOS':'LABORATORIO','GASOMETRIAS':'GASOMETRIA','GASOMETRIA ARTERIAL':'GASOMETRIA','GASOMETRIA VENOSA':'GASOMETRIA','GASOMETRIA CAPILAR':'GASOMETRIA','SEDACAO E ANALGESIA':'SEDACAO','AVALIACAO':'AVALIACAO DE ESPECIALISTAS','AVALIACOES DE ESPECIALISTAS':'AVALIACAO DE ESPECIALISTAS','PARECERES':'AVALIACAO DE ESPECIALISTAS','ATBS ATUAIS':'ANTIBIOTICOS ATUAIS','ATBS PREVIOS':'ANTIBIOTICOS PREVIOS','ATB ATUAL':'ANTIBIOTICOS ATUAIS','ATB PREVIO':'ANTIBIOTICOS PREVIOS','CONDUTAS':'CONDUTA','HD':'HIPOTESE DIAGNOSTICA','AMP':'ANTECEDENTES PESSOAIS','AMF':'ANTECEDENTES FAMILIARES','LAB':'LABORATORIO'}
 export function normalizarTopicoLeitorP6(titulo:string){const t=norm(titulo);return aliasTopicosP6[t]||t}
 export function tituloVinculavelP6(linha:string,setor:string){
  const m=/^[ \t]*#[ \t]*([^:\n]+?)[ \t]*(?::[ \t]*)?$/.exec(linha)
@@ -111,7 +111,7 @@ const no=(motivo:string)=>({estado:null,descricao:motivo})
 const id=()=>crypto.randomUUID()
 const mesma=(a:string,b:string)=>norm(a)===norm(b)
 export function reconhecerLinhaEvolucaoP6(s:LeitoState,topico:string,linha:string,hoje:string,setor:string,aliases:readonly AliasClinicoP6[]=[]):{estado:LeitoState|null;descricao:string}{
- const t=norm(topico),original=linha.trim().replace(/^[-•*]\s*/,'').replace(/^\d+[.)]\s*/,'').trim()
+ const t=normalizarTopicoLeitorP6(topico),original=linha.trim().replace(/^[-•*]\s*/,'').replace(/^\d+[.)]\s*/,'').trim()
  const v=['LABORATORIO','GASOMETRIA','CULTURAS','AVALIACAO DE ESPECIALISTAS','EXAMES DE IMAGEM','ADMISSOES','ANTIBIOTICOS ATUAIS','ANTIBIOTICOS PREVIOS','DISPOSITIVOS','DISPOSITIVOS PREVIOS'].includes(t)?original.replace(/\b(\d{1,2})\s+(?:de|do)\s+(\d{1,2})(?:\s+(?:de|do)\s+(\d{4}|\d{2}))?\b/gi,(_,dia,mes,ano)=>dia+'/'+mes+(ano?'/'+ano:'')):original
  const n=norm(v)
  const ausencia=ausenciaSuporteTextoP6(s,t,v);if(ausencia)return ok(ausencia,t==='SEDACAO'?'Sem sedação e analgesia → Card':'Sem drogas vasoativas → Card')
@@ -149,21 +149,21 @@ export function reconhecerLinhaEvolucaoP6(s:LeitoState,topico:string,linha:strin
   return ok({...s,avaliacoesEspecialistasP6:atual?antigos.map(a=>a.id===atual.id?registro:a):[...antigos,registro]},x.nome+' · '+x.data+' → Especialistas')
  }
  if(t==='ANTIBIOTICOS ATUAIS'||t==='ANTIBIOTICOS PREVIOS'){
-  if(/^CEFMET\b/i.test(v))return no('CEFMET: informe o nome completo ou separe os dois antibióticos com +. Não é possível confirmar a abreviação com segurança.')
+  if(/^CEFMET\b/i.test(v))return no('CEFMET: informe o nome completo ou separe os dois antimicrobianos com +. Não é possível confirmar a abreviação com segurança.')
   const atual=t.endsWith('ATUAIS')
-  if(/^(SEM|NAO|NENHUM)(?: ANTIBIOTICOS?)?$/.test(n))return ok(atual?{...s,atbSim:false}:{...s,atbPrevSim:false},'Sem antibióticos '+(atual?'atuais':'prévios'))
+  if(/^(SEM|NAO|NENHUM)(?: (?:ANTIBIOTICOS?|ANTIMICROBIANOS?))?$/.test(n))return ok(atual?{...s,atbSim:false}:{...s,atbPrevSim:false},'Sem antimicrobianos '+(atual?'atuais':'prévios'))
   const hits=encontrarAntibioticosP6(v)
   if(hits.some(h=>h.abreviaturaAmbigua))return no('Confirme o nome completo: '+hits.filter(h=>h.abreviaturaAmbigua).map(h=>h.termo+' (possível '+h.nome+')').join('; '))
   if(hits.length>1){
    // Only split explicit combinations. Dates and doses are not copied between drugs.
    const partes=v.split(/\s*(?:\+|;|\s+mais\s+|\s+e\s+)\s*/i)
-   if(partes.length!==hits.length||partes.some(p=>!antibioticoNoInicioP6(p)))return no('Separe os antibióticos e confirme as datas de cada um.')
+   if(partes.length!==hits.length||partes.some(p=>!antibioticoNoInicioP6(p)))return no('Separe os antimicrobianos e confirme as datas de cada um.')
    let estado=s
    for(const parte of partes){const x=reconhecerLinhaEvolucaoP6(estado,t,parte,hoje,setor);if(!x.estado)return x;estado=x.estado}
-   return ok(estado,hits.map(h=>h.nome).join(' + ')+' → '+(atual?'ATBs atuais':'ATBs prévios'))
+   return ok(estado,hits.map(h=>h.nome).join(' + ')+' → '+(atual?'Antimicrobianos atuais':'Antimicrobianos prévios'))
   }
   const novoNome=nomesCadastradosP6(t,aliases).sort((a,b)=>b.length-a.length).find(a=>norm(v).startsWith(norm(a))&&!/[A-Z0-9]/.test(norm(v)[a.length]||''))
-  const hit=antibioticoNoInicioP6(v)||(novoNome&&!hits.length?{nome:novoNome,fim:novoNome.length,abreviaturaAmbigua:false}:null);if(!hit||hit.abreviaturaAmbigua)return no('Antibiótico não reconhecido. Informe o nome completo.')
+  const hit=antibioticoNoInicioP6(v)||(novoNome&&!hits.length?{nome:novoNome,fim:novoNome.length,abreviaturaAmbigua:false}:null);if(!hit||hit.abreviaturaAmbigua)return no('Antimicrobiano não reconhecido. Informe o nome completo.')
   const dataAvulsa=/^\s*(?:[·—–;:]\s*)?\(?\s*(\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?)(?![\d/.-])\s*\)?(?=\s|$|[;·—–])/.exec(v.slice(hit.fim))
   const ini=/\b(?:D[01]|IN[IÍ]CIO)\s*:?\s*\(?\s*(?:de\s+)?(\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?)/i.exec(v),fim=/\b(?:FIM|FINALIZA[ÇC][AÃ]O|T[ÉE]RMINO|FINALIZADO(?:\s+EM)?)\s*:?\s*\(?\s*(\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?)/i.exec(v)
   const d=ini?dataISO(ini[1],hoje):dataAvulsa?dataISO(dataAvulsa[1],hoje):'',ate=fim?dataISO(fim[1],hoje):''
@@ -174,7 +174,7 @@ export function reconhecerLinhaEvolucaoP6(s:LeitoState,topico:string,linha:strin
   if(matches.length>1)return no('Mais de um esquema correspondente. Edite no card.')
   const antigo=matches[0],registro={nome:hit.nome+(resto?' — '+resto:antigo?.nome.includes(' — ')?' — '+antigo.nome.split(' — ').slice(1).join(' — '):''),data:d||antigo?.data||'',conc:antigo?.conc||'',vazao:antigo?.vazao||'',aprazamento:antigo?.aprazamento||'',fim:ate||antigo?.fim||''}
   const novos=antigo?lista.map(a=>a===antigo?registro:a):[...lista,registro]
-  return ok(atual?{...s,atbSim:true,atbs:novos}:{...s,atbPrevSim:true,atbsPrev:novos},hit.nome+(d?' (D1 '+d+')':'')+(ate?' (fim '+ate+')':'')+' → '+(atual?'ATBs atuais':'ATBs prévios'))
+  return ok(atual?{...s,atbSim:true,atbs:novos}:{...s,atbPrevSim:true,atbsPrev:novos},hit.nome+(d?' (D1 '+d+')':'')+(ate?' (fim '+ate+')':'')+' → '+(atual?'Antimicrobianos atuais':'Antimicrobianos prévios'))
  }
  if(t==='LABORATORIO'){
   const m=/^\(?\s*(\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?)\s*\)?\s*[:;|—–-]?\s*(.+)$/.exec(v),d=m?dataISO(m[1],hoje):''

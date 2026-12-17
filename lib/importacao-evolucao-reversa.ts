@@ -9,7 +9,7 @@ const destinos:Record<string,string>={
  'ANTECEDENTES PESSOAIS':'antecedentes','ALERGIAS':'alergias',
  'RECONCILIACAO MEDICAMENTOSA':'reconciliacaoMedicamentosa','CONCILIACAO MEDICAMENTOSA':'reconciliacaoMedicamentosa',
  'MEDICACOES EM USO':'reconciliacaoMedicamentosa','MEDICAMENTOS EM USO':'reconciliacaoMedicamentosa','MEDICACOES HABITUAIS':'reconciliacaoMedicamentosa','MEDICAMENTOS HABITUAIS':'reconciliacaoMedicamentosa','MEDICACOES DE USO CONTINUO':'reconciliacaoMedicamentosa','MEDICAMENTOS DE USO CONTINUO':'reconciliacaoMedicamentosa','MEDICACOES DOMICILIARES':'reconciliacaoMedicamentosa','MUC':'reconciliacaoMedicamentosa','ANTIBIOTICOS ATUAIS':'atbAtualP6',
- 'ANTIBIOTICOS PREVIOS':'atbPrevioP6','CULTURAS':'culturasP6','DISPOSITIVOS':'dispositivoAtivoP6',
+ 'ANTIMICROBIANOS ATUAIS':'atbAtualP6','ANTIMICROBIANOS':'atbAtualP6','ANTIMICROBIANOS PREVIOS':'atbPrevioP6','ANTIBIOTICOS PREVIOS':'atbPrevioP6','CULTURAS':'culturasP6','DISPOSITIVOS':'dispositivoAtivoP6',
  'DISPOSITIVOS PREVIOS':'dispositivoRetiradoP6','SEDACAO':'sedativoP6','DROGAS VASOATIVAS':'vasoativoP6',
  'PROFILAXIAS':'profilaxias','HDA':'hdaP6','ADMISSOES':'admissoes','EVOLUCAO':'evolucaoRascunhoP6',
  'EXAME FISICO':'exameFisicoP6','LABORATORIO':'laboratorio','EXAMES DE IMAGEM':'exameImagemP6',

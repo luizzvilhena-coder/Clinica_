@@ -13,7 +13,7 @@ for(const setor of ['UTI','Enfermaria','Pediatria'])for(const premium of [false,
  assert.equal(narrativaEvolucaoP6(gerado),corpo)
  assert.match(gerado,/HD ATUAL/);assert.match(gerado,/CONDUTA ATUAL/);assert.match(gerado,/HB 10/)
  assert.doesNotMatch(gerado,/HD ANTIGA|CONDUTA ANTIGA|EXAME ANTIGO/)
- assert.match(gerado,/# ANTIBIÓTICOS ATUAIS:?\n- SEM/)
+ assert.match(gerado,/# ANTIMICROBIANOS ATUAIS:?\n- SEM/)
  assert.equal(gerarTextoEvolucaoResumo(s,'2026-11-30',setor,gerado,premium,{todosLabs:true}),gerado)
 }
 console.log('OK: somente narrativa editada; dados atuais dos cards, ordem e idempotência.')

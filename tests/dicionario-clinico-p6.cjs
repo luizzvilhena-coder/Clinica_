@@ -1,8 +1,9 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),ts=require('typescript')
-const catalogo={ANTIBIOTICOS:['Piperacilina/Tazobactam','Ceftriaxona','Meropenem'],DVAS:[{k:'noradrenalina',n:'Noradrenalina'}]}
+const catalogo={ANTIMICROBIANOS:['Piperacilina/Tazobactam','Ceftriaxona','Meropenem'],DVAS:[{k:'noradrenalina',n:'Noradrenalina'}]}
+const real=require('./helpers/carregar-ts.cjs')()
 const exportsD={}
 const imports={'./uti':catalogo,'./antibioticos-alias-p6':{antibioticoNoInicioP6:()=>null},'./culturas-importacao':{lerCulturaImportada:()=>({tipo:''})},'./importacao-clinica':{lerInfusaoImportada:()=>({key:''})}}
-new Function('exports','require',ts.transpileModule(fs.readFileSync('lib/dicionario-clinico-p6.ts','utf8'),{compilerOptions:{module:1,target:99}}).outputText)(exportsD,p=>imports[p])
+new Function('exports','require',ts.transpileModule(fs.readFileSync('lib/dicionario-clinico-p6.ts','utf8'),{compilerOptions:{module:1,target:99}}).outputText)(exportsD,p=>imports[p]||real('lib/'+p))
 const d=exportsD
 assert.equal(d.aplicarAliasDicionarioP6('EXAMES DE IMAGEM','- TCTorax 30/11: sem alterações'),'- TC de tórax 30/11: sem alterações')
 assert.equal(d.aplicarAliasDicionarioP6('ANTIBIOTICOS ATUAIS','TAZOCIM 30/11'),'Piperacilina/Tazobactam 30/11')

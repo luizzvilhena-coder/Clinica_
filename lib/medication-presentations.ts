@@ -22,7 +22,8 @@ export const APRESENTACOES_INJETAVEIS: Record<string, Apresentacoes> = {
   'Ácido tranexâmico': inj(['Ampola 250 mg/5 mL (50 mg/mL)']),
   'Adenosina': inj(['Ampola 6 mg/2 mL (3 mg/mL)']),
   'Atropina': inj(['Ampola 0,25 mg/1 mL (0,25 mg/mL)']),
-  'Anfotericina B': padrao(['Frasco-ampola 50 mg, desoxicolato (convencional)', 'Frasco-ampola 50 mg, lipossomal — formulação diferente']),
+  'Anfotericina B desoxicolato': padrao(['Frasco-ampola 50 mg, desoxicolato (convencional)']),
+  'Anfotericina B lipossomal': padrao(['Frasco-ampola 50 mg, lipossomal']),
   'Amicacina': inj(['Ampola 100 mg/2 mL (50 mg/mL)', 'Ampola 500 mg/2 mL (250 mg/mL)']),
   'Amiodarona': inj(['Ampola 150 mg/3 mL (50 mg/mL)']),
   'Ampicilina': inj(['Frasco-ampola 500 mg, pó', 'Frasco-ampola 1 g, pó']),
@@ -184,7 +185,7 @@ const aliases: Record<string,string> = {
 export function apresentacoesParaMedicamento(texto:string): Apresentacoes | undefined {
  // O texto de uma prescrição oral não deve receber sugestões de ampolas do mesmo fármaco.
  if(/\b(?:VO|ORAL|SNE|SNG|GOTAS|COMPRIMIDOS?|C[ÁA]PSULAS?)\b/i.test(texto)&&!/\b(?:EV|IV|IM|SC)\b/i.test(texto))return undefined
- const valor=normalizar(texto.replace(/^ANTIBI[ÓO]TICO\s*:\s*/i,''))
+ const valor=normalizar(texto.replace(/^(?:ANTIBI[ÓO]TICO|ANTIMICROBIANO)\s*:\s*/i,''))
  const apelido=Object.keys(aliases).sort((a,b)=>b.length-a.length).find(a=>valor===a||valor.startsWith(a+' '))
  if(/^HEPARINA\s+(?:FRACIONADA|(?:DE\s+)?BAIXO\s+PESO)\b/.test(valor))return undefined
  if(/^ALBUMINA\b/.test(valor)){const percentual=valor.match(/\b(5|20|25)(?:\s|$)/)?.[1];if(percentual)return APRESENTACOES_INJETAVEIS['Albumina humana '+percentual+'%']}

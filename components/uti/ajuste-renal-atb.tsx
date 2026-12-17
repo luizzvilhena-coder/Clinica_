@@ -2,10 +2,11 @@
 
 import {createPortal} from 'react-dom'
 import {useEffect,useState} from 'react'
+import {apresentacoesAnfoP6,referenciasCatalogoP6,gruposAntiP6} from '@/lib/catalogo-antimicrobianos-p6'
 import {calcTfg,creatininaClcrP6,type LeitoState} from '@/lib/uti'
 import {
-  alertas,faixaClcr,identificarAtbRenal,modalidades,opcoesRenais,
-  type MedicamentoRenal,type Modalidade,
+  alertas,calcularDosePesoP6,faixaClcr,identificarAtbRenal,modalidades,opcoesRenais,
+  type MedicamentoRenal,type Modalidade,type Orientacao,
 } from '@/lib/ajuste-renal-atb-p6'
 
 export {identificarAtbRenal}
@@ -15,6 +16,57 @@ const metodos=Object.keys(modalidades) as Modalidade[]
 const campo='h-10 min-w-0 w-full rounded-md border bg-background px-2 text-sm font-normal text-foreground'
 const aviso='rounded-lg border border-amber-500/50 bg-amber-500/10 p-2 text-amber-900 dark:text-amber-100'
 const rotulo='flex min-w-0 flex-col gap-1 font-semibold'
+
+const numero=(valor:number)=>valor.toLocaleString('pt-BR',{maximumFractionDigits:6,useGrouping:false})
+
+function DosePeso({guia,dados,clcr}:{guia:Orientacao;dados:LeitoState;clcr:number|null}){
+ const [peso,setPeso]=useState(String(dados.peso??'').trim())
+ const [confirmado,confirmar]=useState(false)
+ const dose=calcularDosePesoP6(guia,peso,clcr)
+ if(guia.faixas&&(!faixaClcr(guia,clcr)||guia.porPeso?.faixa&&guia.porPeso.faixa!==faixaClcr(guia,clcr)?.[0]))return null
+ return <div className="space-y-2 border-t bg-primary/5 p-3">
+  <label className={rotulo}>Peso de dosagem (kg)
+   <input type="text" inputMode="decimal" className={campo} value={peso} onChange={e=>{setPeso(e.target.value);confirmar(false)}}/>
+  </label>
+  <p>Use o peso indicado pelo protocolo. Este campo não altera o cadastro nem o ClCr.</p>
+  {!dose?<p role="status">Confira o peso em kg.</p>:<>
+   <label className="flex items-start gap-2">
+    <input type="checkbox" className="size-4 shrink-0" checked={confirmado} onChange={e=>confirmar(e.target.checked)}/>
+    <span>Conferi apresentação, indicação, função renal e peso de dosagem.</span>
+   </label>
+   {confirmado&&<div className="space-y-1 rounded border border-primary/40 bg-background p-2" role="status">
+    <p className="font-semibold">{numero(dose.kg)} kg · Dose calculada para conferência</p>
+    {dose.ataque!==null&&<p>Inicial · <strong>{numero(dose.ataque)} mg</strong> {dose.periodoInicial}</p>}
+    <p>{numero(dose.fator)} mg/kg × {numero(dose.kg)} kg = <strong>{numero(dose.mg)} mg</strong> {dose.periodo}</p>
+    {guia.faixas&&<p>{faixaClcr(guia,clcr)?.[1]}</p>}
+    <p>Conferir limites, arredondamento e preparo antes de prescrever.</p>
+   </div>}
+  </>}
+ </div>
+}
+
+function ReferenciaSemDose({nome}:{nome:MedicamentoRenal}){
+ const hiv=gruposAntiP6['Antirretrovirais e associações'].some(n=>n===nome)
+ const hepatite=gruposAntiP6['Antivirais · hepatites'].some(n=>n===nome)
+ return <div className="space-y-3">
+  <p role="status" className={aviso}>{nome} está disponível para registro. Sem esquema de dose verificado no app para esta apresentação. Confira a bula e o protocolo do serviço.</p>
+  <a className="block text-primary underline" href={referenciasCatalogoP6.bulas} target="_blank" rel="noopener noreferrer">Consultar o Bulário da Anvisa ↗</a>
+  {(hiv||hepatite)&&<a className="block text-primary underline" href={hiv?referenciasCatalogoP6.hiv:referenciasCatalogoP6.hepatiteC} target="_blank" rel="noopener noreferrer">Ministério da Saúde · {hiv?'Antirretrovirais':'Hepatite C'} ↗</a>}
+ </div>
+}
+function EscolherAnfotericina({dados}:{dados:LeitoState}){
+ const [forma,setForma]=useState<typeof apresentacoesAnfoP6[number]>()
+ return <>
+  <p className={aviso}>O nome “Anfotericina B” não identifica a formulação. Confira o frasco. As doses das três apresentações não são intercambiáveis.</p>
+  <label className={rotulo}>Apresentação para consulta
+   <select className={campo} value={forma||''} onChange={e=>setForma(apresentacoesAnfoP6.find(n=>n===e.target.value))}>
+    <option value="">Selecione a apresentação</option>
+    {apresentacoesAnfoP6.map(n=><option key={n}>{n}</option>)}
+   </select>
+  </label>
+  {forma&&<Consulta key={forma+String(dados.hdSim)} nome={forma} dados={dados}/>}
+ </>
+}
 
 function Consulta({nome,dados}:{nome:MedicamentoRenal;dados:LeitoState}){
   const [modo,setModo]=useState<Modalidade|''>(dados.hdSim?'':'sem')
@@ -35,6 +87,8 @@ function Consulta({nome,dados}:{nome:MedicamentoRenal;dados:LeitoState}){
   const disponiveis=metodos.filter(m=>opcoesRenais(nome,m).length)
   const continua=modo==='cvvh'||modo==='cvvhd'||modo==='cvvhdf'
 
+  if(nome==='Rendesivir'&&!(Number(String(dados.peso??'').replace(',','.'))>=40))return <p role="status" className={aviso}>Este esquema exige peso confirmado de pelo menos 40 kg. Confira o peso no cadastro.</p>
+  if(!disponiveis.length)return <ReferenciaSemDose nome={nome}/>
   return <>
     <div className="grid min-w-0 gap-3 sm:grid-cols-2">
       <label className={rotulo}>Modalidade
@@ -70,6 +124,7 @@ function Consulta({nome,dados}:{nome:MedicamentoRenal;dados:LeitoState}){
       <strong>{protocolo.fonte.nome}</strong>
       <a href={protocolo.fonte.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline">Abrir fonte original ↗</a>
     </div>}
+    {guia?.complemento&&<a href={guia.complemento.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline">Referência complementar · {guia.complemento.nome} ↗</a>}
     {guia&&modo&&<>
       {alertas[nome]&&<p className={aviso}>{alertas[nome]}</p>}
       {continua&&<p className={aviso}>Conferir efluente efetivo em mL/kg/h, função residual, filtro e pausas do circuito. Reavaliar a dose a cada mudança.</p>}
@@ -109,6 +164,7 @@ function Consulta({nome,dados}:{nome:MedicamentoRenal;dados:LeitoState}){
         {guia.indice&&<p className="border-t px-3 py-2">A fonte usa {guia.indice}. O ClCr automático do leito não é usado nesta tabela.</p>}
         {guia.horario&&<Linha titulo="Horário da dose programada" texto={guia.horario}/>}
         {modo==='hd'&&guia.manutencao&&<Linha titulo="Dose suplementar pós-HD" texto={guia.suplemento||'Sem dose extra especificada neste esquema. Não repetir automaticamente a dose programada.'}/>}
+        {guia.porPeso&&<DosePeso key={JSON.stringify([nome,modo,protocolo?.fonte.nome,guia.titulo,assinatura,clcr])} guia={guia} dados={dados} clcr={clcr}/>}
         {guia.infusao&&<Linha titulo="Infusão" texto={guia.infusao}/>}
       </section>
     </>}
@@ -124,7 +180,7 @@ export function AjusteRenalAtbPopup({medicamento,dados,pediatria,onClose,fixo=fa
   const nome=identificarAtbRenal(medicamento)
   const idade=String(dados.idade??'').trim()
   const [adulto,setAdulto]=useState(false)
-  const bloqueado=pediatria||!!idade&&(!/^\d+(?:[,.]\d+)?$/.test(idade)||Number(idade.replace(',','.'))<18)
+  const bloqueado=pediatria||!!idade&&(!/^\d+(?:[,.]\d+)?$/.test(idade)||Number(idade.replace(',','.'))<18||Number(idade.replace(',','.'))>=140)
   useEffect(()=>{
     const esc=(e:KeyboardEvent)=>{
       if(e.key!=='Escape')return
@@ -134,10 +190,10 @@ export function AjusteRenalAtbPopup({medicamento,dados,pediatria,onClose,fixo=fa
     return ()=>document.removeEventListener('keydown',esc,true)
   },[onClose])
   const popup=<div className={(fixo?'fixed':'absolute')+' inset-0 z-[15000] flex items-center justify-center bg-black/55 p-2 sm:p-4'} onClick={e=>{e.stopPropagation();onClose()}}>
-    <section role="dialog" aria-modal="true" aria-label="Consulta de ajuste renal do antibiótico" onClick={e=>e.stopPropagation()} className="flex max-h-[90%] w-full max-w-2xl flex-col overflow-hidden rounded-xl border bg-card text-foreground shadow-2xl">
+    <section role="dialog" aria-modal="true" aria-label="Consulta de ajuste renal do antimicrobiano" onClick={e=>e.stopPropagation()} className="flex max-h-[90%] w-full max-w-2xl flex-col overflow-hidden rounded-xl border bg-card text-foreground shadow-2xl">
       <header className="flex shrink-0 items-start justify-between gap-2 border-b p-3">
         <div className="min-w-0">
-          <h2 className="break-words text-sm font-bold">Ajuste renal · {nome||'Antimicrobiano'}</h2>
+          <h2 className="break-words text-sm font-bold">Dose e ajuste renal · {nome||'Antimicrobiano'}</h2>
           {medicamento!==nome&&<p className="mt-1 break-words text-xs text-muted-foreground">{medicamento}</p>}
         </div>
         <button data-p6-x type="button" onClick={onClose} aria-label="Fechar consulta renal" className="shrink-0 rounded-md border px-3 py-1.5 text-lg font-bold text-destructive">×</button>
@@ -146,6 +202,7 @@ export function AjusteRenalAtbPopup({medicamento,dados,pediatria,onClose,fixo=fa
         {bloqueado?<p className={aviso}>Tabelas adultas bloqueadas. Confira a idade e use a referência pediátrica quando indicada.</p>
           :!nome?<p className={aviso}>Não foi possível identificar um único antimicrobiano. Confira o nome e a apresentação.</p>
           :!idade&&!adulto?<button type="button" className="rounded-md border p-3 font-bold" onClick={()=>setAdulto(true)}>Idade não informada · Confirmo paciente adulto</button>
+          :nome==='Anfotericina B'?<EscolherAnfotericina key={medicamento+String(dados.hdSim)} dados={dados}/>
           :<Consulta key={nome+String(dados.hdSim)} nome={nome} dados={dados}/>}
       </div>
     </section>

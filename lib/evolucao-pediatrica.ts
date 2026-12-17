@@ -57,7 +57,7 @@ export function montarSecoesEvolucaoPediatrica(s:LeitoState,data:string,originai
  ]),sec('AVALIAÇÕES DE ESPECIALISTAS:',achar('AVALIAÇÃO:')))
  const problemas=achar('PROBLEMAS ATIVOS:')
  if(problemas.length)resultado.push(sec('PROBLEMAS ATIVOS:',problemas))
- for(const titulo of ['ANTIBIÓTICOS ATUAIS:','ANTIBIÓTICOS PRÉVIOS:','SEDAÇÃO:','DROGAS VASOATIVAS:','PENDÊNCIAS:'])if(achar(titulo).length||originais.some(sec=>sec.heading===titulo)&&titulo.startsWith('ANTIBIÓTICOS'))resultado.push(topico(titulo))
+ for(const titulo of ['ANTIMICROBIANOS ATUAIS:','ANTIMICROBIANOS PRÉVIOS:','SEDAÇÃO:','DROGAS VASOATIVAS:','PENDÊNCIAS:'])if(achar(titulo).length||originais.some(sec=>sec.heading===titulo)&&titulo.startsWith('ANTIMICROBIANOS'))resultado.push(topico(titulo))
  for(const titulo of ['HIDRATAÇÃO:','RECONCILIAÇÃO MEDICAMENTOSA:','PROFILAXIAS:','PARÂMETROS VENTILATÓRIOS:','AVALIAÇÃO NEUROLÓGICA:','HEMODIÁLISE:','SINAIS VITAIS:','DIURESE E BALANÇO HÍDRICO:','EVACUAÇÃO:','GASOMETRIA:','METAS:'])if(originais.some(sec=>sec.heading===titulo))resultado.push(topico(titulo))
  resultado.push(topico('CONDUTA:'))
  return filtrarSecoesEvolucaoP6(resultado,excluidos)
@@ -74,7 +74,7 @@ export function atualizarIdentificacaoPediatrica(texto:string,s:LeitoState,data:
 /** Aplica a estrutura nova sem substituir os blocos que já foram revisados. */
 export function aplicarModeloEvolucaoPediatrica(secoes:Secao[],texto:string,laboratorioSeparado=false,atualizarAtbs=true,atualizarConduta=false){
  const chave=(titulo:string)=>{
-  const n=norm(titulo.split(':')[0])
+  const n=norm(titulo.split(':')[0]).replace(/^ANTIMICROBIANOS\b/,'ANTIBIOTICOS')
   if(n==='HIPOTESE DIAGNOSTICA'||n==='DIAGNOSTICO SECUNDARIO')return 'HD'
   if(n==='ANTECEDENTES PESSOAIS')return 'AMP'
   if(n==='ANTECEDENTES FAMILIARES')return 'AMF'

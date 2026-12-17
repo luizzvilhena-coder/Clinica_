@@ -19,7 +19,7 @@ function cabecalhoSecao(linha:string){
  const m=linha.match(/^\s*(?:[-•*]\s*)?(?:\d+[.)-]\s*)?([^:]{2,60}):(?:\s*(.*))?$/)
  if(!m)return null
  const label=m[1].trim().replace(/^#\s*/,''), norm=normalizar(label)
- const conhecido=/^(PROFILAXIAS?|ATBS? PREVIOS?|ANTIBIOTICOS PREVIOS?|HDA|ADMISSAO|ADMISSOES|EVOLUCAO|EVOLUCOES|CONDUTA|CONDUTAS|LABORATORIO|PERFIL INFLAMATORIO|EXAME FISICO|EXAMES? DE IMAGEM|PENDENCIAS?)\b/.test(norm)
+ const conhecido=/^(PROFILAXIAS?|ATBS? PREVIOS?|(?:ANTIBIOTICOS|ANTIMICROBIANOS) PREVIOS?|HDA|ADMISSAO|ADMISSOES|EVOLUCAO|EVOLUCOES|CONDUTA|CONDUTAS|LABORATORIO|PERFIL INFLAMATORIO|EXAME FISICO|EXAMES? DE IMAGEM|PENDENCIAS?)\b/.test(norm)
 
  return conhecido?{norm,tail:m[2]||''}:null
 }
@@ -28,7 +28,7 @@ function evolucaoDesdeProfilaxias(entrada?:unknown){
  if(!v)return undefined
  const linhas=v.split(/\r?\n/)
  const inicioProfilaxias=linhas.findIndex(l=>/^\s*(?:[-•*]\s*)?(?:\d+[.)-]\s*)?PROFILAXIAS?\b/i.test(l))
- const inicioFallback=linhas.findIndex(l=>/^\s*(?:[-•*]\s*)?(?:\d+[.)-]\s*)?(?:ATBS? PREVIOS?|ANTIBIOTICOS PREVIOS?|HDA|ADMISSAO|EVOLUCAO|CONDUTA)\b/i.test(l))
+ const inicioFallback=linhas.findIndex(l=>/^\s*(?:[-•*]\s*)?(?:\d+[.)-]\s*)?(?:ATBS? PREVIOS?|(?:ANTIBIOTICOS|ANTIMICROBIANOS) PREVIOS?|HDA|ADMISSAO|EVOLUCAO|CONDUTA)\b/i.test(l))
  const inicio=inicioProfilaxias>=0?inicioProfilaxias:inicioFallback
  if(inicio<0)return undefined
  let omitindo=inicioProfilaxias>=0
@@ -53,7 +53,7 @@ function extrairBlocosResumo(entrada?:unknown):Record<BlocoResumo,string>{
   const secao=cabecalhoSecao(linha)
   if(secao){
    if(/^PROFILAXIAS?\b/.test(secao.norm)||/^(LABORATORIO|PERFIL INFLAMATORIO|EXAME FISICO|EXAMES? DE IMAGEM|PENDENCIAS?)\b/.test(secao.norm))atual='ignorar'
-   else if(/^(ATBS? PREVIOS?|ANTIBIOTICOS PREVIOS?)\b/.test(secao.norm))atual='atbPrev'
+   else if(/^(ATBS? PREVIOS?|(?:ANTIBIOTICOS|ANTIMICROBIANOS) PREVIOS?)\b/.test(secao.norm))atual='atbPrev'
    else if(secao.norm==='HDA')atual='hda'
    else if(/^ADMISSAO|^ADMISSOES/.test(secao.norm))atual='admissao'
    else if(/^EVOLUCAO|^EVOLUCOES/.test(secao.norm))atual='evolucao'
@@ -87,7 +87,7 @@ function montarAtbPrevios(s?:DadosResumo|null){
  return extrairBlocosResumo(evolucaoDesdeProfilaxias(textoEvolucao)||textoEvolucao).atbPrev
 }
 function CartaoAtbPrevios({conteudo,mobile=false}:{conteudo?:string;mobile?:boolean}){
- return <section className={`flex min-h-0 ${mobile?'flex-none':'flex-1'} flex-col rounded-md border bg-background p-2`}><div className="mb-1.5 flex shrink-0 items-center justify-between gap-2"><h3 className="text-sm font-extrabold">Antibióticos prévios</h3></div><div className={`whitespace-pre-wrap break-words text-[13px] leading-snug ${mobile?'min-h-0 flex-none overflow-visible':'min-h-0 flex-1 overflow-y-auto'}`}>{texto(conteudo)||'Nenhum antibiótico prévio registrado.'}</div></section>
+ return <section className={`flex min-h-0 ${mobile?'flex-none':'flex-1'} flex-col rounded-md border bg-background p-2`}><div className="mb-1.5 flex shrink-0 items-center justify-between gap-2"><h3 className="text-sm font-extrabold">Antimicrobianos prévios</h3></div><div className={`whitespace-pre-wrap break-words text-[13px] leading-snug ${mobile?'min-h-0 flex-none overflow-visible':'min-h-0 flex-1 overflow-y-auto'}`}>{texto(conteudo)||'Nenhum antimicrobiano prévio registrado.'}</div></section>
 }
 function CartaoResumo({titulo,conteudo,complemento,mobile=false,onAbrir,onAbrirHda,cabecalhoId}:{titulo:string;conteudo?:ReturnType<typeof montarResumoNarrativo>;complemento?:string;mobile?:boolean;onAbrir?:()=>void;onAbrirHda?:()=>void;cabecalhoId?:string}){
  return <section className={`flex min-h-0 ${mobile?'flex-none':'flex-1'} flex-col`}>

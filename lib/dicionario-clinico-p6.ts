@@ -1,5 +1,5 @@
 import {CATALOGO_IMPORTACAO_LABORATORIO_P6} from './catalogo-importacao-laboratorio-p6'
-import {ANTIBIOTICOS,DVAS} from './uti'
+import {ANTIMICROBIANOS,DVAS} from './uti'
 import {antibioticoNoInicioP6} from './antibioticos-alias-p6'
 import {lerCulturaImportada} from './culturas-importacao'
 import {lerInfusaoImportada} from './importacao-clinica'
@@ -8,7 +8,7 @@ export type AliasClinicoP6={topico:string;termo:string;canonico:string;status?:s
 export const normalAliasP6=(v:string)=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim()
 const catalogos:Record<string,readonly string[]>={
  'EXAMES DE IMAGEM':['TC de tórax','TC de crânio','TC de abdome','TC de abdome e pelve','TC de coluna','TC de pescoço','AngioTC de tórax','AngioTC de crânio','RX de tórax','RX de abdome','RX de coluna','USG de abdome','USG de rins e vias urinárias','USG de tórax','USG de partes moles','RM de crânio','RM de coluna','RM de abdome','Ecocardiograma','Doppler venoso','Doppler arterial'],
- ANTIBIOTICOS:ANTIBIOTICOS,
+ ANTIBIOTICOS:ANTIMICROBIANOS,
  CULTURAS:['Urocultura','Hemocultura','Secreção traqueal','LCR','Baciloscopia'],
  'DROGAS VASOATIVAS':DVAS.map(d=>d.k==='nipride'?'Nipride':d.n),
  SEDACAO:['Propofol','Midazolam','Fentanil','Dexmedetomidina','Cetamina','Morfina','Dipirona','Tramadol'],
@@ -28,7 +28,7 @@ const prefixos:Record<string,RegExp>={
 }
 export function categoriaDicionarioP6(topico:string){
  const t=normalAliasP6(topico)
- if(t==='ANTIBIOTICOS ATUAIS'||t==='ANTIBIOTICOS PREVIOS')return 'ANTIBIOTICOS'
+ if(t==='ANTIMICROBIANOS'||t==='ANTIMICROBIANOS ATUAIS'||t==='ANTIMICROBIANOS PREVIOS'||t==='ANTIBIOTICOS ATUAIS'||t==='ANTIBIOTICOS PREVIOS')return 'ANTIBIOTICOS'
  if(t==='DISPOSITIVOS PREVIOS')return 'DISPOSITIVOS'
  if(t==='SEDACAO E ANALGESIA')return 'SEDACAO'
  return Object.prototype.hasOwnProperty.call(catalogos,t)?t:''
@@ -107,7 +107,7 @@ export const destinosDicionarioP6:Record<string,string>={atbAtualP6:'ANTIBIOTICO
 // Manual vocabulary is explicitly confirmed by the professional. No patient
 // narrative, date, dose or measurement is ever sent to the shared vocabulary.
 const outrosCatalogosP6:Record<string,readonly string[]>={
- 'TOPICOS EVOLUCAO':["HIPÓTESE DIAGNÓSTICA","DIAGNÓSTICO SECUNDÁRIO","ANTECEDENTES PESSOAIS","ANTECEDENTES FAMILIARES","PROCEDÊNCIA","ALERGIAS","RECONCILIAÇÃO MEDICAMENTOSA","ANTIBIÓTICOS ATUAIS","ANTIBIÓTICOS PRÉVIOS","CULTURAS","DISPOSITIVOS","DISPOSITIVOS PRÉVIOS","SEDAÇÃO","DROGAS VASOATIVAS","PROFILAXIAS","PARÂMETROS VENTILATÓRIOS","SINAIS VITAIS","DIETA","HIDRATAÇÃO","HDA","ADMISSÕES","EVOLUÇÃO","EXAME FÍSICO","LABORATÓRIO","EXAMES DE IMAGEM","AVALIAÇÃO DE ESPECIALISTAS","PROBLEMAS ATIVOS","PENDÊNCIAS","CONDUTA","METAS","GASOMETRIA","AVALIAÇÃO NEUROLÓGICA"],
+ 'TOPICOS EVOLUCAO':["HIPÓTESE DIAGNÓSTICA","DIAGNÓSTICO SECUNDÁRIO","ANTECEDENTES PESSOAIS","ANTECEDENTES FAMILIARES","PROCEDÊNCIA","ALERGIAS","RECONCILIAÇÃO MEDICAMENTOSA","ANTIMICROBIANOS ATUAIS","ANTIMICROBIANOS PRÉVIOS","CULTURAS","DISPOSITIVOS","DISPOSITIVOS PRÉVIOS","SEDAÇÃO","DROGAS VASOATIVAS","PROFILAXIAS","PARÂMETROS VENTILATÓRIOS","SINAIS VITAIS","DIETA","HIDRATAÇÃO","HDA","ADMISSÕES","EVOLUÇÃO","EXAME FÍSICO","LABORATÓRIO","EXAMES DE IMAGEM","AVALIAÇÃO DE ESPECIALISTAS","PROBLEMAS ATIVOS","PENDÊNCIAS","CONDUTA","METAS","GASOMETRIA","AVALIAÇÃO NEUROLÓGICA"],
  'HIDRATACAO':['HIDRATACAO VENOSA','HIDRATACAO ORAL','Ringer Lactato','Soro fisiológico','Água livre','Água filtrada'],
  'PROFILAXIAS':['TEV','LAMG'],
  'SINAIS VITAIS':['FC','PA','FR','SPO2','TEMP','GLICEMIA','GC'],

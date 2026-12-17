@@ -104,7 +104,7 @@ const BUSCA_TOPICOS_P6 = [
   { id: 'culturas', label: 'Culturas', aliases: 'cultura hemocultura urocultura' },
   { id: 'gasometria', label: 'Gasometria', aliases: 'gaso ph pco2 paco2 po2 bicarbonato hco3 base excesso' },
   { id: '9', label: 'Profilaxias', aliases: 'profilaxia tev lamg' },
-  { id: '21', label: 'Antibióticos atuais e prévios', aliases: 'atb antibiótico antibióticos atuais prévios' },
+  { id: '21', label: 'Antimicrobianos atuais e prévios', aliases: 'atb antibiótico antibióticos antifúngicos antivirais antimicrobiano antimicrobianos atuais prévios' },
   { id: '10', label: 'Prescrição', aliases: 'prescrição medicamento remédio' },
   { id: '17', label: 'Exames de imagem', aliases: 'imagem rx raio x radiografia tc tomografia tomografia computadorizada ultrassom us ressonância' },
   { id: '11', label: TITULO_ESPECIALISTAS_P6, aliases: 'especialista interconsulta parecer nefro cardio neuro cirurgia vascular' },
@@ -338,7 +338,7 @@ function evolucaoResumoSemProfilaxias(dados:LeitoState|undefined):LeitoState|und
  const registros=(dados as LeitoState&{evolucoesEstruturadasP6?:{data?:string;evolucao?:string}[]}).evolucoesEstruturadasP6
  if(!Array.isArray(registros))return dados
  const perfil=/^\s*(?:[-•*]\s*)?(?:\d+[.)-]\s*)?PROFILAXIAS?\b/i
- const secaoSeguinte=/^\s*(?:[-•*]\s*)?(?:\d+[.)-]\s*)?(?:ATBS?\s+PREVIOS?|ANTIBIOTICOS\s+PREVIOS?|HDA|ADMISSAO|EVOLUCAO|CONDUTA)\b/i
+ const secaoSeguinte=/^\s*(?:[-•*]\s*)?(?:\d+[.)-]\s*)?(?:ATBS?\s+PREVIOS?|(?:ANTIBIOTICOS|ANTIMICROBIANOS)\s+PREVIOS?|HDA|ADMISSAO|EVOLUCAO|CONDUTA)\b/i
  const evolucoesEstruturadasP6=registros.map(registro=>{
   if(!registro||typeof registro!=='object'||typeof registro.evolucao!=='string')return registro
   let removendoPerfil=false
@@ -577,7 +577,7 @@ export function Painel({ setor }: { setor: string }) {
   useEffect(()=>{const esc=(e:KeyboardEvent)=>{if(e.key!=='Escape'||e.ctrlKey||e.altKey||e.metaKey)return;
     if(e.target instanceof Element&&e.target.closest('dialog[data-p6-janela-clinica="evolucao-a-parte"]'))return;
     if(document.querySelector('[data-p6-resumo-bundle],[data-p6-foto-sinais-vitais-aberta],.p6-editor-card-resumo,.p6-evolucao-mobile,.p6-exportar-excel-modal,.p6-comparativo-overlay'))return;
-    if(document.querySelector('[aria-label="Consulta de ajuste renal do antibiótico"]'))return;
+    if(document.querySelector('[aria-label="Consulta de ajuste renal do antimicrobiano"]'))return;
     if(pendenciasAberto){e.preventDefault();e.stopImmediatePropagation();setPendenciasAberto(false);return}
     if(comparandoAdmissao){e.preventDefault();e.stopImmediatePropagation();abrirNavegador(true);return}
     if(navegador){e.preventDefault();e.stopImmediatePropagation();fecharNavegador();return}
@@ -1440,7 +1440,7 @@ export function Painel({ setor }: { setor: string }) {
       alvo.open=true
       let destino:HTMLElement=alvo
       if(id==='21'){
-        const atbAtual=Array.from(alvo.querySelectorAll<HTMLDetailsElement>('details')).find(item=>item.querySelector('summary')?.textContent?.trim().toLocaleLowerCase('pt-BR').startsWith('antibióticos atuais'))
+        const atbAtual=Array.from(alvo.querySelectorAll<HTMLDetailsElement>('details')).find(item=>item.querySelector('summary')?.textContent?.trim().toLocaleLowerCase('pt-BR').startsWith('antimicrobianos atuais'))
         if(atbAtual){atbAtual.open=true;destino=atbAtual}
       }
       if(id==='18'&&subtopico){

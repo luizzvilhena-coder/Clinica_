@@ -1,3 +1,4 @@
+import {catalogoAntiP6,sinonimosAntiP6} from './catalogo-antimicrobianos-p6'
 import {numeroClinicoP6} from './numero-clinico-p6'
 import {linhasDietaHidratacao,textoSolucaoPrescricaoP6} from './dieta-hidratacao'
 import type {ParametrosVentilacaoP6,SincroniaVmP6} from './revisao-ventilatoria'
@@ -37,9 +38,11 @@ export const ESPECIALIDADES = ['Nefrologia', 'Cirurgia Geral', 'Cirurgia Pediát
 
 export const CULTURAS = ['Secreção traqueal', 'Urocultura', 'Hemocultura', 'LCR', 'Baciloscopia', 'Culturas diversas'] as const
 export const ANTIBIOTICOS = ['Meropenem','Piperacilina/Tazobactam','Ceftriaxona','Cefepime','Ceftazidima','Ceftazidima/Avibactam','Ceftolozano/Tazobactam','Vancomicina','Teicoplanina','Linezolida','Daptomicina','Oxacilina','Ampicilina','Ampicilina/Sulbactam','Amoxicilina/Clavulanato','Cefazolina','Cefuroxima','Cefotaxima','Ciprofloxacino','Levofloxacino','Moxifloxacino','Azitromicina','Claritromicina','Clindamicina','Metronidazol','Gentamicina','Amicacina','Tobramicina','Polimixina B','Colistina','Ertapenem','Imipenem/Cilastatina','Sulfametoxazol/Trimetoprim','Doxiciclina','Tigeciclina','Fluconazol','Anfotericina B','Micafungina','Anidulafungina','Caspofungina','Aciclovir','Ganciclovir','Oseltamivir','RHZE','Rifampicina/Isoniazida (RH manutenção)'] as const
+// Conservar elencos e chaves históricas de ordens, inclusive nomes genéricos já salvos.
+export const ANTIMICROBIANOS = [...new Set([...ANTIBIOTICOS,...catalogoAntiP6])]
 export const PROFILAXIAS = ['Enoxaparina','Heparina não fracionada','Omeprazol','Pantoprazol','Famotidina'] as const
 export const PATOGENOS = ['Staphylococcus aureus','Staphylococcus epidermidis','Staphylococcus coagulase-negativo','Streptococcus pneumoniae','Streptococcus pyogenes','Streptococcus agalactiae','Enterococcus faecalis','Enterococcus faecium','Escherichia coli','Klebsiella pneumoniae','Klebsiella aerogenes','Enterobacter cloacae','Serratia marcescens','Proteus mirabilis','Morganella morganii','Citrobacter freundii','Pseudomonas aeruginosa','Acinetobacter baumannii','Stenotrophomonas maltophilia','Burkholderia cepacia','Haemophilus influenzae','Moraxella catarrhalis','Neisseria meningitidis','Salmonella spp.','Shigella spp.','Campylobacter jejuni','Clostridioides difficile','Bacteroides fragilis','Mycobacterium tuberculosis','Candida albicans','Candida glabrata','Candida tropicalis','Candida parapsilosis','Candida auris','Cryptococcus neoformans','Aspergillus fumigatus'] as const
-export const MEDICAMENTOS = [...ANTIBIOTICOS,'Tenofovir/Lamivudina (2 em 1)','Dolutegravir/Lamivudina (2 em 1)','Tenofovir/Lamivudina/Efavirenz (3 em 1)','Dolutegravir','Tenofovir','Lamivudina','Efavirenz','Dipirona','Paracetamol','Tramadol','Morfina','Fentanil','Metadona','Propofol','Midazolam','Dexmedetomidina','Cetamina','Noradrenalina','Adrenalina','Dobutamina','Dopamina','Vasopressina','Nitroprussiato de sódio','Nitroglicerina','Amiodarona','Metoprolol','Carvedilol','Propranolol','Losartana','Enalapril','Captopril','Amlodipino','Hidralazina','Furosemida','Espironolactona','Hidroclorotiazida','Insulina regular','Insulina NPH','Glicose 50%','Bicarbonato de sódio','Cloreto de potássio','Sulfato de magnésio','Gluconato de cálcio','Omeprazol','Pantoprazol','Metoclopramida','Ondansetrona','Lactulose','Enoxaparina','Heparina não fracionada','Ácido acetilsalicílico','Clopidogrel','Atorvastatina','Rosuvastatina','Levotiroxina','Hidrocortisona','Dexametasona','Prednisona','Haloperidol','Quetiapina','Fenitoína','Levetiracetam','Ácido valproico'] as const
+export const MEDICAMENTOS = [...ANTIMICROBIANOS,'Tenofovir','Dipirona','Paracetamol','Tramadol','Morfina','Fentanil','Metadona','Propofol','Midazolam','Dexmedetomidina','Cetamina','Noradrenalina','Adrenalina','Dobutamina','Dopamina','Vasopressina','Nitroprussiato de sódio','Nitroglicerina','Amiodarona','Metoprolol','Carvedilol','Propranolol','Losartana','Enalapril','Captopril','Amlodipino','Hidralazina','Furosemida','Espironolactona','Hidroclorotiazida','Insulina regular','Insulina NPH','Glicose 50%','Bicarbonato de sódio','Cloreto de potássio','Sulfato de magnésio','Gluconato de cálcio','Omeprazol','Pantoprazol','Metoclopramida','Ondansetrona','Lactulose','Enoxaparina','Heparina não fracionada','Ácido acetilsalicílico','Clopidogrel','Atorvastatina','Rosuvastatina','Levotiroxina','Hidrocortisona','Dexametasona','Prednisona','Haloperidol','Quetiapina','Fenitoína','Levetiracetam','Ácido valproico'] as const
 export const CVC_LOCAIS = ['VJID','VJIE','VSCD','VSCE','VFCD','VFCE'] as const
 
 export const ATB_DIAS_ALERTA = [6, 7, 13, 14]
@@ -697,7 +700,7 @@ export function atbsFinalizando(s: LeitoState, hoje: string) {
   return s.atbs.flatMap((a) => {
     if (!a.data) return []
     const dias = diffDays(a.data, hoje)
-    return dias !== null && ATB_DIAS_ALERTA.includes(dias) ? [{ nome: a.nome || 'Antibiótico sem nome', dias }] : []
+    return dias !== null && ATB_DIAS_ALERTA.includes(dias) ? [{ nome: a.nome || 'Antimicrobiano sem nome', dias }] : []
   })
 }
 
@@ -929,14 +932,18 @@ export function itemDeHorario(v:string):boolean {
 }
 const normalizarChavePrescricao=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Z0-9]+/gi,' ').replace(/\s+/g,' ').trim().toLocaleUpperCase('pt-BR')
 const chavePrescricao=(v:string)=>normalizarChavePrescricao(v)
+// Manter associações e formulações distintas mesmo quando a ordem usa um nome comercial.
+const nomesPrescricaoP6=[
+ ...MEDICAMENTOS.map(nome=>[nome,nome] as const),...sinonimosAntiP6
+].map(([termo,nome])=>[normalizarChavePrescricao(termo),normalizarChavePrescricao(nome)] as const)
+ .sort(([a],[b])=>b.length-a.length)
 export const chaveMedicamentoPrescricao=(v:string)=>{
- const bruto=v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleUpperCase('pt-BR').replace(/^\s*(?:\d+[.)-]\s*)?ANTIBIOTICO\s*:?\s*/,'').trim()
+ const bruto=v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleUpperCase('pt-BR').replace(/^\s*(?:\d+[.)-]\s*)?(?:ANTIBIOTICO|ANTIMICROBIANO)\s*:?\s*/,'').trim()
  if(!bruto)return ''
  const texto=normalizarChavePrescricao(bruto)
  if(/\bTAZOCIN\b/.test(texto))return 'PIPERACILINA TAZOBACTAM'
- const nomes=[...MEDICAMENTOS].map(nome=>normalizarChavePrescricao(nome)).sort((a,b)=>b.length-a.length)
- const conhecido=nomes.find(nome=>texto===nome||texto.startsWith(nome+' '))
- if(conhecido)return conhecido
+ const conhecido=nomesPrescricaoP6.find(([nome])=>texto===nome||texto.startsWith(nome+' '))
+ if(conhecido)return conhecido[1]
  const detalhe=bruto.search(/\s+[—–-]\s+(?=(?:VAZAO|CONCENTRACAO|DILUICAO|DOSE|APRAZAMENTO|HORARIO|INICIO)\b)|\s+\d+(?:[.,]\d+)?\s*(?:MG|MCG|UG|G|UI|MEQ|MMOL|ML|AMP|FR|CP|COMP|COMPRIMIDOS?|GOTAS?)\b|\s+\b(?:EV|IV|VO|ORAL|SUBCUTANEA|SC|IM|INTRAMUSCULAR|INTRAVENOSA|INTRAVENOSO|INTRATECAL)\b|\s+\b(?:A CADA|INICIO:|D[01]|SOS|ACM)\b/i)
  const nome=normalizarChavePrescricao(detalhe>0?bruto.slice(0,detalhe):bruto)
  return nome.replace(/\s+(?:VAZAO|CONCENTRACAO|DILUICAO|DOSE)$/,'').trim()

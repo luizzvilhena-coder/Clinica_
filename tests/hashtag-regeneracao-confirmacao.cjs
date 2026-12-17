@@ -4,7 +4,7 @@ const gerar=s=>gerarTextoEvolucaoResumo(s,data,setor,s.evolucaoRascunhoP6||'',fa
 let antes=gerar(s),depois=antes.replace('CONDUTA ANTIGA','CONDUTA NOVA').replace(/^- APAGAR\n?/m,'').replace('ADMISSÃO ANTIGA','ADMISSÃO NOVA').replace('META ANTIGA','META NOVA');
 let delta=e.alteracoesTextoEvolucaoP6(antes,depois);s=e.aplicarEdicaoTextoEvolucaoP6(s,delta,montarEvolucaoP6(s,data,setor),data,setor);
 assert.deepEqual(s.condutas,['CONDUTA NOVA']);assert.equal(s.admissoesP6[0].texto,'ADMISSÃO NOVA');assert.equal(s.admissoesP6[0].id,'adm');assert.ok(!gerar(s).includes('META ANTIGA'));
-for(const heading of ['ANTIBIÓTICOS ATUAIS','ANTIBIÓTICOS PRÉVIOS','CULTURAS','DISPOSITIVOS','SEDAÇÃO E ANALGESIA','DROGAS VASOATIVAS','PROFILAXIAS','PARÂMETROS VENTILATÓRIOS','SINAIS VITAIS','DIETA','HIDRATAÇÃO','LABORATÓRIOS','GASOMETRIAS','EXAMES DE IMAGEM','AVALIAÇÃO DE ESPECIALISTAS','PROBLEMAS ATIVOS','PENDÊNCIAS']){
+for(const heading of ['ANTIMICROBIANOS ATUAIS','ANTIMICROBIANOS PRÉVIOS','CULTURAS','DISPOSITIVOS','SEDAÇÃO E ANALGESIA','DROGAS VASOATIVAS','PROFILAXIAS','PARÂMETROS VENTILATÓRIOS','SINAIS VITAIS','DIETA','HIDRATAÇÃO','LABORATÓRIOS','GASOMETRIAS','EXAMES DE IMAGEM','AVALIAÇÃO DE ESPECIALISTAS','PROBLEMAS ATIVOS','PENDÊNCIAS']){
  const novo='TEXTO LIVRE CONFIRMADO '+heading,base=gerar(s),rx=new RegExp('(^# '+heading+'\\n)[\\s\\S]*?(?=\\n# |$)','m');
  assert.ok(rx.test(base),heading);const valor=base.replace(rx,'$1- '+novo+'\n');const d=e.alteracoesTextoEvolucaoP6(base,valor);const alterado=e.aplicarEdicaoTextoEvolucaoP6(s,d,montarEvolucaoP6(s,data,setor),data,setor);assert.ok(gerar(alterado).includes(novo),heading+' deve sobreviver à regeneração');
 }

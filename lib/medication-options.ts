@@ -108,7 +108,7 @@ export const MEDICATION_DOSES: Record<string, readonly string[]> = {
 'Ampicilina':['500 mg EV','1 g EV','2 g EV'],
 'Ampicilina/Sulbactam':['1,5 g EV','3 g EV'],
 'Anidulafungina':['100 mg EV','200 mg EV'],
-'Anfotericina B':['50 mg EV','3 mg/kg EV','5 mg/kg EV'],
+'Anfotericina B':[], // Exigir a formulação antes de mostrar a dose.
 'Azitromicina':['250 mg VO','500 mg VO','500 mg EV'],
 'Cefazolina':['1 g EV','2 g EV'],
 'Cefepime':['1 g EV','2 g EV'],

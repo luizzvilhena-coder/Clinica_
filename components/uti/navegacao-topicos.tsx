@@ -44,7 +44,7 @@ export function topicosLaterais(setor: string, temPrescricao: boolean, premium =
     ...(!bundleAtivo&&setor!=='Enfermaria'?[
       topico('6','Dieta e Hidratação',Droplets),
       topico('9','Profilaxias',ShieldPlus),
-      topico('21','Antibióticos',ShieldCheck),
+      topico('21','Antimicrobianos',ShieldCheck),
     ]:[]),
     topico('11', TITULO_ESPECIALISTAS_P6, Stethoscope),
     ...(temPrescricao&&!bundleAtivo ? [topico('10', 'Prescrição', Pill)] : []),

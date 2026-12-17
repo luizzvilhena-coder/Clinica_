@@ -7,7 +7,7 @@ import { FaixaCartoesP6 } from '../faixa-cartoes-p6'
 import {useFecharEdicaoAoRecolherP6} from '../fechar-edicao-ao-recolher'
 import { Activity, Brain, Droplets, Syringe, Utensils, Wind } from 'lucide-react'
 import type { SectionProps } from '../types'
-import { calcTfg, diffDays, ANTIBIOTICOS, type Atb } from '@/lib/uti'
+import { calcTfg, diffDays, ANTIMICROBIANOS, type Atb } from '@/lib/uti'
 import {useDicionarioClinicoP6} from '@/lib/dicionario-clinico-cliente-p6'
 import {nomesCadastradosP6} from '@/lib/dicionario-clinico-p6'
 import {AutoCompleteInput,alinharAcoesDireitaP6} from '../form'
@@ -68,7 +68,7 @@ function legadosParaRevisao(s:SectionProps['s']){
    ?[...outros,{nome:'TQT',data:s.viaAereaImplante,local:''}]
    :outros
 }
-function Escolha({nome,valor,opcoes,onChange}:{nome:string;valor:string;opcoes:string[];onChange:(v:string)=>void}){return <label className="min-w-0"><span className={lbl}>{nome}</span><select className={inp} value={valor} onChange={e=>onChange(e.target.value)}><option value="">Selecionar</option>{opcoes.map(v=><option key={v} value={v}>{nome==='Conduta'?({Manter:'Mantenho o antibiótico',Suspender:'Suspendo o antibiótico',Trocar:'Defino troca',Descalonar:'Defino descalonamento',Escalonar:'Defino escalonamento'} as Record<string,string>)[v]||v:v}</option>)}</select></label>}
+function Escolha({nome,valor,opcoes,onChange}:{nome:string;valor:string;opcoes:string[];onChange:(v:string)=>void}){return <label className="min-w-0"><span className={lbl}>{nome}</span><select className={inp} value={valor} onChange={e=>onChange(e.target.value)}><option value="">Selecionar</option>{opcoes.map(v=><option key={v} value={v}>{nome==='Conduta'?({Manter:'Mantenho o antimicrobiano',Suspender:'Suspendo o antimicrobiano',Trocar:'Defino troca',Descalonar:'Defino descalonamento',Escalonar:'Defino escalonamento'} as Record<string,string>)[v]||v:v}</option>)}</select></label>}
 export function IntegracoesP6({s,set,update,hoje,confirmarSalvamento,part='all',simples=false,atbDireto=false}:SectionProps & {part?:'all'|'dispositivos'|'diurese'|'choque'|'sedacao'|'atb';simples?:boolean;atbDireto?:boolean}){
  const CaixaAtb=atbDireto?'section':'details'
  const {aliases}=useDicionarioClinicoP6(part==='all'||part==='dispositivos')
@@ -165,8 +165,8 @@ export function IntegracoesP6({s,set,update,hoje,confirmarSalvamento,part='all',
  {vmi&&<><Escolha nome="Avaliação para TRE" valor={x.tre||''} opcoes={['Pendente','Elegível / programado','Realizado','Não elegível']} onChange={v=>patch({tre:v})}/>{x.tre==='Realizado'&&<Escolha nome="Resultado TRE" valor={x.resultadoTre||''} opcoes={['Tolerado','Não tolerado','Tolerado — extubado']} onChange={v=>patch({resultadoTre:v,viaAereaPosTre:v==='Tolerado — extubado'?'Foi extubado':x.viaAereaPosTre==='Foi extubado'?'':x.viaAereaPosTre})}/>}
  <div className="col-span-2"><Escolha nome="Situação da via aérea após TRE" valor={x.viaAereaPosTre||''} opcoes={['Permanece intubado','Foi extubado']} onChange={v=>patch({viaAereaPosTre:v})}/></div></>}
  </div><p className="mt-1 text-[10px] text-muted-foreground">TRE elegível ou tolerado não registra extubação automaticamente.</p></details>} 
-{(part==='all'||part==='atb')&&<CaixaAtb data-p6-frame={atbDireto?'none':undefined} className={atbDireto?"p6-bundle-atb-revisao":"rounded-lg border-2 border-red-500/70 bg-red-50/80 p-3 dark:bg-red-950/30"}>{!atbDireto&&<summary className="cursor-pointer text-base font-extrabold leading-7 text-red-900 dark:text-red-200">Reavaliação de antibióticos · {atbs.length} em uso</summary>}
- <div className={atbDireto?"p6-bundle-etapas-respiro":"mt-2 space-y-2"}>{atbDireto&&<div className="p6-bundle-atb-culturas"><Escolha nome="Avaliação de culturas" valor={x.culturasAtb||''} opcoes={['Pendentes','Positivas','Negativas','Não solicitadas','Não coletadas']} onChange={v=>update(prev=>{const revisoes={...prev.p6Integracoes?.atbRevisoes};for(const {chave:key} of antibioticosAtuaisBundleP6(prev)){revisoes[key]={...(revisoes[key]||{conduta:'',duracao:'',renal:'',justificativa:'',culturas:''}),culturas:v}}return {...prev,p6Integracoes:{...prev.p6Integracoes,culturasAtb:v,atbRevisoes:revisoes}}})}/></div>}{avisoTroca&&<p role="status" className="rounded border bg-card p-2">{avisoTroca}</p>}{atbDireto&&!atbs.length&&<p>Sem antibióticos na prescrição atual.</p>}{atbs.map(({a,indice:i,chave:key})=>{
+{(part==='all'||part==='atb')&&<CaixaAtb data-p6-frame={atbDireto?'none':undefined} className={atbDireto?"p6-bundle-atb-revisao":"rounded-lg border-2 border-red-500/70 bg-red-50/80 p-3 dark:bg-red-950/30"}>{!atbDireto&&<summary className="cursor-pointer text-base font-extrabold leading-7 text-red-900 dark:text-red-200">Reavaliação de antimicrobianos · {atbs.length} em uso</summary>}
+ <div className={atbDireto?"p6-bundle-etapas-respiro":"mt-2 space-y-2"}>{atbDireto&&<div className="p6-bundle-atb-culturas"><Escolha nome="Avaliação de culturas" valor={x.culturasAtb||''} opcoes={['Pendentes','Positivas','Negativas','Não solicitadas','Não coletadas']} onChange={v=>update(prev=>{const revisoes={...prev.p6Integracoes?.atbRevisoes};for(const {chave:key} of antibioticosAtuaisBundleP6(prev)){revisoes[key]={...(revisoes[key]||{conduta:'',duracao:'',renal:'',justificativa:'',culturas:''}),culturas:v}}return {...prev,p6Integracoes:{...prev.p6Integracoes,culturasAtb:v,atbRevisoes:revisoes}}})}/></div>}{avisoTroca&&<p role="status" className="rounded border bg-card p-2">{avisoTroca}</p>}{atbDireto&&!atbs.length&&<p>Sem antimicrobianos na prescrição atual.</p>}{atbs.map(({a,indice:i,chave:key})=>{
  const vazio={culturas:'',conduta:'',duracao:'',renal:'',justificativa:''}
  const rev=x.atbRevisoes?.[key]||vazio
  const save=(p:Partial<typeof rev>)=>update(prev=>({...prev,p6Integracoes:{...prev.p6Integracoes,atbRevisoes:{...prev.p6Integracoes?.atbRevisoes,[key]:{...(prev.p6Integracoes?.atbRevisoes?.[key]||vazio),...p}}}}))
@@ -210,7 +210,7 @@ function TrocaAntibiotico({s,anterior,indice,update,confirmarSalvamento,informar
  }
  return <div className="mt-2 space-y-2 rounded border border-primary/40 bg-card p-2 text-xs">
   <b>Trocar antimicrobiano</b><p>Finalização de {anterior.nome}: {hoje.split('-').reverse().join('/')}</p>
-  <AutoCompleteInput value={novo} onChange={v=>{setNovo(v);setAviso('')}} options={ANTIBIOTICOS} placeholder="Novo antimicrobiano" ariaLabel="Novo antimicrobiano"/>
+  <AutoCompleteInput value={novo} onChange={v=>{setNovo(v);setAviso('')}} options={ANTIMICROBIANOS} placeholder="Novo antimicrobiano" ariaLabel="Novo antimicrobiano"/>
   {nome&&<p><b>{nome}</b> · Início: {hoje.split('-').reverse().join('/')}</p>}
   <p>O anterior será transferido para prévios e retirado da prescrição atual. Complete a posologia do novo na prescrição.</p>
   <button type="button" disabled={!nome||ocupado} className="w-full rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-40" onClick={()=>void confirmar()}>{ocupado?'Confirmando...':'Confirmar troca'}</button>

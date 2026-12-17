@@ -7,7 +7,7 @@ import type { ProtocoloGlicemicoP6 } from './protocolo-glicemico'
 import type { LeitoState } from './uti'
 import {orientacoesPreviaFluidos} from './revisao-fluidos'
 export const ITENS_BUNDLE = [
- ['6','Dieta'],['bundle-hidratacao','Hidratação'],['bundle-dor','Dor e sedação'],['bundle-tre','Despertar e TRE'],['bundle-delirium','Delirium e sono'],['9','Profilaxias'],['bundle-mobilizacao','Mobilização e ventilação mecânica'],['bundle-dispositivos','Dispositivos'],['21','Antibióticos atuais'],['bundle-atb','Revisão de antibióticos'],['bundle-glicemia','Glicemia'],['bundle-cabeceira','Cabeceira e posicionamento'],['bundle-familia','Família e comunicação'],
+ ['6','Dieta'],['bundle-hidratacao','Hidratação'],['bundle-dor','Dor e sedação'],['bundle-tre','Despertar e TRE'],['bundle-delirium','Delirium e sono'],['9','Profilaxias'],['bundle-mobilizacao','Mobilização e ventilação mecânica'],['bundle-dispositivos','Dispositivos'],['21','Antimicrobianos atuais'],['bundle-atb','Revisão de antimicrobianos'],['bundle-glicemia','Glicemia'],['bundle-cabeceira','Cabeceira e posicionamento'],['bundle-familia','Família e comunicação'],
 ] as const
 export type ItemBundle = typeof ITENS_BUNDLE[number][0]
 export type StatusBundle = 'pendente'|'realizado'|'nao-indicado'|'contraindicado'

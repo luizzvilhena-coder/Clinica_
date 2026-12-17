@@ -1,4 +1,4 @@
-import {ANTIBIOTICOS, SEDATIVOS, chaveMedicamentoPrescricao, prescricaoVisualAtual, type LeitoState} from './uti'
+import {ANTIMICROBIANOS, SEDATIVOS, chaveMedicamentoPrescricao, prescricaoVisualAtual, type LeitoState} from './uti'
 import {apresentacoesParaMedicamento} from './medication-presentations'
 import {unidadeApresentacao} from './seccionar-prescricao'
 
@@ -9,7 +9,7 @@ export function chaveImpresso(texto:string){
  const bruto=norm(texto.replace(/^\s*(?:\d+[.)-]\s*)?ANTIBI[ÓO]TICO\s*:\s*/i,'').replace(/^\s*\d+[.)-]\s*/,''))
  const apelido=Object.keys(aliases).find(k=>bruto===k||bruto.startsWith(k+' '))
  if(apelido)return aliases[apelido]
- const nomes=[...ANTIBIOTICOS,...CONTROLADOS_IMPRESSOS].map(norm).sort((a,b)=>b.length-a.length)
+ const nomes=[...ANTIMICROBIANOS,...CONTROLADOS_IMPRESSOS].map(norm).sort((a,b)=>b.length-a.length)
  return nomes.find(n=>bruto===n||bruto.startsWith(n+' '))||norm(chaveMedicamentoPrescricao(texto))
 }
 export type OrdemImpresso={nome:string;via:string;dose:string;doseDiaria:string;forma:string}
@@ -32,7 +32,7 @@ export function formasImpresso(nome:string):string[]{
  return [...new Set([...(extras[chaveImpresso(nome)]||[]),...(apresentacoesParaMedicamento(nome)?.opcoes||[]).map(formaRegistrada).filter(Boolean)])]
 }
 export function ordensImpressos(s:LeitoState):OrdemImpresso[]{
- const catalogo=[...ANTIBIOTICOS,...CONTROLADOS_IMPRESSOS]
+ const catalogo=[...ANTIMICROBIANOS,...CONTROLADOS_IMPRESSOS]
  return prescricaoVisualAtual(s).flatMap(item=>{
   const nome=catalogo.find(n=>chaveImpresso(n)===chaveImpresso(item.texto));if(!nome)return []
   const d=item.index!==undefined?s.prescManualDetalhes?.[String(item.index)]:item.sourceText?s.prescEditadosDetalhes?.[item.sourceText]:undefined
@@ -55,5 +55,5 @@ export function sugestaoOrdemImpressos(ordens:OrdemImpresso[],nome:string){
  return {via:unico('via'),dose:unico('dose'),doseDiaria:itens.length===1?unico('doseDiaria'):'',forma:unico('forma')}
 }
 export function associadosImpressos(ordens:OrdemImpresso[],nome:string){
- return [...new Set(ordens.filter(o=>ANTIBIOTICOS.some(n=>chaveImpresso(n)===chaveImpresso(o.nome))&&chaveImpresso(o.nome)!==chaveImpresso(nome)).map(o=>o.nome))].join(', ')
+ return [...new Set(ordens.filter(o=>ANTIMICROBIANOS.some(n=>chaveImpresso(n)===chaveImpresso(o.nome))&&chaveImpresso(o.nome)!==chaveImpresso(nome)).map(o=>o.nome))].join(', ')
 }

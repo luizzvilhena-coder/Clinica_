@@ -28,7 +28,7 @@ const sections:{title:string;render:(p:SectionProps)=>React.ReactNode}[]=[
   <label className="sm:col-span-2">Descrição neurológica<input className="block w-full rounded border bg-background p-2" value={p.s.neuroDescricao||''} onChange={e=>p.set({neuroDescricao:e.target.value})}/></label>
  </div>},
  {title:'PRESCRIÇÃO',render:p=><Prescricao {...p}/>},
- {title:'PROFILAXIAS E ANTIBIÓTICOS',render:p=><ProfilaxiasAtb {...p}/>},
+ {title:'PROFILAXIAS E ANTIMICROBIANOS',render:p=><ProfilaxiasAtb {...p}/>},
  {title:'DIETA E HIDRATAÇÃO',render:p=><Terapias {...p} part="dieta"/>},
  {title:'CONTROLES E SINAIS VITAIS',render:p=><Controles {...p} enfermariaLegada/>},
  {title:'LABORATÓRIO',render:p=><Laboratorio {...p}/>},

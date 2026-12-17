@@ -27,7 +27,8 @@ import {linhasDietaHidratacao,textoSolucaoPrescricaoP6} from '@/lib/dieta-hidrat
 import {lerNptPrescricaoP6} from '@/lib/npt-prescricao-p6'
 import {nomeAntibioticoCardP6,antibioticoNoInicioP6,somenteNomeAntibioticoP6} from '@/lib/antibioticos-alias-p6'
 import {lerProfilaxiaPrescrita} from '@/lib/profilaxias-prescricao'
-import {ANTIBIOTICOS,emptyAtb,atualizarLamgPrescricao} from '@/lib/uti'
+import {sinonimosAntiP6} from '@/lib/catalogo-antimicrobianos-p6'
+import {ANTIMICROBIANOS,emptyAtb,atualizarLamgPrescricao} from '@/lib/uti'
 import {ProfilaxiasAtb} from './terapias'
 import {DoseEspecificaPrescricao,useNomesIndicacoesP6,type ReferenciaDoseP6} from '../dose-especifica-prescricao'
 import {usePremium} from '../premium-access'
@@ -334,7 +335,7 @@ export function LinhasPrescricaoResumoLeitosP6({s,hoje,onRenal}:{s:LeitoState;ho
   const d=item.sourceText?s.prescEditadosDetalhes?.[item.sourceText]:s.prescManualDetalhes?.[String(item.index)]
   const cuidado=itemPrescricaoCuidadoP6(item),hemo=identificarHemocomponenteP6(nome),sos=itemPrescricaoSOS(item,s)
   const texto=cuidado?[nome.replace(/^CUIDADOS?\s*:\s*/i,''),d?.aprazamento,d?.modoAdministracao].filter(Boolean).join(' · '):formatarLinhaCardPrescricao(nome,d)
-  return <li key={item.sourceText||'manual-'+item.index} className={classeCardPrescricao(i,sos,cuidado)}><span className="w-5 shrink-0 text-right font-semibold tabular-nums">{i+1}.</span><span className="min-w-0 flex-1 whitespace-pre-wrap break-words uppercase">{texto}<DataAntibioticoPrescricaoP6 s={s} texto={item.sourceText||nome} hoje={hoje}/>{sos&&<b className="ml-1">SOS</b>}</span>{hemo&&<InformacoesHemocomponente produto={hemo}/>} {identificarAtbRenal(nome)&&<button type="button" className="p6-atb-ajuste-renal rounded !border-0 !shadow-none px-1 text-amber-800" onClick={()=>onRenal(nome)}>⚠ Avaliar ajuste renal</button>}</li>
+  return <li key={item.sourceText||'manual-'+item.index} className={classeCardPrescricao(i,sos,cuidado)}><span className="w-5 shrink-0 text-right font-semibold tabular-nums">{i+1}.</span><span className="min-w-0 flex-1 whitespace-pre-wrap break-words uppercase">{texto}<DataAntibioticoPrescricaoP6 s={s} texto={item.sourceText||nome} hoje={hoje}/>{sos&&<b className="ml-1">SOS</b>}</span>{hemo&&<InformacoesHemocomponente produto={hemo}/>} {identificarAtbRenal(nome)&&<button type="button" className="p6-atb-ajuste-renal rounded !border-0 !shadow-none px-1 text-amber-800" onClick={()=>onRenal(nome)}>Dose e ajuste renal</button>}</li>
  })}</ol>
 }
 
@@ -409,7 +410,7 @@ function useEditorLinhasPrescricaoP6(identidade:string){
 }
 
 type EditorLinhasPrescricaoP6=ReturnType<typeof useEditorLinhasPrescricaoP6>
-const rotulosBaseP6={dieta:'DIETA',hidratacao:'HIDRATAÇÃO',tev:'PROFILAXIA DE TEV',lamg:'PROFILAXIA DE LAMG',atb:'ANTIBIÓTICOS'}
+const rotulosBaseP6={dieta:'DIETA',hidratacao:'HIDRATAÇÃO',tev:'PROFILAXIA DE TEV',lamg:'PROFILAXIA DE LAMG',atb:'ANTIMICROBIANOS'}
 type ItemBaseP6={texto:string;sourceText?:string;index?:number}
 function categoriaItemPrescricaoP6(s:LeitoState,item:ItemBaseP6):CategoriaPrescricaoP6|undefined{
  const linha=item.sourceText??(item.index!==undefined?s.prescManual[item.index]:item.texto)??''
@@ -468,7 +469,7 @@ function DataAntibioticoPrescricaoP6({s,texto,hoje}:{s:LeitoState;texto:string;h
  const atb=s.atbs.find(a=>nomeAntibioticoCardP6(a.nome)===reconhecido.nome)
  if(!atb?.data)return null
  const dias=diaAntibioticoP6(atb.data,hoje)
- return <span aria-label={'Início e dia do antibiótico '+reconhecido.nome} className="ml-1 text-[10px] font-semibold text-primary">({dias!==null&&dias>=0?'D'+dias+' · ':''}{atb.data.split('-').reverse().join('/')})</span>
+ return <span aria-label={'Início e dia do antimicrobiano '+reconhecido.nome} className="ml-1 text-[10px] font-semibold text-primary">({dias!==null&&dias>=0?'D'+dias+' · ':''}{atb.data.split('-').reverse().join('/')})</span>
 }
 type ItemExclusaoPrescricaoP6={texto:string;index?:number;sourceText?:string}
 function assinaturaExclusaoPrescricaoP6(s:LeitoState,item:ItemExclusaoPrescricaoP6){
@@ -485,7 +486,7 @@ function SeletorBasePrescricaoP6({setor,s,set,update,hoje,confirmarSalvamento,ca
  const [adicionando,setAdicionando]=useState(false)
  const [previos,setPrevios]=useState(false)
  const {aliases}=useDicionarioClinicoP6(categoria==='atb')
- const catalogoAtb=[...ATB_PRIORITARIOS_PRESCRICAO_P6,...new Set([...ANTIBIOTICOS,...nomesCadastradosP6('ANTIBIOTICOS',aliases)].filter(n=>!ATB_PRIORITARIOS_PRESCRICAO_P6.some(p=>normalizarChecagem(p)===normalizarChecagem(n))))]
+ const catalogoAtb=[...ATB_PRIORITARIOS_PRESCRICAO_P6,...new Set([...ANTIMICROBIANOS,...sinonimosAntiP6.map(([nome])=>nome),...nomesCadastradosP6('ANTIBIOTICOS',aliases)].filter(n=>!ATB_PRIORITARIOS_PRESCRICAO_P6.some(p=>normalizarChecagem(p)===normalizarChecagem(n))))]
  if(categoria==='dieta')return <DietaHidratacao s={s} set={set} parte="dieta" prescricao/>
  if(categoria==='hidratacao')return <DietaHidratacao s={s} set={set} parte="hidratacao" prescricao/>
  if(categoria==='tev'||categoria==='lamg'){
@@ -516,20 +517,20 @@ function SeletorBasePrescricaoP6({setor,s,set,update,hoje,confirmarSalvamento,ca
  const alternarPrevios=()=>{setPrevios(!previos);setAdicionando(false);onPrevios?.(!previos)}
  return <div className="p6-atb-seletor w-full space-y-2 text-xs" data-p6-frame="none">
   {!previos&&<>
-   <div className="flex items-center gap-1"><span className="flex-1 font-semibold">Antibióticos atuais</span>{[true,false].map(v=><button type="button" key={String(v)} aria-pressed={!!confirmado&&sim===v} className={'rounded border px-3 py-1 '+(confirmado&&sim===v?'bg-primary text-primary-foreground':'bg-card')} onClick={()=>mudar(confirmado&&sim===v?false:v,!!confirmado&&sim===v)}>{v?'SIM':'NÃO'}</button>)}</div>
-   {antibioticosAusentesDaPrescricaoP6(s).length>0&&<p className="p6-atb-aviso text-muted-foreground">Há antibióticos fora da prescrição. Confira a lista.</p>}
+   <div className="flex items-center gap-1"><span className="flex-1 font-semibold">Antimicrobianos atuais</span>{[true,false].map(v=><button type="button" key={String(v)} aria-pressed={!!confirmado&&sim===v} className={'rounded border px-3 py-1 '+(confirmado&&sim===v?'bg-primary text-primary-foreground':'bg-card')} onClick={()=>mudar(confirmado&&sim===v?false:v,!!confirmado&&sim===v)}>{v?'SIM':'NÃO'}</button>)}</div>
+   {antibioticosAusentesDaPrescricaoP6(s).length>0&&<p className="p6-atb-aviso text-muted-foreground">Há antimicrobianos fora da prescrição. Confira a lista.</p>}
    {sim&&<>
     <RegistrosAntibioticosP6 pediatria={setor==='Pediatria'} s={s} update={update} confirmarSalvamento={confirmarSalvamento} mostrarVazios={false}/>
-    <div className="flex justify-center"><button type="button" aria-expanded={adicionando} className="rounded border border-primary px-4 py-2 font-semibold" onClick={()=>setAdicionando(v=>!v)}>+ Adicionar antibiótico</button></div>
+    <div className="flex justify-center"><button type="button" aria-expanded={adicionando} className="rounded border border-primary px-4 py-2 font-semibold" onClick={()=>setAdicionando(v=>!v)}>+ Adicionar antimicrobiano</button></div>
     {adicionando&&<div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,auto)_auto] items-end gap-1">
      <div className="min-w-0"><AutoCompleteInput autoFocus sugestoesIniciais={ATB_PRIORITARIOS_PRESCRICAO_P6} confirmarAoPausar={false} value={novo} onChange={setNovo} options={catalogoAtb} placeholder="Selecionar antimicrobiano" ariaLabel="Selecionar antimicrobiano"/></div>
-     <label className="flex min-w-0 flex-col text-[10px]">Início / D1<input aria-label="Data de início do novo antibiótico" type="date" value={dataNovo} onChange={e=>setDataNovo(e.target.value)} className="h-10 min-w-0 max-w-full rounded border bg-background px-1"/></label>
-     <button type="button" aria-label="Adicionar antibiótico selecionado" disabled={!nomeNovo} className="h-10 rounded border px-2 disabled:opacity-40" onClick={adicionar}>Adicionar</button>
+     <label className="flex min-w-0 flex-col text-[10px]">Início / D1<input aria-label="Data de início do novo antimicrobiano" type="date" value={dataNovo} onChange={e=>setDataNovo(e.target.value)} className="h-10 min-w-0 max-w-full rounded border bg-background px-1"/></label>
+     <button type="button" aria-label="Adicionar antimicrobiano selecionado" disabled={!nomeNovo} className="h-10 rounded border px-2 disabled:opacity-40" onClick={adicionar}>Adicionar</button>
     </div>}
    </>}
    {!sim&&confirmado&&<p className="text-muted-foreground">A seleção clínica não exclui ordens manuais já existentes; confira a lista.</p>}
   </>}
-  <button type="button" className={(previos?'':'p6-atb-previos-titulo ')+'rounded border px-3 py-1 font-semibold'} aria-expanded={previos} onClick={alternarPrevios}>{previos?'Voltar aos antibióticos atuais':'Antibióticos prévios'}</button>
+  <button type="button" className={(previos?'':'p6-atb-previos-titulo ')+'rounded border px-3 py-1 font-semibold'} aria-expanded={previos} onClick={alternarPrevios}>{previos?'Voltar aos antimicrobianos atuais':'Antimicrobianos prévios'}</button>
   {previos&&<ProfilaxiasAtb s={s} set={set} update={update} hoje={hoje} confirmarSalvamento={confirmarSalvamento} part="atb-previo" prescricao/>}
  </div>
 }
@@ -573,22 +574,22 @@ function AntibioticosPorQuantidadePrescricaoP6({s,update,setor,edicoes}:{edicoes
  }
  const titulo='p6-atb-aba-p6 block w-full rounded border border-primary/40 px-2 py-1 text-left font-semibold'
  return <div className="p6-atb-prescricao-compacto w-full min-w-0 space-y-2 text-xs" data-p6-frame="none">
-  <button type="button" className={titulo} aria-expanded={painel==='atuais'} onClick={()=>alternar('atuais')}>Antibióticos atuais{nomeados.length?' · '+nomeados.length:''}</button>
-  {painel==='atuais'&&<section aria-label="Antibióticos atuais" className="w-full min-w-0 space-y-2 rounded border border-primary/40 p-2">
+  <button type="button" className={titulo} aria-expanded={painel==='atuais'} onClick={()=>alternar('atuais')}>Antimicrobianos atuais{nomeados.length?' · '+nomeados.length:''}</button>
+  {painel==='atuais'&&<section aria-label="Antimicrobianos atuais" className="w-full min-w-0 space-y-2 rounded border border-primary/40 p-2">
    <div className="flex justify-end">
-    <label className="flex flex-wrap items-center justify-end gap-2 font-semibold">Número de antibióticos<select aria-label="Número de antibióticos atuais" className="rounded border bg-background px-2 py-1" value={s.atbSim||s.confirmacoes?.atb?quantidade:""} disabled={!!selecionados} onChange={e=>mudarQuantidade(e.target.value)}>
+    <label className="flex flex-wrap items-center justify-end gap-2 font-semibold">Número de antimicrobianos<select aria-label="Número de antimicrobianos atuais" className="rounded border bg-background px-2 py-1" value={s.atbSim||s.confirmacoes?.atb?quantidade:""} disabled={!!selecionados} onChange={e=>mudarQuantidade(e.target.value)}>
      <option value="" disabled>Selecionar</option>
      {Array.from({length:Math.max(8,quantidade)+1},(_,n)=><option key={n} value={n} disabled={n<nomeados.length}>{n}</option>)}
     </select></label>
    </div>
    {selecionados?<fieldset className="p6-atb-selecao-mover min-w-0 space-y-2 rounded border p-2">
-    <legend className="px-1 font-semibold">Selecione os antibióticos que deseja mover</legend>
-    <div role="group" aria-label="Antibióticos para mover" className="flex flex-wrap justify-end gap-1.5">
+    <legend className="px-1 font-semibold">Selecione os antimicrobianos que deseja mover</legend>
+    <div role="group" aria-label="Antimicrobianos para mover" className="flex flex-wrap justify-end gap-1.5">
      {estadoAntesDeMover.current.map((atb,indice)=><button key={indice} type="button" aria-pressed={selecionados.has(indice)} disabled={revisando} className="p6-atb-escolha max-w-full rounded border px-2 py-1 font-semibold" onClick={()=>setSelecionados(atual=>{const n=new Set(atual);if(n.has(indice))n.delete(indice);else n.add(indice);return n})}>{nomeAntibioticoCardP6(atb.nome)}</button>)}
     </div>
-    {revisando&&<div className="space-y-1 rounded border border-amber-500 p-2" aria-label="Revisar movimento de antibióticos">
+    {revisando&&<div className="space-y-1 rounded border border-amber-500 p-2" aria-label="Revisar movimento de antimicrobianos">
      <p role="status">Mover para prévios: {estadoAntesDeMover.current.filter((_,i)=>selecionados.has(i)).map(a=>nomeAntibioticoCardP6(a.nome)).join(', ')}. Eles deixarão de constar como atuais após salvar a prescrição.</p>
-     <label className="flex items-start justify-end gap-2"><input type="checkbox" checked={ciente} onChange={e=>setCiente(e.target.checked)}/> Confirmo os antibióticos listados</label>
+     <label className="flex items-start justify-end gap-2"><input type="checkbox" checked={ciente} onChange={e=>setCiente(e.target.checked)}/> Confirmo os antimicrobianos listados</label>
     </div>}
     <div className="flex flex-wrap justify-end gap-2"><button type="button" className="rounded border px-2 py-1" onClick={()=>{if(revisando){setRevisando(false);setCiente(false);setAviso('')}else fecharMovimento()}}>{revisando?'Voltar à seleção':'Cancelar'}</button>
      {revisando?<button type="button" className="p6-acao-azul rounded border px-2 py-1 font-semibold" disabled={!ciente} onClick={confirmarMovimento}>Mover selecionados</button>:<button type="button" className="rounded border border-primary px-2 py-1 font-semibold" disabled={!selecionados.size} onClick={()=>{setCiente(false);setRevisando(true)}}>Confirmar seleção</button>}
@@ -597,10 +598,10 @@ function AntibioticosPorQuantidadePrescricaoP6({s,update,setor,edicoes}:{edicoes
    {nomeados.length>0&&!selecionados&&<div className="flex justify-end"><button type="button" className="p6-atb-mover-lote ml-auto rounded border border-primary px-3 py-1 font-semibold" onClick={iniciarMovimento}>Mover para prévios</button></div>}
    {aviso&&<p role="status">{aviso}</p>}
   </section>}
-  <button type="button" className={titulo+' p6-atb-previos-titulo'} aria-expanded={painel==='previos'} onClick={()=>alternar('previos')}>Antibióticos prévios</button>
-  {painel==='previos'&&<section aria-label="Antibióticos prévios" className="w-full min-w-0 space-y-2 rounded border border-primary/40 bg-primary/5 p-2">
+  <button type="button" className={titulo+' p6-atb-previos-titulo'} aria-expanded={painel==='previos'} onClick={()=>alternar('previos')}>Antimicrobianos prévios</button>
+  {painel==='previos'&&<section aria-label="Antimicrobianos prévios" className="w-full min-w-0 space-y-2 rounded border border-primary/40 bg-primary/5 p-2">
    {s.atbPrevSim&&<RegistrosAntibioticosP6 s={s} update={update} previos compacto edicoes={edicoes}/>}
-   <div className="flex justify-end"><button type="button" className="rounded border px-2 py-1" onClick={()=>update(atual=>({...atual,atbPrevSim:true,confirmacoes:{...atual.confirmacoes,atbPrev:true},atbsPrev:atual.atbsPrev.some(a=>!a.nome.trim()&&!edicoes.get(a)?.nome.trim())?atual.atbsPrev:[...atual.atbsPrev,emptyAtb()]}))}>+ Adicionar antibiótico prévio</button></div>
+   <div className="flex justify-end"><button type="button" className="rounded border px-2 py-1" onClick={()=>update(atual=>({...atual,atbPrevSim:true,confirmacoes:{...atual.confirmacoes,atbPrev:true},atbsPrev:atual.atbsPrev.some(a=>!a.nome.trim()&&!edicoes.get(a)?.nome.trim())?atual.atbsPrev:[...atual.atbsPrev,emptyAtb()]}))}>+ Adicionar antimicrobiano prévio</button></div>
   </section>}
  </div>
 }
@@ -644,7 +645,7 @@ function LinhaBasePrescricaoP6({setor,categoria,numero,s,update,hoje,confirmarSa
    categoria==='lamg'&&draft.lamgSim&&!draft.lamgTxt?.trim()||
    categoria==='atb'&&draft.atbSim&&(!draft.atbs.length||draft.atbs.some(a=>!a.nome.trim()))){setErro(categoria==='atb'?'Preencha os nomes ou ajuste a quantidade antes de salvar.':'Selecione o item antes de confirmar.');return}
   if(categoria==='atb'&&draft.atbPrevSim&&draft.atbsPrev.some(a=>!a.nome.trim())&&(!base.current.atbPrevSim||!mesmoConteudo(draft.atbsPrev,base.current.atbsPrev))){
-   setErro('Preencha o nome do antibiótico prévio.');return
+   setErro('Preencha o nome do antimicrobiano prévio.');return
   }
   const inicio=base.current,paciente=identidadeCondutas(0,'',inicio)
   let aplicado:LeitoState|undefined,antes:LeitoState|undefined
@@ -769,7 +770,7 @@ function PrescricaoResumoConteudo({ s, set, update, confirmarSalvamento, hoje, n
           <button data-p6-x type="button" className="p6-prescricao-acao-item inline-grid size-7 shrink-0 place-items-center rounded border border-destructive/40 text-destructive" aria-label={'Remover '+item.texto} onClick={()=>excluirItem(item)}>×</button>
 
         </div>
-        <AlertasMedicacaoPrescricaoP6 s={s} texto={item.texto} detalhe={detalhe} setor={setor} aberto={aberto}/>{aberto&&identificarAtbRenal(item.texto)&&<button type="button" className="p6-atb-ajuste-renal rounded !border-0 !shadow-none bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 underline underline-offset-2 dark:text-amber-200" onClick={()=>setRenalResumo(item.texto)}>⚠ Avaliar ajuste renal</button>}
+        <AlertasMedicacaoPrescricaoP6 s={s} texto={item.texto} detalhe={detalhe} setor={setor} aberto={aberto}/>{aberto&&identificarAtbRenal(item.texto)&&<button type="button" className="p6-atb-ajuste-renal rounded !border-0 !shadow-none bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 underline underline-offset-2 dark:text-amber-200" onClick={()=>setRenalResumo(item.texto)}>Dose e ajuste renal</button>}
         {aberto&&<CompactoDetalhesPrescricao premium={premium&&!(Number(s.idade)>0&&Number(s.idade)<18)} setor={setor} onAplicarReferencia={ref=>update(old=>aplicarReferenciaDoseP6(old,item.sourceText,item.index,ref))} medicamento={item.texto} detalhe={detalhe} onConfirm={()=>{concluirTexto(item);setEditando(null);editor.fechar(chave)}} flags={item.sourceText?s.prescEditadosMarcadores?.[item.sourceText]:s.prescManualMarcadores?.[String(item.index)]} onFlags={(tipo,valor)=>update(old=>{const origem=item.sourceText?'prescEditadosMarcadores':'prescManualMarcadores',k=item.sourceText||String(item.index);return {...old,[origem]:{...(old[origem]||{}),[k]:{...(old[origem]?.[k]||{}),[tipo]:valor}}}})} onChange={(campo,valor)=>alterarDetalhe(item,i,campo,valor)}/>}
         {aberto&&premium&&!(Number(s.idade)>0&&Number(s.idade)<18)&&<DoseEspecificaPrescricao medicamento={item.texto} setor={setor} apresentacao={detalhe.apresentacao||''} nomes={nomesIndicacoes} onAplicar={ref=>update(old=>aplicarReferenciaDoseP6(old,item.sourceText,item.index,ref))}/>}
       </li>
@@ -1055,7 +1056,7 @@ function PrescricaoConteudo({ s, set, update, confirmarSalvamento, hoje, hospita
                 :<button type="button" aria-expanded={aberto} aria-label={`Editar apresentação e texto de ${textoPrincipal}`} className="min-w-0 flex-1 whitespace-pre-wrap break-words text-left text-[10px] font-medium" onClick={editar}>{formatarLinhaCardPrescricao(textoPrincipal,detalhes)}<DataAntibioticoPrescricaoP6 s={s} texto={item.sourceText||textoPrincipal} hoje={hoje}/>{itemPrescricaoSOS(item,s)&&<b className="ml-1 font-bold text-blue-950 dark:text-blue-100">SOS</b>}</button>}
 
                 <button data-p6-x type="button" aria-label={`Remover ${item.texto} somente da prescrição`} title="Remover somente da prescrição; mantém o tópico clínico" className="p6-prescricao-acao-item inline-grid size-7 shrink-0 place-items-center rounded border border-destructive/40 text-xs font-bold text-destructive" onClick={()=>removerItemDaPrescricao(item)}>×</button>
-                <AlertasMedicacaoPrescricaoP6 s={s} texto={textoPrincipal} detalhe={detalhes} setor={setor} aberto={aberto}/>{aberto&&identificarAtbRenal(textoPrincipal)&&<button type="button" className="p6-atb-ajuste-renal rounded !border-0 !shadow-none bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 underline underline-offset-2 dark:text-amber-200" onClick={()=>setAntibioticoRenal(textoPrincipal)}>⚠ Avaliar ajuste renal</button>}
+                <AlertasMedicacaoPrescricaoP6 s={s} texto={textoPrincipal} detalhe={detalhes} setor={setor} aberto={aberto}/>{aberto&&identificarAtbRenal(textoPrincipal)&&<button type="button" className="p6-atb-ajuste-renal rounded !border-0 !shadow-none bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 underline underline-offset-2 dark:text-amber-200" onClick={()=>setAntibioticoRenal(textoPrincipal)}>Dose e ajuste renal</button>}
 
                 {item.sourceText&&aberto&&<CompactoDetalhesPrescricao premium={premium&&!(Number(s.idade)>0&&Number(s.idade)<18)} setor={setor} onAplicarReferencia={ref=>update(old=>aplicarReferenciaDoseP6(old,item.sourceText,undefined,ref))} medicamento={textoPrincipal} detalhe={detalhes} onConfirm={()=>{if(edicaoItem?.source===item.sourceText)update(old=>atualizarPrescricaoAutomaticaP6(old,item.sourceText!,(edicaoItem?.value||textoPrincipal).toLocaleUpperCase('pt-BR')));setEdicaoItem(null);editor.fechar(detalheKey)}} flags={s.prescEditadosMarcadores?.[item.sourceText]} onFlags={(tipo,valor)=>atualizarMarcadorAuto(item.sourceText!,tipo,valor)} onChange={(campo,valor)=>atualizarDetalheAuto(item.sourceText!,campo,valor)}/>}
                 {aberto&&premium&&item.sourceText&&!(Number(s.idade)>0&&Number(s.idade)<18)&&<DoseEspecificaPrescricao medicamento={textoPrincipal} setor={setor} apresentacao={detalhes.apresentacao||''} nomes={nomesIndicacoes} onAplicar={ref=>update(old=>aplicarReferenciaDoseP6(old,item.sourceText,undefined,ref))}/>}
@@ -1078,7 +1079,7 @@ function PrescricaoConteudo({ s, set, update, confirmarSalvamento, hoje, hospita
 
 
                 {value.trim()&&<button data-p6-x type="button" aria-label={`Remover ${value}`} title="Remover medicamento" className="p6-prescricao-acao-item inline-grid size-7 shrink-0 place-items-center rounded border border-destructive/40 text-xs font-bold text-destructive" onClick={()=>removerPrescManual(i)}>×</button>}
-                {value.trim()&&<AlertasMedicacaoPrescricaoP6 s={s} texto={value} detalhe={detalhes} setor={setor} aberto={aberto}/>} {value.trim()&&aberto&&identificarAtbRenal(value)&&<button type="button" className="p6-atb-ajuste-renal rounded !border-0 !shadow-none bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 underline underline-offset-2 dark:text-amber-200" onClick={()=>setAntibioticoRenal(value)}>⚠ Avaliar ajuste renal</button>}
+                {value.trim()&&<AlertasMedicacaoPrescricaoP6 s={s} texto={value} detalhe={detalhes} setor={setor} aberto={aberto}/>} {value.trim()&&aberto&&identificarAtbRenal(value)&&<button type="button" className="p6-atb-ajuste-renal rounded !border-0 !shadow-none bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 underline underline-offset-2 dark:text-amber-200" onClick={()=>setAntibioticoRenal(value)}>Dose e ajuste renal</button>}
                 {value.trim()&&aberto&&<CompactoDetalhesPrescricao premium={premium&&!(Number(s.idade)>0&&Number(s.idade)<18)} setor={setor} onAplicarReferencia={ref=>update(old=>aplicarReferenciaDoseP6(old,undefined,i,ref))} medicamento={value} detalhe={detalhes} onConfirm={()=>{update(old=>sincronizarMedicamento({...old,prescManual:old.prescManual.map((t,n)=>n===i?t.toLocaleUpperCase('pt-BR'):t)},value));setManualEmEdicao(null);editor.fechar(detalheKey)}} flags={s.prescManualMarcadores?.[String(i)]} onFlags={(tipo,valor)=>atualizarMarcadorManual(i,tipo,valor)} onChange={(campo,valor)=>atualizarDetalheManual(i,campo,valor)}/>}
                 {aberto&&premium&&value.trim()&&!(Number(s.idade)>0&&Number(s.idade)<18)&&<DoseEspecificaPrescricao medicamento={value} setor={setor} apresentacao={detalhes.apresentacao||''} nomes={nomesIndicacoes} onAplicar={ref=>update(old=>aplicarReferenciaDoseP6(old,undefined,i,ref))}/>}
 
