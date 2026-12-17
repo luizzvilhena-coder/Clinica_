@@ -1,3 +1,4 @@
+import {normalizarCalcioLaboratorioP6} from './calcio-laboratorio-p6'
 import {separarExameResultadoCatalogoP6} from './catalogo-importacao-laboratorio-p6'
 import {mesmoConteudo} from './confirmar-salvamento'
 import {agruparPaineisLabP6,valoresDaColetaP6,type LabSnapshot,LAB_FIELDS,ehMetodoLaboratorialP6,compararColetasLabP6,separarLaboratoriosPorData,parseLabText,type LabExtraValue,type LabField,type LabImportBlock} from './lab-history'
@@ -44,7 +45,7 @@ function lerColetaResumida(linha:string,ano:number,lista=false):BlocoLabGasoP6|u
     if(!m){const conhecido=separarExameResultadoCatalogoP6(par.trim());if(conhecido){if(conhecido.exame.campo)b.values[conhecido.exame.campo]=conhecido.resultado;else numericos.push({nome:conhecido.exame.rotulo,valor:conhecido.resultado})}else resto.push(par);continue}
     const rotulo=m[1].trim().replace(/[:=]$/,'').trim().toLocaleUpperCase('pt-BR')
     const campo=LAB_FIELDS.find(([k,label])=>rotulo===label.toLocaleUpperCase('pt-BR')||rotulo===rotulosHemograma[k])?.[0]
-      ?? (rotulo==='RELAÇÃO'?'ttpaRatio':rotulo==='CA IÔNICO'?'calcio':rotulo==='LACTATO ARTERIAL'?'lactato':campoExato(rotulo)?.[0])
+      ?? (rotulo==='RELAÇÃO'?'ttpaRatio':rotulo==='LACTATO ARTERIAL'?'lactato':campoExato(rotulo)?.[0])
     const resultado=m[2]+m[3]+(m[4]?' '+m[4]:'')
     if(!campo){numericos.push({nome:rotulo,valor:resultado});continue}
     b.values[campo]=resultado
@@ -95,6 +96,7 @@ export function textoResumoLabGasoP6(b:Pick<BlocoLabGasoP6,'date'|'horaColeta'|'
 }
 
 export function lerBlocoLabGasoP6(text:string,ano:number,lista=false){
+ text=normalizarCalcioLaboratorioP6(text)
  const resumida=lerColetaResumida(text,ano,lista&&!/[\r\n]/.test(text)&&/\s+[\/|•]\s+/.test(text))
  if(resumida)return {values:resumida.values,gasometrias:resumida.gasometrias||[],rotulos:resumida.rotulos,horaColeta:resumida.horaColeta,pendencias:[]}
  const laudo=extrairLaudoPontilhado(text,ano)
@@ -103,6 +105,7 @@ export function lerBlocoLabGasoP6(text:string,ano:number,lista=false){
  return {values:parseLabText(g.restante),gasometrias:g.gasometrias,pendencias:[]}
 }
 export function separarLabGasoP6(text:string,ano:number):BlocoLabGasoP6[]{
+ text=normalizarCalcioLaboratorioP6(text)
  const linhas=text.split(/\r?\n/).filter(l=>l.trim()).map(l=>l.replace(
   /^\s*[-•]?\s*\((\d{2}\/\d{2}\/\d{4})(?:\s*·\s*(\d{2}:\d{2}))?\)\s*:\s*/,
   (_,data,hora)=>data+(hora?' ('+hora+')':'')+': '

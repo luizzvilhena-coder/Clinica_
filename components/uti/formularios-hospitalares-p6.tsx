@@ -227,7 +227,7 @@ export function anexarSumarioP6(pdf:PDFDocument,fonte:PDFFont,continuacoes:Retur
 }
 
 export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, dataHoje, dataAdmissao, setor, sugestoes, catalogo, dadosAutomaticos={}, valores, onChange, onSave, salvando, avisoSalvamento,pacientesDocumentos=[],leitoOrigem }: Props) {
- const {escalaFonte,controleFonte}=useFonteDocumentoP6(modelo)
+ const {escalaFonte,controleFonte,atributosFonte}=useFonteDocumentoP6(modelo)
   const config = MODELOS[modelo]
   const layout = LAYOUTS[modelo]
   const oficial = modelo === 'AIH' || modelo === 'APAC'
@@ -418,7 +418,7 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
 
   const acoesDireita = modelo==='antimicrobiano'||modelo==='controlados'||modelo==='sumarioAlta'
   const botaoSalvarRascunho = <button type="button" className="rounded-md border-2 border-[#056579] bg-[#056579] px-4 py-2 text-sm font-extrabold text-white shadow-md disabled:opacity-50" onClick={()=>onSave({...automaticos,...valores})} disabled={!campos.length||salvando||outraIdentificacao}>{salvando?'SALVANDO...':'💾 SALVAR RASCUNHO NO BANCO'}</button>
-  return <div className="mt-3 rounded-lg border border-primary/30 p-3">
+  return <div {...atributosFonte} className="mt-3 rounded-lg border border-primary/30 p-3">
   {controleFonte}
     <h3 className="text-sm font-bold">{config.titulo}</h3>
     {hospitalPlantao&&<p className="mt-2 text-sm font-semibold">Unidade: {hospitalPlantao.nome}</p>}
@@ -478,14 +478,14 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
               const caixas=layout.campos.filter(c=>secao.campos.includes(c.nome)),x=Math.min(...caixas.map(c=>c.x)),y=Math.min(...caixas.map(c=>c.y)),w=Math.max(...caixas.map(c=>c.x+c.w))-x,h=Math.max(...caixas.map(c=>c.y+c.h))-y
               const entrelinha=caixas.length>1?caixas[1].y-caixas[0].y:17.64
               const inicio=y+(campo.x>x+1?entrelinha:0),altura=h-(inicio-y)
-              return <textarea key={secao.chave} aria-label={secao.titulo+' — texto contínuo'} value={valorSecao(secao)} onChange={e=>onChange('secao:'+secao.chave,e.target.value)} className="rounded-none border border-sky-300/50 bg-transparent text-black focus:bg-sky-100/20 focus:outline-sky-600" style={{position:'absolute',left:x*escalaDocumento,top:inicio*escalaDocumento,width:w*escalaDocumento,height:altura*escalaDocumento,resize:'none',boxSizing:'border-box',overflow:'auto'}} ref={el=>{if(el){el.style.setProperty('font-size',Math.min(12.5*escalaFonte,entrelinha*.95)*escalaDocumento+'px','important');el.style.setProperty('font-family','Arial, sans-serif','important');el.style.setProperty('line-height',entrelinha*escalaDocumento+'px','important');el.style.setProperty('padding','0 2px','important');el.style.setProperty('min-height','0','important');el.style.setProperty('height',altura*escalaDocumento+'px','important')}}}/>
+              return <textarea key={secao.chave} aria-label={secao.titulo+' — texto contínuo'} value={valorSecao(secao)} onChange={e=>onChange('secao:'+secao.chave,e.target.value)} className="rounded-none border border-sky-300/50 bg-transparent text-black focus:bg-sky-100/20 focus:outline-sky-600" style={{position:'absolute',left:x*escalaDocumento,top:inicio*escalaDocumento,width:w*escalaDocumento,height:altura*escalaDocumento,resize:'none',boxSizing:'border-box',overflow:'auto'}} ref={el=>{if(el){el.style.setProperty('font-size',Math.min(12.5,entrelinha*.8)*escalaFonte*escalaDocumento+'px','important');el.style.setProperty('font-family','Arial, sans-serif','important');el.style.setProperty('line-height',entrelinha*escalaDocumento+'px','important');el.style.setProperty('padding','0 2px','important');el.style.setProperty('min-height','0','important');el.style.setProperty('height',altura*escalaDocumento+'px','important')}}}/>
             }
-            const base=(modelo==='sumarioAlta'?12.5:modelo==='controlados'?11.5:11)*escalaFonte
+            const base=modelo==='sumarioAlta'?12.5:modelo==='controlados'?11.5:11
             const texto=valorNoDocumento(campo.nome)
             const larguraTexto=medirTexto(texto)
-            let pontos=Math.max(5,Math.min(base,campo.h*.95,larguraTexto?(campo.w-6)/larguraTexto:base))
+            let pontos=Math.max(5,Math.min(base,campo.h*.8,larguraTexto?(campo.w-6)/larguraTexto:base))
             if(campo.multilinha&&fonteRef.current)try{pontos=tamanhoMultilinha(texto,fonteRef.current,{width:campo.w,height:campo.h},base)}catch{pontos=5}
-            const tamanho=pontos*escalaDocumento
+            const tamanho=pontos*escalaFonte*escalaDocumento
             const estilo={position:'absolute' as const,left:campo.x*escalaDocumento,top:campo.y*escalaDocumento,width:campo.w*escalaDocumento,height:campo.h*escalaDocumento,boxSizing:'border-box' as const}
             const rotulo=tituloCampo(campo.nome,modelo)+' — campo '+(i+1)
             const ControleTexto = campo.multilinha ? 'textarea' : 'input'
@@ -508,6 +508,3 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
     {mensagem && <p role="status" className="mt-2 text-xs">{mensagem}</p>}
   </div>
 }
-
-
-

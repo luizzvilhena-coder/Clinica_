@@ -12,7 +12,7 @@ import type {LeitoState} from '@/lib/uti'
 type Props={s:LeitoState;update:(fn:(s:LeitoState)=>LeitoState)=>void;hoje:string;hospital:string;profissional:string}
 const input='mt-1 w-full rounded-md border border-blue-400 bg-white px-3 py-2 text-sm'
 export function ReceituarioDuasVias({s,update,hoje,hospital,profissional}:Props){
- const {escalaFonte,controleFonte}=useFonteDocumentoP6('receituario')
+ const {escalaFonte,controleFonte,atributosFonte}=useFonteDocumentoP6('receituario')
  const identidade=[s.nomeCompleto,s.prontuario,s.dataNascimento].join('|'),docs=(s as any).documentosP6||{},salvo=docs.receituario?.identidade===identidade?docs.receituario:{}
  const [paciente,setPaciente]=useState(salvo.paciente||s.nomeCompleto||''),[data,setData]=useState(salvo.data||hoje),[cnes,setCnes]=useState(''),[texto,setTexto]=useState(salvo.texto||''),[nomeMedico,setNomeMedico]=useState(profissional),[crmNumero,setCrmNumero]=useState(''),[crmUf,setCrmUf]=useState('PA'),[busy,setBusy]=useState(false),[aviso,setAviso]=useState(''),[chave,setChave]=useState(''),[historico,setHistorico]=useState<any[]>([])
  const perfil=profissionalDaSessao()?.perfil,visualizacao=profissionalDaSessao()?.modo==='visualizacao'
@@ -25,7 +25,7 @@ export function ReceituarioDuasVias({s,update,hoje,hospital,profissional}:Props)
   try{const r=await fetch('/api/receituario',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({paciente,prontuario:s.prontuario,nascimento:s.dataNascimento,data,hospitalCnes:cnes,texto,nomeMedico,crmNumero,crmUf})}),d=await r.json();if(!r.ok)throw Error(d.error||'Não foi possível gerar o receituário.');const url='/api/receituario?pdf='+encodeURIComponent(d.id)+'&fonte='+Math.round(100*escalaFonte);if(janela)janela.location.href=url;else{const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.click()}setAviso('Receituário salvo e aberto em duas vias.');void carregarHistorico()}
   catch(e){janela?.close();setAviso(e instanceof Error?e.message:'Não foi possível gerar o receituário.')}finally{setBusy(false)}
  }
- return <section className="mt-3 rounded-lg border border-blue-400 bg-white">
+ return <section {...atributosFonte} className="mt-3 rounded-lg border border-blue-400 bg-white">
   {controleFonte}<div className="flex items-center gap-2 px-3 py-3 font-semibold"><FileText className="size-4 text-blue-700"/>RECEITUÁRIO EM DUAS VIAS — A4 HORIZONTAL</div><div className="space-y-3 p-3">
  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><label className="text-sm font-semibold">Hospital do cabeçalho<select className={input} value={cnes} disabled={visualizacao} onChange={e=>{setCnes(e.target.value);rascunho({hospitalCnes:e.target.value})}}><option value="" disabled>Selecione</option>{HOSPITAIS_DOCUMENTOS.map(h=><option key={h.cnes} value={h.cnes}>{h.rotulo}</option>)}</select></label><label className="text-sm font-semibold">Data do receituário<input className={input} type="date" value={data} disabled={visualizacao} onChange={e=>{setData(e.target.value);rascunho({data:e.target.value})}}/></label></div>
  <details open className="p6-documento-modo"><summary>Preencher por campos</summary><label className="block text-sm font-semibold">Paciente<input className={input} value={paciente} readOnly={visualizacao} onChange={e=>{setPaciente(e.target.value);rascunho({paciente:e.target.value})}}/></label>

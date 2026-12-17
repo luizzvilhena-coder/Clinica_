@@ -1,3 +1,4 @@
+import {fonteFichaP6} from './fonte-ficha-p6'
 import {fonteMultilinhaP6} from './fonte-campo-pdf-p6'
 import {PDFDocument,StandardFonts} from 'pdf-lib'
 import modelos from './documentos-adicionados-p6.json'
@@ -24,8 +25,8 @@ export async function preencherDocumentoAdicionadoP6(bytes:Uint8Array,id:keyof t
    const text=field as import('pdf-lib').PDFTextField
    text.setText(v)
    if(f.h>=24)text.enableMultiline()
-   const base=Math.min(10,(f.h-2)/1.2)*escalaFonte
-   const size=f.h>=24?fonteMultilinhaP6(v,font,f.w,f.h,base):Math.min(base,f.h*.9,(f.w-3)/Math.max(.1,font.widthOfTextAtSize(v||' ',1)))
+   const base=fonteFichaP6(f.h,escalaFonte,kabiven&&f.name==='referenciaPadrao'?8.5:10)
+   const size=f.h>=24?fonteMultilinhaP6(v,font,f.w,f.h,base):Math.min(base,f.h*(/^[0-9.,]+$/.test(v)?1.2:1),(f.w-3)/Math.max(.1,font.widthOfTextAtSize(v||' ',1)))
    text.setFontSize(Math.max(1,size))
   }
   else if(f.kind==='select'){
@@ -36,7 +37,7 @@ export async function preencherDocumentoAdicionadoP6(bytes:Uint8Array,id:keyof t
     // Alguns seletores da PEP herdam a aparência do formulário.
     if(!dropdown.acroField.getDefaultAppearance())dropdown.updateAppearances(font)
     const largura=font.widthOfTextAtSize(v||' ',1)
-    dropdown.setFontSize(Math.max(1,Math.min(10*escalaFonte,f.h*.85,(f.w-3)/Math.max(.1,largura))))
+    dropdown.setFontSize(Math.max(1,Math.min(fonteFichaP6(f.h,escalaFonte),f.h,(f.w-3)/Math.max(.1,largura))))
    }
   }
   else if(f.kind==='radio'){const radio=field as import('pdf-lib').PDFRadioGroup;if(v)radio.select(v);else radio.clear()}

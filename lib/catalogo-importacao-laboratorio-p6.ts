@@ -1,3 +1,4 @@
+import {tipoCalcioP6} from './calcio-laboratorio-p6'
 import {CATALOGO_SOLICITACOES_P6} from './catalogo-solicitacoes-p6'
 import sinonimos from './sinonimos-laboratorio-p6.json'
 import type {LabField} from './lab-history'
@@ -6,7 +7,7 @@ type ExameImportacaoP6={nome:string;rotulo:string;grupo?:string;campo?:LabField;
 const normalizar=(s:string)=>s.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[βΒ]/g,'beta').replace(/[αΑ]/g,'alfa').toUpperCase().replace(/[^A-Z0-9]/g,'')
 const campos:Record<string,LabField>={
  'Contagem de reticulócitos':'reticulocitos','Tempo de protrombina (TP / INR)':'tp','Tempo de tromboplastina parcial ativada (TTPa)':'ttpa','Fibrinogênio':'fibrinogenio','D-dímero':'dDimero',
- 'Ureia':'ureia','Creatinina':'creat','Sódio':'sodio','Potássio':'potassio','Cloro':'cloro','Cálcio total':'calcio','Cálcio iônico (Caion)':'calcio','Magnésio':'magnesio','Fósforo':'fosforo','Ácido úrico':'acidoUrico',
+ 'Ureia':'ureia','Creatinina':'creat','Sódio':'sodio','Potássio':'potassio','Cloro':'cloro','Cálcio total':'calcio','Cálcio iônico (Caion)':'calcioIonico','Cálcio iônico (pH 7,4)':'calcioIonicoPh74','Cálcio iônico corrigido':'calcioIonicoCorrigido','Cálcio corrigido':'calcioCorrigido','Magnésio':'magnesio','Fósforo':'fosforo','Ácido úrico':'acidoUrico',
  'Glicemia':'glicose','Hemoglobina glicada (HbA1c)':'hba1c','AST / TGO':'tgo','ALT / TGP':'tgp','Fosfatase alcalina':'fosfataseAlcalina','Gama-GT':'gamaGt','Albumina':'albumina','Amilase':'amilase','Lipase':'lipase','LDH / DHL':'dhl','Lactato':'lactato',
  'Proteína C reativa (PCR)':'pcr','Procalcitonina':'procalcitonina','Troponina':'troponina','CK total':'ck','CK-MB':'ckmb','Ferritina':'ferritina','TSH':'tsh','T4 livre':'t4Livre',
  'FAN':'fan','Complemento C3':'c3','Complemento C4':'c4','Fator reumatoide':'fatorReumatoide','Urina tipo 1 / EAS':'eas',
@@ -19,11 +20,16 @@ export const CATALOGO_IMPORTACAO_LABORATORIO_P6:readonly ExameImportacaoP6[]=[..
  nome,grupo:grupos.get(nome),rotulo:rotulos[nome]||nome.toLocaleUpperCase('pt-BR'),campo:campos[nome],aliases:[nome,nome.replace(/^Dosagem de (?:atividade de )?/i,''),...(variacoes[nome]||[])],
 }))
 const indice=new Map<string,ExameImportacaoP6|null>()
-for(const e of CATALOGO_IMPORTACAO_LABORATORIO_P6)for(const a of e.aliases){const k=normalizar(a);if(indice.has(k)&&indice.get(k)?.nome!==e.nome)indice.set(k,null);else indice.set(k,e)}
+for(const e of CATALOGO_IMPORTACAO_LABORATORIO_P6)for(const a of e.aliases){
+ // A remoção da pontuação de Ca++ ou Ca2+ criaria falsos sinônimos Ca e Ca2.
+ if(e.campo==='calcioIonico'&&/[+⁺]/.test(a))continue
+ const k=normalizar(a);if(indice.has(k)&&indice.get(k)?.nome!==e.nome)indice.set(k,null);else indice.set(k,e)}
 function limparNome(s:string){
  return s.trim().replace(/^(?:dosagem|determina[cç][aã]o|quantifica[cç][aã]o|sorologia)(?:\s+(?:de|da|do|para))?\s+/i,'').replace(/^[.\s*•–-]+/,'').replace(/\s*\((?:mg|g|ng|pg|mEq|mmol|µmol|UI|U)\s*\/\s*(?:dL|mL|L)\)\s*$/i,'').replace(/\s*[,–—-]?\s+(?:soro|plasma|sangue total|s[ée]ric[oa]|plasm[aá]tic[oa])$/i,'').trim()
 }
 export function reconhecerExameCatalogoP6(nome:string):ExameImportacaoP6|undefined{
+ const calcio=tipoCalcioP6(limparNome(nome))
+ if(calcio)return CATALOGO_IMPORTACAO_LABORATORIO_P6.find(e=>e.campo===calcio)
  const original=normalizar(nome.trim())
  if(indice.has(original))return indice.get(original)||undefined
  const k=normalizar(limparNome(nome))

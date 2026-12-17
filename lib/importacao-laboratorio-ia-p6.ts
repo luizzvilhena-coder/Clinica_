@@ -1,3 +1,4 @@
+import {tipoCalcioP6} from './calcio-laboratorio-p6'
 import {LAB_FIELDS,semReferenciasLaboratorio,type LabField,type LabValues} from './lab-history'
 import {textoResumoLabGasoP6,type BlocoLabGasoP6} from './laboratorio-gasometria-p6'
 import type {GasometriaImportada} from './gasometria'
@@ -6,6 +7,7 @@ export const INSTRUCOES_LABORATORIO_IA_P6=`Extraia resultados laboratoriais para
 Retorne {"coletas":[{"evidenciaColeta":"trecho literal com o rótulo Coleta e a data, ou vazio","evidenciaLiberacao":"trecho literal com Liberação e sua data/hora, ou vazio","tipoGasometria":"arterial|venosa|capilar ou vazio","amostra":"soro|plasma|urina|sangue ou o nome literal","exames":[{"nome":"nome literal do exame","campo":"chave do catálogo, tco2, satO2 ou outro","valor":"somente o resultado atual do paciente, literal","unidade":"unidade literal","evidencia":"trecho literal contendo o nome e a linha do resultado atual, incluindo os metadados entre eles quando houver"}],"observacaoHemograma":"observação literal ou vazio"}],"pendencias":["trechos que precisam de conferência"]}.
 Leia todas as páginas e todos os exames, incluindo índices hematimétricos, diferencial leucocitário com percentual e absoluto, plaquetas, coagulação, bioquímica e exames não catalogados. Não transforme cadastro, emissão, idade, assinatura ou registro profissional em resultados.
 Use exclusivamente a coluna/linha do RESULTADO DO PACIENTE. Nunca extraia faixas de referência, valores demográficos, metas terapêuticas, notas explicativas ou resultados anteriores. Em linhas como Hemoglobina: 5,0 g/dL 12,8 a 17,8, o resultado é 5,0. Segmentados: 90,9 % 5.450 /mm³ 45 a 70: o resultado é 90,9%, e 5.450 é o absoluto. Não invente nem converta unidades ou resultados.
+Separe o cálcio total ou Ca (calcio), o iônico ou ionizado (calcioIonico, inclusive CaI, Caí, iCa, Ion Ca, Ca++, Ca2+ e Ca livre) e o corrigido explícito (calcioCorrigido). Mantenha separados o cálcio iônico corrigido (calcioIonicoCorrigido) e o iônico a pH 7,4 (calcioIonicoPh74). Não extraia esse 7,4 como pH da gasometria. Conserve o nome literal. Não calcule valores nem confunda com CA 125, CA 19-9, CA 15-3, medicamentos ou resultados urinários.
 A data clínica é SEMPRE a COLETA. Liberação, cadastro e emissão não substituem coleta. Não atribua a coleta de outro exame a um hemograma com cabeçalho cortado. Sem data explícita aplicável ao exame, evidenciaColeta deve ficar vazia. A evidência de coleta deve anteceder os resultados correspondentes no original. Horário é opcional, somente quando explícito. Liberação é metadado separado, nunca horário da coleta.
 Separe coletas de datas ou horários diferentes e repetições do mesmo exame, inclusive gasometrias idênticas no mesmo dia. Pode agrupar exames complementares da mesma coleta, mas nunca sobrescreva uma repetição. Se um grupo tiver liberações diferentes, deixe evidenciaLiberacao vazia. Preserve gasometrias como coletas independentes, com tipo somente quando explicitamente informado. Creatinina urinária não é creatinina sérica. Não calcule ClCr a partir da TFG do laudo.
 Para exames com título separado e Resultado: na linha seguinte, evidencia deve conter título e resultado com as linhas intermediárias. Para hemograma, use a própria linha do analito. Para resultado isolado de TFG, inclua o título e o valor. Para tabelas, inclua cabeçalho das colunas e linha. Não acrescente explicações fora do JSON.`
@@ -65,6 +67,16 @@ function resultadoConferido(item:Record<string,unknown>,original:string,resultad
   if(!desejado&&/^(?:n[aã]o\s+)?(?:reagente|detect[aá]vel|detectado|positivo|negativo|ausente|presente|indeterminado)/i.test(valor)&&norm(corpo).toLowerCase().startsWith(norm(valor).toLowerCase()))return {valor,percentual:false,absoluto:undefined,posicao:norm(original).indexOf(norm(evidencia))+norm(evidencia).indexOf(norm(limpa))}
  }
 }
+// Versões anteriores da extração usam a mesma chave para os dois cálcios.
+// Determinar o campo a partir do nome literal antes de separar repetições.
+function campoDoExame(item:any,amostra:unknown){
+ const calcio=tipoCalcioP6(texto(item?.nome))
+ const campo=texto(item?.campo)
+ if(calcio||['calcio','calcioIonico','calcioCorrigido','calcioIonicoPh74','calcioIonicoCorrigido'].includes(campo)){
+  return calcio&&!/urin[aá]/i.test(texto(amostra))?calcio:'outro'
+ }
+ return campo
+}
 export function validarExtracaoLaboratorioIAP6(raw:unknown,original:string):{blocos:BlocoLabGasoP6[];pendencias:string[]}{
  if(!raw||typeof raw!=='object'||!Array.isArray((raw as any).coletas))throw Error('A IA não devolveu coletas válidas. O texto original foi preservado.')
  const resultados=semReferenciasLaboratorio(original)
@@ -74,7 +86,8 @@ export function validarExtracaoLaboratorioIAP6(raw:unknown,original:string):{blo
   if(!grupo||!Array.isArray(grupo.exames))continue
   let parte={...grupo,exames:[] as any[]},vistos=new Set<string>()
   for(const exame of grupo.exames.slice(0,200)){
-   const chave=texto(exame?.campo)==='outro'?'outro:'+norm(texto(exame?.nome)):texto(exame?.campo)
+   const campo=campoDoExame(exame,grupo.amostra)
+   const chave=campo==='outro'?'outro:'+norm(texto(exame?.nome)):campo
    if(vistos.has(chave)){separadas.push(parte);parte={...grupo,exames:[]};vistos=new Set()}
    vistos.add(chave);parte.exames.push(exame)
   }
@@ -93,13 +106,13 @@ export function validarExtracaoLaboratorioIAP6(raw:unknown,original:string):{blo
    const r=resultadoConferido(item,original,resultados),nome=texto(item.nome)
    if(!r){pendencias.push('Conferir resultado de '+(nome||'exame não identificado'));continue}
    posicoes.push(r.posicao)
-   const campo=texto(item.campo),valor=r.valor+(r.percentual?'%':'')+(r.absoluto?' ('+r.absoluto+')':'')
+   const campo=campoDoExame(item,coleta.amostra),valor=r.valor+(r.percentual?'%':'')+(r.absoluto?' ('+r.absoluto+')':'')
    const gasKey=({ph:'ph',pco2:'pco2',po2:'po2',bicarbonato:'hco3',baseExcess:'be'} as const)[campo as 'ph']
    if(gasKey&&(gasometrica||tipo||/gasometria/i.test(texto(coleta.amostra)))){gas.valores[gasKey]=r.valor;continue}
    if(campo==='tco2'||campo==='satO2'){gas.complementares![campo]=r.valor;continue}
-   if(campos.has(campo)&&LAB_FIELDS.find(([k])=>k===campo)?.[2].test(norm(nome))&&!(campo==='creat'&&/urina/i.test(texto(coleta.amostra)))){
+   if(campos.has(campo)&&(tipoCalcioP6(nome)===campo||LAB_FIELDS.find(([k])=>k===campo)?.[2].test(norm(nome)))&&!(campo==='creat'&&/urina/i.test(texto(coleta.amostra)))){
     if(values[campo as LabField]!==undefined){pendencias.push('Resultado repetido de '+nome+' precisa de uma coleta separada');continue}
-    if(campo==='calcio'&&/i[oô]nico/i.test(nome))rotulos.calcio='CA IÔNICO'
+    if(campo==='calcioIonico')rotulos.calcioIonico='CA IÔNICO'
     values[campo as LabField]=campo==='creat'&&/[µμu]mol\s*\/\s*l/i.test(r.unidade||'')?valor+' µmol/L':valor
    }else (values.outrosExames??=[]).push({nome:nome.toLocaleUpperCase('pt-BR'),valor:valor+(r.unidade?' '+r.unidade:'')})
   }

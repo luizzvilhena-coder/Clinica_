@@ -12,7 +12,7 @@ import {examesCamposDocumentoP6} from '@/lib/exames-documentos-p6'
 import type {LeitoState} from '@/lib/uti'
 type Props={camposFixos?:Record<string,string>;onPesquisarCampo?:(key:string)=>void;fichaPersonalizada?:{nome:string;fonte:string;nota?:string};modeloPersonalizado?:ModeloSinanP6;dadosAutomaticos?:Record<string,string>;id:string;s:LeitoState;hoje:string;hospital:string;update:(fn:(s:LeitoState)=>LeitoState)=>void;confirmarSalvamento:(confere:(s:LeitoState)=>boolean)=>Promise<boolean>}
 export function SinanDocumentoP6({id,s,hoje,hospital,update,confirmarSalvamento,fichaPersonalizada,modeloPersonalizado,dadosAutomaticos,camposFixos,onPesquisarCampo}:Props){
- const {escalaFonte,controleFonte}=useFonteDocumentoP6(id)
+ const {escalaFonte,controleFonte,atributosFonte}=useFonteDocumentoP6(id)
  const ficha=fichaPersonalizada?{id,modelo:id,...fichaPersonalizada}:FICHAS_SINAN_P6.find(f=>f.id===id)!,modelo=modeloPersonalizado||(ficha.modelo==='sivep-malaria'?modeloSivepMalaria:(modelos as unknown as Record<string,ModeloSinanP6>)[ficha.modelo]),chave=chavePacienteSinanP6(s)
  const automaticos=useMemo<Record<string,string>>(()=>({
   ...dadosSinanP6(s,hoje,hospital),...examesCamposDocumentoP6(s,modelo.fields),
@@ -46,7 +46,7 @@ export function SinanDocumentoP6({id,s,hoje,hospital,update,confirmarSalvamento,
  }
  const salvar=async()=>{pendente.current=true;persistirRef.current();setBusy(true);try{const esperado=JSON.stringify(atual.current);const ok=await confirmarSalvamento(prev=>chavePacienteSinanP6(prev)===chave&&JSON.stringify(prev.sinanP6?.[id])===esperado);setAviso(ok?'Rascunho confirmado no prontuário.':'A confirmação no banco está pendente.')}catch(e){setAviso(e instanceof Error?e.message:'Não foi possível confirmar o salvamento.')}finally{setBusy(false)}}
  const input='mt-1 min-w-0 w-full rounded-md border bg-background px-2 py-2 text-sm'
- return <section className="mt-3 min-w-0 space-y-3 rounded-lg border p-3">
+ return <section {...atributosFonte} className="mt-3 min-w-0 space-y-3 rounded-lg border p-3">
   {controleFonte}
   <div className="flex flex-wrap items-start justify-between gap-2"><h3 className="text-base font-bold">{ficha.nome}</h3><a className="text-xs underline" href={ficha.fonte} target="_blank" rel="noreferrer">Fonte oficial do modelo</a></div>
   {ficha.nota&&<p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-sm text-amber-950">{ficha.nota}</p>}

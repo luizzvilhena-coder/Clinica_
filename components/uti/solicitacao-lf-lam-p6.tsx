@@ -10,7 +10,7 @@ import {DocumentoLivreImagemP6} from './documento-livre-imagem-p6'
 type Props={s:LeitoState;update:(fn:(s:LeitoState)=>LeitoState)=>void;confirmarSalvamento:(confere:(s:LeitoState)=>boolean)=>Promise<boolean>;hoje:string;hospital:string;profissional:string}
 const input='mt-1 w-full rounded-md border border-sky-400 bg-background px-3 py-2 text-sm'
 export function SolicitacaoLfLamP6({s,update,confirmarSalvamento,hoje,hospital,profissional}:Props){
- const {escalaFonte,controleFonte}=useFonteDocumentoP6('lfLam')
+ const {escalaFonte,controleFonte,atributosFonte}=useFonteDocumentoP6('lfLam')
  const identidade=identidadeReferenciaP6(s),[campos,setCampos]=useState(()=>camposLfLamP6(s,hoje,hospital)),[busy,setBusy]=useState(false),[aviso,setAviso]=useState('')
  const somenteLeitura=profissionalDaSessao()?.modo==='visualizacao'
  const alterar=(key:keyof CamposLfLamP6,value:string)=>{if(somenteLeitura)return;setCampos(c=>({...c,[key]:value}));setAviso('')}
@@ -28,7 +28,7 @@ export function SolicitacaoLfLamP6({s,update,confirmarSalvamento,hoje,hospital,p
   catch(e){janela?.close();setAviso(e instanceof Error?e.message:'Não foi possível gerar o PDF.')}finally{setBusy(false)}
  }
  const campo=(key:keyof CamposLfLamP6,label:string,type='text')=><label key={key} className="block text-sm font-semibold">{label}<input aria-label={label} className={input} type={type} value={campos[key]} readOnly={somenteLeitura} onChange={e=>alterar(key,e.target.value)}/></label>
- return <section aria-label={TITULO_LF_LAM_P6} className="mt-3 space-y-3 rounded-lg border border-sky-300 bg-card p-3">
+ return <section {...atributosFonte} aria-label={TITULO_LF_LAM_P6} className="mt-3 space-y-3 rounded-lg border border-sky-300 bg-card p-3">
   {controleFonte}
   <h3 className="font-bold">{TITULO_LF_LAM_P6} — A4</h3><p className="text-xs text-muted-foreground">Modelo editável do Clinic para solicitar o exame. Revise a justificativa antes de emitir. Não é laudo de resultado nem impresso oficial do Pará; a indicação é definida pelo profissional.</p>
   <details open className="p6-documento-modo"><summary>Preencher por campos</summary><div className="mt-2 grid gap-3 sm:grid-cols-2">{campo('paciente','Nome do paciente')}{campo('data','Data da solicitação','date')}{campo('nascimento','Data de nascimento','date')}{campo('prontuario','Prontuário')}{campo('cns','CNS')}{campo('unidade','Unidade solicitante')}</div><p className="my-3 text-sm"><b>Amostra:</b> {AMOSTRA_LF_LAM_P6}</p><label className="block text-sm font-semibold">Justificativa clínica<textarea aria-label="Justificativa clínica" className={input+' min-h-40 resize-y'} value={campos.justificativa} readOnly={somenteLeitura} onChange={e=>alterar('justificativa',e.target.value)}/></label></details>

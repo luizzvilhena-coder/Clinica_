@@ -1,4 +1,5 @@
 'use client'
+import {fonteFichaP6} from '@/lib/fonte-ficha-p6'
 import {useFonteDocumentoP6} from './fonte-documento-p6'
 import {useEffect,useRef,useState} from 'react'
 import modelos from '@/lib/documentos-adicionados-p6.json'
@@ -16,7 +17,7 @@ type Campo={name:string;label:string;kind:string;options:string[];maxLength:numb
 type Pagina={w:number;h:number;imagem:string}
 function CampoDocumento({escalaFonte,f,valor,alterar,persistir,pagina,somenteLeitura=false}:{escalaFonte:number;f:Campo;valor:string;alterar:(nome:string,v:string)=>void;persistir:()=>void;pagina?:Pagina;somenteLeitura?:boolean}){
  const marcado=f.kind==='check'||f.kind==='radio'
- const aplicar=(el:HTMLElement|null)=>{if(!el||!pagina)return;const css:Record<string,string>={position:'absolute',left:100*f.x/pagina.w+'%',top:100*f.y/pagina.h+'%',width:100*f.w/pagina.w+'%',height:100*f.h/pagina.h+'%',padding:marcado?'0':'0 1px',margin:'0',border:'0',background:'#dbeafe',color:'#000','font-family':'Arial, sans-serif','font-size':Math.min((somenteLeitura&&f.name==='referenciaPadrao'?8.5:10)*escalaFonte,f.h*.9)/pagina.w*100+'cqw','line-height':'1','min-width':'0','max-width':'none','min-height':'0','max-height':'none','border-radius':'0','box-shadow':'inset 0 0 0 .5px #60a5fa','box-sizing':'border-box','text-transform':'none','text-align':marcado?'center':'left','appearance':'auto'};for(const[k,v]of Object.entries(css))el.style.setProperty(k,v,'important')}
+ const aplicar=(el:HTMLElement|null)=>{if(!el||!pagina)return;const css:Record<string,string>={position:'absolute',left:100*f.x/pagina.w+'%',top:100*f.y/pagina.h+'%',width:100*f.w/pagina.w+'%',height:100*f.h/pagina.h+'%',padding:marcado?'0':'0 1px',margin:'0',border:'0',background:'#dbeafe',color:'#000','font-family':'Arial, sans-serif','font-size':fonteFichaP6(f.h,escalaFonte,somenteLeitura&&f.name==='referenciaPadrao'?8.5:10)/pagina.w*100+'cqw','line-height':'1','min-width':'0','max-width':'none','min-height':'0','max-height':'none','border-radius':'0','box-shadow':'inset 0 0 0 .5px #60a5fa','box-sizing':'border-box','text-transform':'none','text-align':marcado?'center':'left','appearance':'auto'};for(const[k,v]of Object.entries(css))el.style.setProperty(k,v,'important')}
  const nome=f.label+(pagina?' na ficha':''),comum='min-w-0 w-full rounded-md border bg-background px-2 py-2 text-sm font-normal',mudar=(v:string)=>{alterar(f.name,v);persistir()}
  if(marcado)return <button ref={aplicar} type="button" disabled={somenteLeitura} role="checkbox" aria-label={nome} aria-checked={!!valor} title={f.label} className={pagina?'absolute':'flex min-h-11 w-full items-center gap-2 rounded-md border bg-background px-3 py-2 text-left text-sm'} onClick={()=>mudar(valor?'':f.options[0]||'Yes')}>{pagina?(valor?'X':''):<><span aria-hidden="true" className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded border border-primary bg-primary/10 font-bold">{valor?'X':''}</span>{f.label}</>}</button>
  if(f.kind==='select')return <select ref={aplicar} aria-label={nome} title={f.label} className={comum} value={valor} onChange={e=>mudar(e.target.value)}><option value="">Selecionar</option>{f.options.filter(v=>v.trim()&&!/^Selecione/i.test(v)).map(v=><option key={v} value={v}>{v}</option>)}</select>
@@ -24,7 +25,7 @@ function CampoDocumento({escalaFonte,f,valor,alterar,persistir,pagina,somenteLei
  return <input readOnly={somenteLeitura} ref={aplicar} aria-label={nome} title={f.label} className={comum} value={valor} maxLength={f.maxLength||undefined} onChange={e=>alterar(f.name,e.target.value)} onBlur={persistir}/>
 }
 function DocumentoAdicionadoModeloP6({id,s,numero,setor,hoje,hospital,profissional,update,confirmarSalvamento}:{id:DocumentoAdicionadoIdP6;s:LeitoState;numero:number;setor:string;hoje:string;hospital:string;profissional:string;update:(fn:(s:LeitoState)=>LeitoState)=>void;confirmarSalvamento:(fn:(s:LeitoState)=>boolean)=>Promise<boolean>}){
- const {escalaFonte,controleFonte}=useFonteDocumentoP6(id)
+ const {escalaFonte,controleFonte,atributosFonte}=useFonteDocumentoP6(id)
  const pinotti=id==='parenteralPinotti',parenteral=id!=='pep',m=modelos[id],chave=chavePacienteSinanP6(s),key=pinotti?'documento-parenteral':id==='parenteral'?'documento-parenteral-hm':'documento-pep'
  const defaults=dadosDocumentoAdicionadoP6(id,s,numero,setor,profissional,dadosSinanP6(s,hoje,hospital))
  const salvo=s.sinanP6?.[key],antigo=id==='parenteral'?s.sinanP6?.['documento-parenteral']:undefined,comuns=antigo?.pacienteChave===chave&&antigo.valores.padraoParenteral!==KABIVEN_1026.id?Object.fromEntries(['nome','leito','idade','peso','prescritor','data','viaCentral','viaPeriferica','gotejamento','observacaoFarmaceutica'].filter(k=>antigo.valores[k]!==undefined).map(k=>[k,antigo.valores[k]])):{}
@@ -47,7 +48,7 @@ function DocumentoAdicionadoModeloP6({id,s,numero,setor,hoje,hospital,profission
  const ficha=parenteral?resumoFichaNptP6(valores,pinotti):null
  const campo=(f:Campo,pagina?:Pagina)=><CampoDocumento escalaFonte={escalaFonte} key={f.name} f={f} valor={ficha?.automaticos[f.name]??valores[f.name]??''} alterar={alterar} persistir={()=>persistirRef.current()} pagina={pagina} somenteLeitura={kabiven&&campoFixoKabivenP6(f.name)||pinotti&&['calorias','proteinas'].includes(f.name)}/>
  const marcacoes=m.fields.filter(f=>(f.kind==='check'||f.kind==='radio')&&(!pinotti||f.name.startsWith('via')))
- return <section className="mt-3 min-w-0 space-y-3 rounded-lg border p-3">
+ return <section {...atributosFonte} className="mt-3 min-w-0 space-y-3 rounded-lg border p-3">
   {controleFonte}
   <h3 className="text-base font-bold">{m.nome}</h3>
   <p className="text-sm text-muted-foreground">Os dados disponíveis do paciente já vêm preenchidos. Clique nos campos azuis da ficha para escrever, selecionar ou marcar.</p>

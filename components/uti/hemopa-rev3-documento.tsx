@@ -13,14 +13,15 @@ function CampoNaImagem({escalaFonte,campo,valor,escala,medir,onChange}:{escalaFo
  const [editando,setEditando]=useState(false)
  const seguro=(t:string)=>{try{return medir(t)}catch{return Infinity}}
  const layout=layoutCampoHemopaP6(campo,valor,seguro,escalaFonte),Input=campo.multi?'textarea':'input'
+ const fonteEdicao=layoutCampoHemopaP6(campo,valor,seguro).size*escalaFonte
  return <div data-hemopa-campo={campo.key} className="absolute" style={{left:campo.x*escala,top:campo.y*escala,width:campo.w*escala,height:campo.h*escala}}>
  {!editando&&<svg aria-hidden="true" viewBox={'0 0 '+campo.w+' '+campo.h} className="pointer-events-none absolute inset-0 size-full" style={{overflow:'hidden'}}>{layout.linhas.map((linha,i)=><text key={i} x={1} y={layout.baseline+i*layout.entrelinhas} ref={el=>{if(el)for(const [k,v] of Object.entries({'font-family':'Arial,Helvetica,sans-serif','font-size':layout.size+'px','font-weight':'400','text-transform':'none','letter-spacing':'0',fill:'#000'}))el.style.setProperty(k,v,'important')}}>{linha}</text>)}</svg>}
  <Input aria-label={campo.label+' no formulário'} title={campo.label} value={valor} aria-invalid={layout.excede||undefined} onFocus={()=>setEditando(true)} onBlur={()=>setEditando(false)} onChange={e=>onChange(e.target.value)}
- ref={(el:HTMLInputElement|HTMLTextAreaElement|null)=>{if(el)for(const [k,v] of Object.entries({position:'absolute',inset:'0',width:'100%',height:'100%','font-size':layout.size*escala+'px','font-family':'Arial,Helvetica,sans-serif','line-height':layout.entrelinhas*escala+'px','font-weight':'400','text-transform':'none','letter-spacing':'0','box-sizing':'border-box','max-height':'none',padding:(Math.max(0,layout.baseline-layout.size*.8)*escala)+'px '+escala+'px 0',margin:'0','min-height':'0','min-width':'0',border:'0','border-radius':'0',background:editando?'#dbeafe':'transparent','box-shadow':'inset 0 0 0 1px '+(layout.excede?'#dc2626':'#93c5fd'),color:editando?'#000':'transparent','caret-color':'#000',resize:'none',overflow:'hidden'}))el.style.setProperty(k,v,'important')}}/>
+ ref={(el:HTMLInputElement|HTMLTextAreaElement|null)=>{if(el)for(const [k,v] of Object.entries({position:'absolute',inset:'0',width:'100%',height:'100%','font-size':fonteEdicao*escala+'px','font-family':'Arial,Helvetica,sans-serif','line-height':fonteEdicao*1.1*escala+'px','font-weight':'400','text-transform':'none','letter-spacing':'0','box-sizing':'border-box','max-height':'none',padding:(Math.max(0,layout.baseline-layout.size*.8)*escala)+'px '+escala+'px 0',margin:'0','min-height':'0','min-width':'0',border:'0','border-radius':'0',background:editando?'#dbeafe':'transparent','box-shadow':'inset 0 0 0 1px '+(layout.excede?'#dc2626':'#93c5fd'),color:editando?'#000':'transparent','caret-color':'#000',resize:'none',overflow:'hidden'}))el.style.setProperty(k,v,'important')}}/>
  </div>
 }
 export function HemopaRev3Documento({s,numero,setor='',hoje,profissional,hospital,update,confirmarSalvamento}:Props){
- const {escalaFonte,controleFonte}=useFonteDocumentoP6('hemopaRev3')
+ const {escalaFonte,controleFonte,atributosFonte}=useFonteDocumentoP6('hemopaRev3')
  const chave=chaveHemopa(s),identidade=[setor,numero,chave].join('|')
  const lerManual=()=>s.hemopaRev3P6?.pacienteChave===chave?s.hemopaRev3P6.campos:{}
  const [rascunho,setRascunho]=useState(()=>({identidade,campos:lerManual()}))
@@ -57,7 +58,7 @@ export function HemopaRev3Documento({s,numero,setor='',hoje,profissional,hospita
   }catch(e){aba.close();if(atual.current===origem)setAviso(e instanceof Error?e.message:'Falha na geração do PDF.')}finally{if(atual.current===origem)setBusy(false)}
  }
  const input='w-full min-w-0 rounded border bg-background px-2 py-2'
- return <section className="mt-3 min-w-0 space-y-3 rounded border p-3">
+ return <section {...atributosFonte} className="mt-3 min-w-0 space-y-3 rounded border p-3">
   {controleFonte}
  <h3 className="font-bold">HEMOPA — solicitação hemoterápica (Rev. 3)</h3>
  <p className="text-sm text-muted-foreground">Impresso anexado: Formulário de requisição de sangue — FORM AT 10, duas páginas. Confira a identificação e os últimos exames do leito. Decisões clínicas, termos, consentimento e assinaturas ficam para preenchimento manual.</p>
@@ -84,4 +85,3 @@ export function HemopaRev3Documento({s,numero,setor='',hoje,profissional,hospita
  {aviso&&<p role="status" className="text-sm whitespace-pre-line">{aviso}</p>}
  </section>
 }
-

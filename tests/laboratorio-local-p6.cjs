@@ -12,7 +12,7 @@ test('laudo completo: todos os analitos, data da coleta, sem referências ou his
   assert.equal(hemo.values.neutrofilos,'75,3% (7.720)');assert.equal(hemo.values.linfocitos,'13,1% (1.340)')
   assert.equal(hemo.values.promielocitos,'0,0% (0)');assert.ok(!hemo.text.includes('% %'))
   assert.equal(bio.date,'2026-12-08');assert.equal(bio.horaColeta,'19:41')
-  for(const [campo,valor] of Object.entries({amilase:'67',calcio:'1,11',creat:'0,5',tfg:'>90,0',lipase:'66,27',magnesio:'2,02',potassio:'2,80',pcr:'61,66',ureia:'22'}))assert.equal(bio.values[campo],valor,campo)
+  for(const [campo,valor] of Object.entries({amilase:'67',calcioIonico:'1,11',creat:'0,5',tfg:'>90,0',lipase:'66,27',magnesio:'2,02',potassio:'2,80',pcr:'61,66',ureia:'22'}))assert.equal(bio.values[campo],valor,campo)
   assert.deepEqual(bio.values.outrosExames,[{nome:'CT',valor:'86'},{nome:'HDL',valor:'11,0'},{nome:'LDL',valor:'43,24'},{nome:'TG',valor:'270'}])
   assert.equal(Object.keys(hemo.values).length,32);assert.equal((hemo.text.match(/HEMOGRAMA:/g)||[]).length,1);assert.equal((hemo.text.match(/BIOQUÍMICA:/g)||[]).length,1)
  }
@@ -40,8 +40,8 @@ test('coagulação: Resultado.: e índices mantêm sua coleta, sem virar faixas 
 test('dicionário confirmado associa só o nome; valores e referências continuam independentes',()=>{
  const alias={topico:'LABORATORIO',termo:chaveCadastroP6('ANALITO-LOCAL-ZX'),canonico:'Cálcio iônico',status:'confirmado'}
  const t='ANALITO-LOCAL-ZX\nMaterial: Soro Coleta: 08/12/2026 19:41\nResultado: 1,11 mEq/L\nValores de referência: 1,09 a 1,30'
- const b=ler(t,[alias],2026).blocos[0];assert.equal(b.values.calcio,'1,11');assert.equal(b.rotulos.calcio,'CA IÔNICO')
- assert.equal(ler(t,[{...alias,status:'sugerido'}],2026).blocos[0].values.calcio,undefined)
+ const b=ler(t,[alias],2026).blocos[0];assert.equal(b.values.calcioIonico,'1,11');assert.equal(b.rotulos.calcioIonico,'CA IÔNICO')
+ assert.equal(ler(t,[{...alias,status:'sugerido'}],2026).blocos[0].values.calcioIonico,undefined)
 })
 test('tabelas identificam a coluna Resultado mesmo quando a referência vem antes dela',()=>{
  const t='Coleta: 08/12/2026 19:41\nExame | Referência | Resultado | Unidade\nHemoglobina | 12 a 17 | 7,6 | g/dL\nPlaquetas | 150.000 a 450.000 | 383.000 | /mm³\nAnalito novo | 0 a 5 | 42 | U/L'

@@ -20,7 +20,7 @@ type Rascunho={identidade:string;paciente:string;data:string;texto:string;hospit
 const input='mt-1 w-full rounded-md border border-sky-400 bg-background px-3 py-2 text-sm'
 const dados=(s:LeitoState)=>((s as LeitoState&{documentosP6?:{laudoMedico?:Rascunho}}).documentosP6||{}).laudoMedico
 export function LaudoMedicoP6({s,update,confirmarSalvamento,hoje,hospital,profissional}:Props){
- const {escalaFonte,controleFonte}=useFonteDocumentoP6('laudo')
+ const {escalaFonte,controleFonte,atributosFonte}=useFonteDocumentoP6('laudo')
  const identidade=[s.nomeCompleto,s.prontuario,s.dataNascimento].join('|')
  const salvo=dados(s)?.identidade===identidade?dados(s):undefined
  const [paciente,setPaciente]=useState(salvo?.paciente||s.nomeCompleto||'')
@@ -73,7 +73,7 @@ export function LaudoMedicoP6({s,update,confirmarSalvamento,hoje,hospital,profis
    setAviso(err instanceof Error?err.message:'Não foi possível gerar o laudo.')
   }finally{setBusy(false)}
  }
- return <section className="mt-3 space-y-3 rounded-lg border border-sky-300 bg-card p-3">
+ return <section {...atributosFonte} className="mt-3 space-y-3 rounded-lg border border-sky-300 bg-card p-3">
   {controleFonte}
   <div className="flex items-center gap-2 font-bold"><FileText className="size-4 text-sky-700"/> LAUDO MÉDICO — A4</div>
   <p className="text-xs text-muted-foreground">Uma via em folha A4 vertical. Nome do paciente e data vêm preenchidos do prontuário; revise antes de imprimir.</p>

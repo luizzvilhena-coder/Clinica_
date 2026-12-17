@@ -107,7 +107,7 @@ const linha=separarLabGasoP6(compacto,2026)[0]
 assert.equal(linha.values.neutrofilos,'90% (17.190)')
 assert.equal(linha.values.ht,'25,0%')
 assert.equal(linha.values.creat,'2,10')
-assert.equal(linha.values.calcio,'1,12')
+assert.equal(linha.values.calcioIonico,'1,12')
 assert.equal(linha.values.lactato,'3,1')
 assert.equal(linha.values.ttpaRatio,'0,90')
 assert.equal(linha.gasometrias[0].data,'2026-12-06')

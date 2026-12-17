@@ -850,9 +850,47 @@
     "Calcio ionico",
     "CAION",
     "Cai",
-    "Cálcio ionizado"
+    "Cálcio ionizado",
+    "Caí",
+    "Ca i",
+    "Ca ion",
+    "Ca iônico",
+    "Ca ionizado",
+    "Ion Ca",
+    "Iônico Ca",
+    "iCa",
+    "Ca++",
+    "Ca2+",
+    "Ca²⁺",
+    "cCa2+",
+    "Ca livre",
+    "Cálcio livre",
+    "Ionized calcium",
+    "Ionised calcium",
+    "Free calcium"
   ],
   "Cálcio total": [
-    "Cálcio total sérico"
+    "Cálcio total sérico",
+    "Cálcio",
+    "Cálcio sérico",
+    "Ca",
+    "Ca total",
+    "CaT",
+    "Ca tot",
+    "Total calcium",
+    "Calcium"
+  ],
+  "Cálcio iônico (pH 7,4)": [
+    "cCa2+(7.4)",
+    "iCa (pH 7,40)"
+  ],
+  "Cálcio iônico corrigido": [
+    "CaI corrigido"
+  ],
+  "Cálcio corrigido": [
+    "Ca corrigido",
+    "Ca corr",
+    "Cálcio ajustado",
+    "Ca ajustado"
   ]
 }

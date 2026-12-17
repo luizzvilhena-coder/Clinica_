@@ -13,7 +13,7 @@ const familias:Record<string,string>={montserrat:'PhmMontserrat',lexend:'PhmLexe
 const fonteCampo=(nome:string)=>familias[nome.replace(/-(regular|bold)$/,'')]
 
 export function PhmDocumento({s,numero,hoje,profissional,update,onClose,dadosBase,camposIniciais,exigirRevisao=false}:Props){
- const {escalaFonte,controleFonte}=useFonteDocumentoP6('phm')
+ const {escalaFonte,controleFonte,atributosFonte}=useFonteDocumentoP6('phm')
  const chave=chavePacientePhm(s)
  const [manual,setManual]=useState<Record<string,string>>(()=>camposIniciais|| (s.phmP6?.pacienteChave===chave?s.phmP6.campos:{}))
  const [revisado,setRevisado]=useState(false)
@@ -45,14 +45,14 @@ export function PhmDocumento({s,numero,hoje,profissional,update,onClose,dadosBas
   finally{setGerando(false)}
  }
  const tamanhoCampo=(f:typeof CAMPOS_PHM[number],texto:string)=>{
-  const base=Math.min(f.size*escalaFonte,Math.max(f.size,f.h*.85))
+  const base=f.size
   if(f.multi||!texto||!fontesProntas)return base
   const contexto=document.createElement('canvas').getContext('2d')
   if(!contexto)return base
   contexto.font=`${f.font.endsWith('-bold')?'700':'400'} 100px ${fonteCampo(f.font)}`
   return Math.max(3,Math.min(base,(f.w-2)*100/Math.max(1,contexto.measureText(texto.toLocaleUpperCase('pt-BR')).width)))
  }
- return <div className="mt-3 rounded-lg border border-primary/30 p-3">
+ return <div {...atributosFonte} className="mt-3 rounded-lg border border-primary/30 p-3">
   {controleFonte}
   <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold">PHM — solicitação de procedimentos e produtos hemoterápicos</h3><button data-p6-x type="button" onClick={onClose} aria-label="Fechar PHM" className="p6-fechar-clinico">×</button></div>
   <p className="mt-1 text-sm text-muted-foreground">{dadosBase?'Confira a identificação e a prescrição na área de conferência. Os demais dados e marcações dependem de preenchimento e revisão manual.':'Dados do paciente, data e hora aparecem automaticamente. Edite nos campos acima ou diretamente no documento. As duas páginas ficam sincronizadas.'}</p>
@@ -71,7 +71,7 @@ export function PhmDocumento({s,numero,hoje,profissional,update,onClose,dadosBas
      <div className="p6-phm-documento relative shrink-0 bg-white text-black shadow" style={{width:842*escala,height:595*escala}}>
       <img src={'/modelos/phm-original-'+(pagina+1)+'.png'} alt={'PHM — modelo original, página '+(pagina+1)} draggable={false} className="pointer-events-none absolute inset-0 h-full w-full select-none"/>
       {CAMPOS_PHM.filter(f=>f.page===pagina).map(f=>{
-       const Controle=f.multi?'textarea':'input',texto=campos[f.key]||'',pontos=tamanhoCampo(f,texto)
+       const Controle=f.multi?'textarea':'input',texto=campos[f.key]||'',pontos=tamanhoCampo(f,texto)*escalaFonte
        return <Controle key={f.key+'_'+f.page} aria-label={f.label+' no documento'} title={f.label} value={texto} onChange={e=>alterar(f.key,e.target.value)} className="p6-phm-campo" ref={(el:HTMLInputElement|HTMLTextAreaElement|null)=>{if(el)for(const [k,v] of Object.entries({left:f.x*escala+'px',top:f.y*escala+'px',width:f.w*escala+'px',height:f.h*escala+'px','font-family':fonteCampo(f.font),'font-size':pontos*escala+'px','font-weight':f.font.endsWith('-bold')?'700':'400',color:'#'+f.color.toString(16).padStart(6,'0'),padding:'0 '+escala+'px','min-height':'0','min-width':'0','max-height':'none','max-width':'none','box-sizing':'border-box','line-height':f.multi?'1.2':'1','border-radius':'0',margin:'0',resize:'none',overflow:'hidden'}))el.style.setProperty(k,v,'important')}}/>
       })}
       {pagina===0&&MARCAS_PHM.map(m=><input key={m.key} type="checkbox" aria-label={m.label+' no documento'} title={m.label} checked={campos[m.key]==='sim'} onChange={e=>alterar(m.key,e.target.checked?'sim':'')} className="p6-phm-marcacao" ref={el=>{if(el)for(const [k,v] of Object.entries({left:(m.x+1.5)*escala+'px',top:(m.y+1.5)*escala+'px',width:(m.w-3)*escala+'px',height:(m.h-3)*escala+'px','min-height':'0','min-width':'0','max-height':'none','max-width':'none','box-sizing':'border-box',padding:'0',margin:'0'}))el.style.setProperty(k,v,'important')}}/>)}
@@ -85,4 +85,3 @@ export function PhmDocumento({s,numero,hoje,profissional,update,onClose,dadosBas
   {aviso&&<p role="status" className="mt-2 text-xs">{aviso}</p>}
  </div>
 }
-

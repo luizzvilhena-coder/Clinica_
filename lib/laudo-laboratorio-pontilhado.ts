@@ -1,3 +1,4 @@
+import {normalizarCalcioLaboratorioP6} from './calcio-laboratorio-p6'
 import {reconhecerExameCatalogoP6,valorResultadoCatalogoP6,separarExameResultadoCatalogoP6} from './catalogo-importacao-laboratorio-p6'
 import {LAB_FIELDS,ehMetodoLaboratorialP6,type LabField,type LabValues} from './lab-history'
 import {lerGasometria,type GasometriaImportada} from './gasometria'
@@ -380,7 +381,7 @@ function marcarMetodos(texto:string){
 
 /** Reassocia as colunas quando a cópia do PDF deixa os resultados abaixo dos rótulos. */
 export function extrairLaudoPontilhado(texto:string,ano:number):ColetaLaudo[]|undefined{
- let textoLimpo=texto.replace(/\r\n?|[\f\u2028\u2029]/g,'\n').replace(/[\u00a0\u202f]/g,' ').replace(/[\u200b\u2060\ufeff]/g,'').replace(/：/g,':').replace(/…/g,'...')
+ let textoLimpo=normalizarCalcioLaboratorioP6(texto).replace(/\r\n?|[\f\u2028\u2029]/g,'\n').replace(/[\u00a0\u202f]/g,' ').replace(/[\u200b\u2060\ufeff]/g,'').replace(/：/g,':').replace(/…/g,'...')
  const tabela=prepararTabelas(textoLimpo)
  textoLimpo=marcarMetodos(tabela.texto).replace(/\bdata[ \t]*(?:e|\/)[ \t]*hora[ \t]+d[ae][ \t]+coleta\b/gi,'Data da coleta')
   .replace(/^(\s*)\[([ \t]*(?:data[ \t]+d[ae][ \t]+)?coleta\b[^\]\n]+)\][ \t]*$/gim,'$1$2')
@@ -523,11 +524,15 @@ export function extrairLaudoPontilhado(texto:string,ano:number):ColetaLaudo[]|un
   if(/^gasometria\b/i.test(titulo)){
    const medidas=linhas.map(l=>l.replace(/^BEb(?=\.)/i,'BE'))
    const gas=lerGasometria([titulo,...medidas].join('\n'),ano)
-   if(!Object.values(gas.valores).some(Boolean))continue
-   const gasometria={...gas,data:date}
+   const temGas=Object.values(gas.valores).some(Boolean)
+   const pendencias=new Set<string>()
+   const exames=lerResultadosAvulsos(medidas.filter(l=>/^ca(?:[ \t.:]|$)/i.test(l.trim())),pendencias,new Set())
+   const values:LabValues=Object.fromEntries(Object.entries(exames).filter(([k])=>k.startsWith('calcio')))
+   if(!temGas&&!Object.keys(values).length)continue
+   const gasometrias=temGas?[{...gas,data:date}]:[]
    const grupo=horaColeta&&grupos.findLast(g=>g.date===date&&g.horaColeta===horaColeta)
-   if(grupo)grupo.gasometrias=[...(grupo.gasometrias||[]),gasometria]
-   else grupos.push({date,horaColeta,values:{},gasometrias:[gasometria]})
+   if(grupo&&!Object.keys(values).length)grupo.gasometrias=[...(grupo.gasometrias||[]),...gasometrias]
+   else grupos.push({date,horaColeta,values,gasometrias,pendencias:[...pendencias]})
    continue
   }
   const pendencias=new Set<string>()
@@ -582,7 +587,7 @@ export function extrairLaudoPontilhado(texto:string,ano:number):ColetaLaudo[]|un
    continue
   }
   const rotulos={
-   ...(values.calcio&&(/^calcio ionico\b/.test(normalizar(titulo))||reconhecerExameCatalogoP6(titulo)?.nome==='Cálcio iônico (Caion)')?{calcio:'CA IÔNICO'}:{}),
+   ...(values.calcioIonico?{calcioIonico:'CA IÔNICO'}:{}),
    ...(values.lactato&&/\barterial\b/i.test(titulo)?{lactato:'LACTATO ARTERIAL'}:{}),
   }
   const ultimo=grupos.at(-1)

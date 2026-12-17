@@ -11,7 +11,7 @@ import {CAMPOS_REFERENCIA_BELEM,MARCAS_REFERENCIA_BELEM,GRUPOS_REFERENCIA_BELEM,
 type Props={s:LeitoState;update:(fn:(s:LeitoState)=>LeitoState)=>void;confirmarSalvamento:(confere:(s:LeitoState)=>boolean)=>Promise<boolean>;hoje:string;hospital:string;profissional:string}
 const input='mt-1 w-full rounded-md border border-sky-400 bg-background px-3 py-2 text-sm'
 export function ReferenciaContrarreferenciaP6({s,update,confirmarSalvamento,hoje,hospital,profissional}:Props){
- const {escalaFonte,controleFonte}=useFonteDocumentoP6('referenciaContrarreferencia')
+ const {escalaFonte,controleFonte,atributosFonte}=useFonteDocumentoP6('referenciaContrarreferencia')
  const identidade=identidadeReferenciaP6(s),[campos,setCampos]=useState(()=>{const c=camposReferenciaP6(s,hoje,hospital);if(!rascunhoReferenciaP6(s)||rascunhoReferenciaP6(s)?.identidade!==identidade){c.preenchidoPor=nomeAssinaturaDocumento(profissional);c.reconhecimento=nomeAssinaturaDocumento(profissional);c.assinaturaPreenchimento=nomeAssinaturaDocumento(profissional)}return c}),[busy,setBusy]=useState(false),[aviso,setAviso]=useState('')
  const somenteLeitura=profissionalDaSessao()?.modo==='visualizacao'
  const alterar=(key:keyof CamposReferenciaP6,value:string)=>{if(somenteLeitura)return;setCampos(c=>({...c,[key]:value}));setAviso('')}
@@ -29,7 +29,7 @@ export function ReferenciaContrarreferenciaP6({s,update,confirmarSalvamento,hoje
   catch(e){janela?.close();setAviso(e instanceof Error?e.message:'Não foi possível gerar o PDF.')}finally{setBusy(false)}
  }
  const campo=(key:string,label:string,area=false,type='text')=><label key={key} className={'block min-w-0 text-sm font-semibold '+(area?'sm:col-span-2':'')}>{label}{area?<textarea aria-label={label} className={input+' min-h-24 resize-y'} value={campos[key]||''} readOnly={somenteLeitura} onChange={e=>alterar(key,e.target.value)}/>:<input aria-label={label} type={type} className={input} value={campos[key]||''} readOnly={somenteLeitura} onChange={e=>alterar(key,e.target.value)}/>}</label>
- return <section aria-label={TITULO_REFERENCIA_P6} className="mt-3 min-w-0 space-y-3 rounded-lg border border-sky-300 bg-card p-3">
+ return <section {...atributosFonte} aria-label={TITULO_REFERENCIA_P6} className="mt-3 min-w-0 space-y-3 rounded-lg border border-sky-300 bg-card p-3">
   {controleFonte}
   <h3 className="font-bold">Guia de referência / contra referência — duas faces</h3><p className="text-xs text-muted-foreground">Modelo com cabeçalho de Belém, conforme a <a href={FONTE_REFERENCIA_BELEM} target="_blank" rel="noopener noreferrer" className="underline">ficha indicada</a>. Confira os dados e preencha as seções aplicáveis antes de emitir. As assinaturas devem ser colhidas pelos responsáveis.</p>
   <details open className="p6-documento-modo"><summary>Preencher por campos</summary>

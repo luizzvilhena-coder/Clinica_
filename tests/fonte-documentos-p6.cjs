@@ -37,3 +37,21 @@ test('ficha com volume final divergente não imprime dois totais diferentes',asy
  const pdf=await PDFDocument.load(await preencherDocumentoAdicionadoP6(arquivo,'parenteral',{...v,volumeFinal:''}))
  assert.equal(pdf.getForm().getTextField('volumeFinal').getText(),'550')
 })
+
+for(const [id,chave] of [['parenteral','np-amino10-1'],['parenteralPinotti','componente-0-1']]){
+ test(id+' redimensiona inclusive os 500 mL digitados em uma linha estreita',async()=>{
+  const modelo=modelos[id],original=fs.readFileSync('public'+modelo.pdf)
+  const {fonteFichaP6}=load('lib/fonte-ficha-p6')
+  const altura=modelo.fields.find(f=>f.name===chave).h
+  let anterior=0
+  for(const escala of [.7,1,1.1,1.5]){
+   const pdf=await PDFDocument.load(await preencherDocumentoAdicionadoP6(original,id,{[chave]:'500'},escala))
+   const campo=pdf.getForm().getTextField(chave)
+   assert.equal(campo.getText(),'500')
+   const tamanho=Number(campo.acroField.getDefaultAppearance().match(/([\d.]+) Tf/)[1])
+   assert.ok(tamanho>anterior)
+   assert.ok(Math.abs(tamanho-fonteFichaP6(altura,escala))<.01)
+   anterior=tamanho
+  }
+ })
+}

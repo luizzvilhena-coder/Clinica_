@@ -1,5 +1,6 @@
 'use client'
-import {useEffect,useState} from 'react'
+import {useEffect,useState,type CSSProperties} from 'react'
+import './fonte-documento-p6.css'
 
 /** A preferência é local ao modelo. Não altera o rascunho nem identifica o paciente. */
 export function useFonteDocumentoP6(modelo:string){
@@ -23,7 +24,9 @@ export function useFonteDocumentoP6(modelo:string){
   <button type="button" className={classe} aria-label="Diminuir fonte do documento" disabled={percentual<=70} onClick={()=>mudar(percentual-10)}>A−</button>
   <button type="button" className={classe} aria-label="Restaurar fonte para 100%" title="Restaurar 100%" onClick={()=>mudar(100)}><span aria-live="polite">{percentual}%</span></button>
   <button type="button" className={classe} aria-label="Aumentar fonte do documento" disabled={percentual>=150} onClick={()=>mudar(percentual+10)}>A+</button>
-  {percentual!==100&&<small className="w-full text-right text-muted-foreground">O texto se ajusta ao espaço de cada campo. Confira a prévia antes de imprimir.</small>}
+  {percentual!==100&&<small className="w-full text-right text-muted-foreground">Ao imprimir, textos longos podem diminuir para caber na ficha.</small>}
  </div>
- return {escalaFonte:percentual/100,controleFonte}
+ const escalaFonte=percentual/100
+ const atributosFonte={'data-p6-fonte-documento':modelo,style:{'--p6-escala-documento':escalaFonte} as CSSProperties}
+ return {escalaFonte,controleFonte,atributosFonte}
 }

@@ -11,7 +11,7 @@ const r=parseLabText('Ferritina: 400 ng/mL\nValor de referência:\nHomens: 30 a 
 assert.equal(r.ferritina,'400');assert.deepEqual(r.outrosExames,[{nome:'VITAMINA D',valor:'18 ng/mL'}])
 const semDoisPontos=parseLabText('Ferritina 400 ng/mL\nValor de referência: 30 a 400\nVitamina B12 300 pg/mL\nReferência: 200 a 900')
 assert.equal(semDoisPontos.ferritina,'400');assert.deepEqual(semDoisPontos.outrosExames,[{nome:'VITAMINA B12',valor:'300 pg/mL'}])
-assert.equal(parseLabText('CAION: 1,15 mmol/L (VR: 1,12 a 1,32)').outrosExames[0].valor,'1,15 mmol/L')
+assert.equal(parseLabText('CAION: 1,15 mmol/L (VR: 1,12 a 1,32)').calcioIonico,'1,15')
 const datas=separarLaboratoriosPorData('Coleta: 04/12/2026\nCreatinina: 1,3\nValor de referência: 0,7 a 1,2\nColeta: 05/12/2026\nCreatinina: 1,1\nValores de referência: 0,7 a 1,2',2026,true,true)
 assert.deepEqual(datas.map(b=>[b.date,b.values.creat]),[['2026-12-04','1,3'],['2026-12-05','1,1']]);assert.ok(datas.every(b=>!b.values.outrosExames))
 console.log('OK: referências e faixas demográficas excluídas; resultados, exames adicionais, sorologias, unidades e datas preservados.')

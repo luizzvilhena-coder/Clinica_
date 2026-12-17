@@ -1,0 +1,11 @@
+/* Escala do texto digitado, incluindo a lista e os campos que abrem depois.
+   A folha sobreposta define seus tamanhos em pontos, com prioridade inline. */
+@layer p6-interface {
+ html body [data-p6-fonte-documento][style] :is(input:not([type="checkbox"],[type="radio"],[type="file"],[type="range"],[type="button"]), textarea, select, [contenteditable="true"]):not(.p6-zoom-controle *) {
+  font-size: calc(1rem * var(--p6-escala-documento)) !important;
+  line-height: 1.25 !important;
+ }
+ html body [data-p6-fonte-documento][style] :is(input,select):not([type="checkbox"],[type="radio"],[type="file"],[type="range"],[type="button"],.p6-zoom-controle *,[style*="absolute"]) {
+  min-height: calc(1.4em + 1rem + 2px) !important;
+ }
+}

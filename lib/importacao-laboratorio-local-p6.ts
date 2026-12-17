@@ -54,12 +54,14 @@ export function lerLaboratorioLocalP6(original:string,aliases:readonly AliasClin
 }
 
 const nomesRevisao:Partial<Record<LabField,string>>={
+ calcio:'Cálcio',calcioIonico:'Cálcio iônico',calcioCorrigido:'Cálcio corrigido',
+ calcioIonicoPh74:'Cálcio iônico (pH 7,4)',calcioIonicoCorrigido:'Cálcio iônico corrigido',
  creat:'Creatinina',magnesio:'Magnésio',potassio:'Potássio',pcr:'Proteína C reativa',ureia:'Ureia',
  sodio:'Sódio',hb:'Hemoglobina',ht:'Hematócrito',leuco:'Leucócitos',plaquetas:'Plaquetas',hemacias:'Hemácias',
  linfocitos:'Linfócitos',neutrofilos:'Neutrófilos',monocitos:'Monócitos',basofilos:'Basófilos',eosinofilos:'Eosinófilos',
  tfg:'Taxa de filtração glomerular',vpm:'Volume plaquetário médio',inr:'Razão normalizada internacional'
 }
-const quantitativos=new Set<LabField>(['creat','magnesio','potassio','pcr','ureia','sodio','cloro','fosforo','hb','leuco','plaquetas','glicose','albumina','tgo','tgp','ferritina','inr','amilase','lipase'])
+const quantitativos=new Set<LabField>(['calcio','calcioIonico','calcioCorrigido','calcioIonicoPh74','calcioIonicoCorrigido','creat','magnesio','potassio','pcr','ureia','sodio','cloro','fosforo','hb','leuco','plaquetas','glicose','albumina','tgo','tgp','ferritina','inr','amilase','lipase'])
 export function examesParaConferirP6(b:BlocoLabGasoP6){
  return [...new Set(b.pendencias)].map(rotulo=>{
   const [campo,sigla]=LAB_FIELDS.find(([,label])=>label===rotulo.replace(/ \(contagem absoluta\)$/,''))||[]

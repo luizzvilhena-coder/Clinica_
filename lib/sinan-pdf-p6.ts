@@ -24,7 +24,7 @@ export async function preencherSinanPdfP6(bytes:Uint8Array,modelo:ModeloSinanP6,
     if(c.x<0||c.y<0||c.w<=0||c.h<=0||c.x+c.w>page.getWidth()||c.y+c.h>page.getHeight())throw Error('Quadrinho fora da página: '+f.label)
     const digito=form.createTextField('p6_'+f.id+'_digito_'+(i+1));digito.setText(texto[i]==='_'?'':texto[i]||'');digito.setMaxLength(1);digito.setAlignment(TextAlignment.Center)
     digito.addToPage(page,{x:c.x,y:page.getHeight()-c.y-c.h,width:c.w,height:c.h,font,borderWidth:0,backgroundColor:undefined,borderColor:undefined,textColor:rgb(0,0,0)})
-    digito.setFontSize(Math.max(2,Math.min(10*escalaFonte,c.h*.85,c.w*1.2)));digito.updateAppearances(font)
+    digito.setFontSize(Math.max(2,Math.min(Math.min(10,c.h*.8,c.w*.85)*escalaFonte,c.h*1.1,c.w*1.2)));digito.updateAppearances(font)
    }
    continue
   }
@@ -36,10 +36,9 @@ export async function preencherSinanPdfP6(bytes:Uint8Array,modelo:ModeloSinanP6,
   else if(f.h>=24)campo.enableMultiline()
   const w=font.widthOfTextAtSize(texto.replace(/\n/g,' '),1)
   campo.addToPage(page,{x:f.x,y:page.getHeight()-f.y-f.h,width:f.w,height:f.h,font,borderWidth:0,backgroundColor:undefined,borderColor:undefined,textColor:rgb(0,0,0)})
-  campo.setFontSize(Math.max(.5,Math.min(10*escalaFonte,f.h/1.3,f.comb?9*escalaFonte:f.h>=24?fonteMultilinhaP6(texto,font,f.w,f.h,9*escalaFonte):(f.w-3)/Math.max(.01,w))))
+  campo.setFontSize(Math.max(.5,Math.min(Math.min(10,f.h*.8)*escalaFonte,f.h*(/^\d+$/.test(texto)?1.1:1),f.comb?9*escalaFonte:f.h>=24?fonteMultilinhaP6(texto,font,f.w,f.h,9*escalaFonte):(f.w-3)/Math.max(.01,w))))
   campo.updateAppearances(font)
  }
  doc.setTitle(modelo.titulo||'Ficha de notificação / investigação — SINAN')
  return doc.save()
 }
-

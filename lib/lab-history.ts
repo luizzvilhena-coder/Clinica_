@@ -1,3 +1,4 @@
+import {calcioSanguineoP6,calcioIonicoP6,calcioIonicoPh74P6,calcioIonicoCorrigidoP6,calcioCorrigidoP6,normalizarCalcioLaboratorioP6} from './calcio-laboratorio-p6'
 import type { LeitoState } from '@/lib/uti'
 import { separarGasometrias } from './gasometria'
 
@@ -19,7 +20,11 @@ export const LAB_FIELDS = [
   ['sodio','NA',/\b(?:s[oó]dio|na)(?:\s*\+)?\b/i],
   ['potassio','K',/\b(?:pot[aá]ssio|k)(?:\s*\+)?\b/i],
   ['magnesio','MG',/\b(?:magn[eé]sio|mg)(?=2\s*\+|\b)/i],
-  ['calcio','CA',/\b(?:c[aá]lcio(?:\s+(?:i[oô]nico|total))?|ca)(?=2\s*\+|\b)/i],
+  ['calcio','CA',calcioSanguineoP6],
+  ['calcioIonico','CA IÔNICO',calcioIonicoP6],
+  ['calcioIonicoPh74','CA IÔNICO (PH 7,4)',calcioIonicoPh74P6],
+  ['calcioIonicoCorrigido','CA IÔNICO CORRIGIDO',calcioIonicoCorrigidoP6],
+  ['calcioCorrigido','CA CORRIGIDO',calcioCorrigidoP6],
   ['fosforo','P',/\b(?:f[oó]sforo|fosfato|po4|p)(?:\s*(?:3\s*)?[−-])?\b/i],
   ['cloro','CL',/\b(?:cloro|cloreto|cl)(?:\s*[−-])?\b/i],
   ['bicarbonato','HCO3',/\b(?:bicarbonato|bic|hco\s*3)(?:\s*[−-])?\b/i],
@@ -138,7 +143,7 @@ export function agruparPaineisLabP6<T extends PainelLab & {gasometrias?:unknown[
       for(const [k,v] of medidas){
         const chave=k.startsWith('extra:')?k.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase():k
         if(vistos.has(chave)){
-          if(vistos.get(chave)!==v||k==='gasometria'||k.startsWith('extra:')||k==='calcio'||k==='lactato')return true
+          if(vistos.get(chave)!==v||k==='gasometria'||k.startsWith('extra:')||k.startsWith('calcio')||k==='lactato')return true
           repetidos.add(k)
         }
         vistos.set(chave,v)
@@ -377,10 +382,10 @@ export function separarLaboratoriosPorData(text:string,ano=new Date().getFullYea
 
 export function parseLabText(text:string):LabValues {
   const result:LabValues={}
-  const original=semReferenciasLaboratorio(normalizarLaudo(separarGasometrias(text).restante))
+  const original=semReferenciasLaboratorio(normalizarLaudo(separarGasometrias(normalizarCalcioLaboratorioP6(text)).restante))
   const bruto=limparMetadadosLaboratorio(original).replace(/(\d)(?=K\+?\s+\d)/g,'$1 ')
   const easMatch=/\b(?:eas|urina\s*(?:tipo\s*)?1|sum[aá]rio\s+de\s+urina)\b/i.exec(bruto)
-  const proximoExame=/(?:\n\s*|[;|]\s*)(?=(?:eas|urina\s*(?:tipo\s*)?1|hiv|vdrl|hbsag|anti[- ]?hbs|anti[- ]?hbc|anti[- ]?hcv|hb|hgb|ht|hct|leuco|leu|leuc|wbc|gb|plaq|plq|plt|na\+?|k\+?|mg|ca|creatinina|ureia|pcr|crp|trop(?:onina)?|d[íi]-?d[íi]mero|ggt|fa|alp)(?=\s*[:=]|\s+\d))/i
+  const proximoExame=/(?:\n\s*|[;|]\s*)(?=(?:eas|urina\s*(?:tipo\s*)?1|hiv|vdrl|hbsag|anti[- ]?hbs|anti[- ]?hbc|anti[- ]?hcv|hb|hgb|ht|hct|leuco|leu|leuc|wbc|gb|plaq|plq|plt|na\+?|k\+?|mg|ca(?:[ \t]+(?:total|i[oô]nico|corrigido))?|creatinina|ureia|pcr|crp|trop(?:onina)?|d[íi]-?d[íi]mero|ggt|fa|alp)(?=\s*[:=]|\s+\d))/i
   const trechoUrina=easMatch?bruto.slice(easMatch.index).split(/\r?\n\s*\r?\n/)[0].split(proximoExame)[0].trim():''
   const brutoNumerico=easMatch?bruto.slice(0,easMatch.index)+bruto.slice(easMatch.index+trechoUrina.length):bruto
   const easOriginal=/\b(?:eas|urina\s*(?:tipo\s*)?1|sum[aá]rio\s+de\s+urina)\b/i.exec(original)
@@ -450,6 +455,7 @@ export function parseLabText(text:string):LabValues {
     }
     nome=nome.replace(/\s+/g,' ').replace(/[.\-–—]+$/,'').trim()
     valor=valor.replace(/\s+/g,' ').trim()
+    if(/\b(?:gluconato|carbonato|cloreto|oxalato|citrato|fosfato|sulfato|lactato|acetato)\s+(?:de\s+)?(?:c[aá]lcio|ca)\b/i.test(nome))continue
     if(ehMetodoLaboratorialP6(nome)||metadados.test(nome)||marcaReferenciaLab.test(nome)||demografiaReferenciaLab.test(nome)||faixaReferenciaLab.test(valor)||!/[A-Za-zÀ-ÿ]/.test(nome)||nome.length<3||!valor)continue
     if(!delimitado&&!/[0-9]/.test(valor)&&!qualitativos.test(valor))continue
     const conhecido=LAB_FIELDS.find(([, , alias])=>{alias.lastIndex=0;return alias.test(nome)})
@@ -512,7 +518,3 @@ export function labTrend(current:string,previous?:string):'up'|'down'|'same'|nul
 export function previousLab(history:LabSnapshot[],date:string,key:LabField):string|undefined {
   return [...history].filter(x=>x.date<date&&x.values[key]).sort((a,b)=>b.date.localeCompare(a.date))[0]?.values[key]
 }
-
-
-
-

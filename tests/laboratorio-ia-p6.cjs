@@ -9,7 +9,7 @@ test('extrai o resultado de cada exame; coleta não vira liberação, referênci
  assert.equal(hemo.values.hb,'5,0');assert.equal(hemo.values.leuco,'5.990');assert.equal(hemo.values.plaquetas,'117.000')
  assert.equal(hemo.values.neutrofilos,'90,9% (5.450)');assert.equal(hemo.values.basofilos,'0,0% (0)');assert.equal(hemo.values.observacaoHemograma,'Anisocitose +')
  const valores=Object.assign({},...blocos.filter(b=>b.date).map(b=>b.values))
- for(const [campo,valor]of Object.entries({creat:'1,6',tfg:'63,6',calcio:'1,12',ureia:'229',pcr:'66,78',potassio:'3,60',magnesio:'1,97',dhl:'740',tgo:'68',tgp:'38',tp:'11,2',tpAtividade:'113%',inr:'0,94',ttpa:'29',ttpaRatio:'1,0'}))assert.equal(valores[campo],valor,campo)
+ for(const [campo,valor]of Object.entries({creat:'1,6',tfg:'63,6',calcioIonico:'1,12',ureia:'229',pcr:'66,78',potassio:'3,60',magnesio:'1,97',dhl:'740',tgo:'68',tgp:'38',tp:'11,2',tpAtividade:'113%',inr:'0,94',ttpa:'29',ttpaRatio:'1,0'}))assert.equal(valores[campo],valor,campo)
  assert.ok(blocos.filter(b=>b!==hemo).every(b=>b.date==='2026-12-11'&&b.horaColeta==='19:19'))
  const salvo=JSON.parse(JSON.stringify(salvar(createLeito(),blocos.filter(b=>b.date))))
  assert.ok(blocos.filter(b=>b.date).every(b=>labGasoSalvoP6(salvo,b)))
