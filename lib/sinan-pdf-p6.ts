@@ -1,3 +1,5 @@
+import {alinharDataPdfP6} from './data-documento-pdf-p6'
+import {dataHospitalarP6} from './data-documento-p6'
 import {fonteMultilinhaP6} from './fonte-campo-pdf-p6'
 import {PDFDocument,StandardFonts,rgb,TextAlignment} from 'pdf-lib'
 import {celulasCampoSinanP6,valorCampoSinanP6,type ModeloSinanP6,type CampoSinanP6} from './sinan-p6'
@@ -38,6 +40,7 @@ export async function preencherSinanPdfP6(bytes:Uint8Array,modelo:ModeloSinanP6,
   campo.addToPage(page,{x:f.x,y:page.getHeight()-f.y-f.h,width:f.w,height:f.h,font,borderWidth:0,backgroundColor:undefined,borderColor:undefined,textColor:rgb(0,0,0)})
   campo.setFontSize(Math.max(.5,Math.min(Math.min(10,f.h*.8)*escalaFonte,f.h*(/^\d+$/.test(texto)?1.1:1),f.comb?9*escalaFonte:f.h>=24?fonteMultilinhaP6(texto,font,f.w,f.h,9*escalaFonte):(f.w-3)/Math.max(.01,w))))
   campo.updateAppearances(font)
+  if(dataHospitalarP6(f.key))alinharDataPdfP6(campo,font,modelo.pdf.includes('APAC')?'APAC':'AIH',f.key,Math.min(10,f.h*.8)*escalaFonte)
  }
  doc.setTitle(modelo.titulo||'Ficha de notificação / investigação — SINAN')
  return doc.save()

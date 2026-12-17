@@ -1,4 +1,7 @@
 'use client'
+import {alinharDataPdfP6} from '@/lib/data-documento-pdf-p6'
+import {DataDocumentoP6} from './data-documento-p6'
+import {dataHospitalarP6,lerDataDocumentoP6} from '@/lib/data-documento-p6'
 import {useFonteDocumentoP6} from './fonte-documento-p6'
 import {alinharAcoesDireitaP6} from './form'
 import {ControleZoom} from './controle-zoom'
@@ -263,6 +266,18 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
   }
   const unidadePlantao:Record<string,string>=hospitalPlantao?{hospital:hospitalPlantao.nome,cnes:hospitalPlantao.cnes,executante:hospitalPlantao.nome,cnesExecutante:hospitalPlantao.cnes}:{}
   const valorCampo=(nome:string)=>unidadePlantao[nome]??(Object.prototype.hasOwnProperty.call(valores,nome)?valores[nome]:automaticos[nome]||'')
+  const dataEmBlocos=(nome:string,naImagem=false)=>{
+    const via=modelo==='controlados'?/^(?:DATA|MES|ANO)([1-6])$/.exec(nome)?.[1]:undefined
+    if(via&&!nome.startsWith('DATA'))return null
+    if(!via&&!dataHospitalarP6(nome))return undefined
+    const chaves=via?['DATA'+via,'MES'+via,'ANO'+via]:[nome]
+    const blocos=chaves.map(k=>layout.campos.find(c=>c.nome===k)!)
+    const rotulo=via?'Data da via '+via:tituloCampo(nome,modelo)
+    const valor=chaves.map(valorCampo).join('/')
+    return <DataDocumentoP6 rotulo={rotulo+(naImagem?' no documento':'')} valor={valor} anoCurto={!!via}
+     onChange={v=>{if(!via)alterarCampo(nome,v);else lerDataDocumentoP6(v).partes.forEach((p,i)=>alterarCampo(chaves[i],p))}}
+     folha={naImagem?{modelo,chave:nome,campo:blocos[0],blocos:via?blocos:undefined,escala:escalaDocumento,fonte:(via?11.5:12.5)*escalaFonte}:undefined}/>
+  }
   const leitoSelecionado=(via:number)=>Number(valores['meta:leito:'+via]||leitoOrigem||0)
   const normalizarNome=(nome:string)=>nome.trim().replace(/\s+/g,' ').toLocaleUpperCase('pt-BR')
   const outraIdentificacao=(modelo==='controlados'||modelo==='sumarioAlta')&&(Object.entries(valores).some(([k,v])=>k.startsWith('meta:leito:')&&Number(v)!==leitoOrigem)||config.nomes.some(nome=>valorCampo(nome).trim()&&normalizarNome(valorCampo(nome))!==normalizarNome(nomePaciente)))
@@ -369,6 +384,14 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
           : tamanhoCampo(field,texto,tamanhoBase,textoAtual=>fonte.widthOfTextAtSize(textoAtual,1)))
       }
       form.updateFieldAppearances(fonte)
+      for(const campo of form.getFields()){
+        if(!(campo instanceof PDFTextField))continue
+        const nome=campo.getName()
+        if(modelo==='controlados'&&/^(DATA|MES|ANO)[1-6]$/.test(nome)){
+          campo.setAlignment(TextAlignment.Center)
+          campo.updateAppearances(fonte)
+        }else if(dataHospitalarP6(nome))alinharDataPdfP6(campo,fonte,modelo,nome,tamanhoBase)
+      }
       if(!oficial&&hospitalEscolhido?.cnes==='2337339'){
         const page=pdf.getPages()[0],fonteCabecalho=await pdf.embedFont(modelo==='controlados'?StandardFonts.TimesRoman:StandardFonts.HelveticaBold),altura=page.getHeight()
         for(const c of cabecalhos){
@@ -440,6 +463,8 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
           if (campo.tipo === 'marcacao') return <label key={campo.nome} className="flex items-center gap-2 rounded border px-2 py-2 text-sm">
             <input type="checkbox" checked={valorCampo(campo.nome) === 'sim'} onChange={e => alterarCampo(campo.nome, e.target.checked ? 'sim' : '')} />{tituloCampo(campo.nome, modelo)}
           </label>
+          const data=dataEmBlocos(campo.nome)
+          if(data!==undefined)return data&&<div key={campo.nome} className="min-w-0 text-sm font-semibold">{modelo==='controlados'?'Data':tituloCampo(campo.nome,modelo)}{data}</div>
           const med = campoMedicamento(campo.nome)
           const sugestoesVia=modelo==='controlados'?(pacientesDocumentos.find(p=>p.leito===leitoSelecionado(Number(grupo.slice(4))))?.medicamentos||[]):sugestoes
           const encontrados = catalogoFormulario.filter(nome=>nome.toLocaleLowerCase('pt-BR').includes((buscas[campo.nome]||'').toLocaleLowerCase('pt-BR')))
@@ -481,7 +506,13 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
               return <textarea key={secao.chave} aria-label={secao.titulo+' — texto contínuo'} value={valorSecao(secao)} onChange={e=>onChange('secao:'+secao.chave,e.target.value)} className="rounded-none border border-sky-300/50 bg-transparent text-black focus:bg-sky-100/20 focus:outline-sky-600" style={{position:'absolute',left:x*escalaDocumento,top:inicio*escalaDocumento,width:w*escalaDocumento,height:altura*escalaDocumento,resize:'none',boxSizing:'border-box',overflow:'auto'}} ref={el=>{if(el){el.style.setProperty('font-size',Math.min(12.5,entrelinha*.8)*escalaFonte*escalaDocumento+'px','important');el.style.setProperty('font-family','Arial, sans-serif','important');el.style.setProperty('line-height',entrelinha*escalaDocumento+'px','important');el.style.setProperty('padding','0 2px','important');el.style.setProperty('min-height','0','important');el.style.setProperty('height',altura*escalaDocumento+'px','important')}}}/>
             }
             const base=modelo==='sumarioAlta'?12.5:modelo==='controlados'?11.5:11
+            if(modelo==='controlados'&&/^(DATA|MES|ANO)[1-6]$/.test(campo.nome)){
+              const data=dataEmBlocos(campo.nome,true)
+              return data&&<span key={i} className="contents">{data}</span>
+            }
             const texto=valorNoDocumento(campo.nome)
+            if(dataHospitalarP6(campo.nome))return <DataDocumentoP6 key={i} rotulo={tituloCampo(campo.nome,modelo)+' no documento'} valor={texto} onChange={v=>alterarCampo(campo.nome,v)}
+             folha={{modelo,chave:campo.nome,campo,escala:escalaDocumento,fonte:(modelo==='sumarioAlta'?12.5:11)*escalaFonte}}/>
             const larguraTexto=medirTexto(texto)
             let pontos=Math.max(5,Math.min(base,campo.h*.8,larguraTexto?(campo.w-6)/larguraTexto:base))
             if(campo.multilinha&&fonteRef.current)try{pontos=tamanhoMultilinha(texto,fonteRef.current,{width:campo.w,height:campo.h},base)}catch{pontos=5}

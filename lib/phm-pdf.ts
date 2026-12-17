@@ -1,3 +1,5 @@
+import {alinharDataPdfP6} from './data-documento-pdf-p6'
+import {dataPhmP6} from './data-documento-p6'
 import {fonteMultilinhaP6} from './fonte-campo-pdf-p6'
 import {PDFDocument,rgb} from 'pdf-lib'
 import fontkit from '@pdf-lib/fontkit'
@@ -21,6 +23,7 @@ export async function gerarPdfPhm(base:Uint8Array,campos:Record<string,string>,f
   const preferida=Math.min(f.size*escalaFonte,Math.max(f.size,f.h*.85))
   const size=f.multi?fonteMultilinhaP6(texto,font,f.w,f.h,preferida):Math.min(preferida,(f.w-2)/Math.max(1,font.widthOfTextAtSize(texto,1)))
   campo.setFontSize(Math.max(3,size));campo.updateAppearances(font)
+  if(dataPhmP6(f.key))alinharDataPdfP6(campo,font,'phm',f.key,f.size*escalaFonte)
  }
  for(const m of MARCAS_PHM){const c=form.createCheckBox(m.key);c.addToPage(pdf.getPage(0),{x:m.x+1.5,y:595-m.y-m.h+1.5,width:m.w-3,height:m.h-3,borderWidth:0,borderColor:undefined,backgroundColor:undefined,textColor:rgb(0,0,0)});if(campos[m.key]==='sim')c.check();else c.uncheck()}
  pdf.setTitle('PHM - Solicitação de procedimentos e produtos hemoterápicos');pdf.setAuthor('');pdf.setSubject('Modelo original HPSM - duas páginas A4 paisagem')

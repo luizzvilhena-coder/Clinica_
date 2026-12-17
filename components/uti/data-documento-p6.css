@@ -1,0 +1,23 @@
+@layer p6-interface {
+ html body [data-p6-fonte-documento] .p6-data-blocos{
+  display:flex!important;align-items:center;gap:.3rem;width:100%;max-width:18rem;min-width:0;margin-block-start:.2rem;
+ }
+ html body [data-p6-fonte-documento] .p6-data-blocos>input {
+  box-sizing:border-box!important;flex:1 1 0!important;min-width:0!important;width:0!important;max-width:none!important;
+  text-align:center!important;padding-inline:1px!important;margin:0!important;border:1px solid var(--border)!important;
+  color:var(--foreground)!important;background:var(--background)!important;border-radius:.375rem!important;font-variant-numeric:tabular-nums;
+ }
+ html body [data-p6-fonte-documento] .p6-data-blocos>input:nth-child(3){flex-grow:1.85!important}
+ html body [data-p6-fonte-documento] .p6-data-calendario{flex:none;position:relative;display:grid;place-items:center;width:1.8rem;height:2.2rem;color:var(--primary)}
+ html body [data-p6-fonte-documento] .p6-data-calendario input{position:absolute!important;inset:0!important;opacity:0;cursor:pointer;width:100%!important;min-width:0!important;height:100%!important;padding:0!important}
+ html body [data-p6-fonte-documento] .p6-data-calendario:focus-within{outline:2px solid var(--primary)}
+ .p6-data-folha{display:contents!important}
+ html body [data-p6-fonte-documento][style] .p6-data-folha>:is(input,span){
+  position:absolute!important;box-sizing:border-box!important;min-width:0!important;min-height:0!important;max-height:none!important;
+  border:0!important;margin:0!important;padding:0!important;border-radius:0!important;font-family:Arial,sans-serif!important;
+  font-weight:400!important;line-height:1!important;color:#000!important;text-align:center!important;letter-spacing:0!important;
+ }
+ html body [data-p6-fonte-documento] .p6-data-folha>input{background:#dbeafe!important;box-shadow:inset 0 0 0 .5px #93c5fd!important}
+ html body [data-p6-fonte-documento] .p6-data-folha>span{display:flex!important;align-items:center;justify-content:center;pointer-events:none}
+ html body [data-p6-fonte-documento] :is(.p6-data-folha,.p6-data-blocos)>input[aria-invalid=true]{outline:2px solid #dc2626!important}
+}

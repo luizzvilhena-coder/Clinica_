@@ -4,6 +4,7 @@ const assert = require('node:assert/strict')
 const ts = require('typescript')
 const pdfLib = require('pdf-lib')
 
+const carregar = require('./helpers/carregar-ts.cjs')()
 const repo = path.resolve(__dirname, '..')
 const pastaModelos = process.env.PDF_FORMULARIOS_DIR || path.join(repo, 'public/formularios')
 const arquivo = process.env.FORMULARIO_FONTE || path.join(repo, 'components/uti/formularios-hospitalares-p6.tsx')
@@ -23,7 +24,7 @@ function montar(props, resultados) {
   const aba = { location: {}, close: () => { resultados.fechou = true } }
   const contexto = {
     module, exports: module.exports,
-    require: name => name === './fonte-documento-p6' ? {useFonteDocumentoP6:()=>({escalaFonte:1,controleFonte:null})} : name === 'react' ? react : name === 'pdf-lib' ? pdfLib :
+    require: name => name.startsWith('@/lib/data-documento-') ? carregar(name.slice(2)) : name === './fonte-documento-p6' ? {useFonteDocumentoP6:()=>({escalaFonte:1,controleFonte:null})} : name === 'react' ? react : name === 'pdf-lib' ? pdfLib :
       { lerLocalPlantao:()=>'',hospitalDocumento:()=>({cnes:'2694778'}),HOSPITAIS_DOCUMENTOS:[{cnes:'2694778',nome:'TESTE'}], LAYOUTS: Object.fromEntries(['antimicrobiano','controlados','sumarioAlta'].map(m=>[m,{largura:842,altura:1191}])) },
     fetch: async url => ({ ok: true, arrayBuffer: async () => fs.readFileSync(path.join(pastaModelos, path.basename(url))) }),
     localStorage:{getItem:()=>null},sessionStorage:{getItem:()=>null},

@@ -1,4 +1,5 @@
 'use client'
+import {DataDocumentoP6} from './data-documento-p6'
 import {useFonteDocumentoP6} from './fonte-documento-p6'
 import {DocumentoLivreImagemP6} from './documento-livre-imagem-p6'
 import {useState} from 'react'
@@ -80,7 +81,7 @@ export function LaudoMedicoP6({s,update,confirmarSalvamento,hoje,hospital,profis
   <label className="block text-sm font-semibold">Hospital do cabeçalho<select className={input} value={cnes} disabled={somenteLeitura} onChange={e=>{setCnes(e.target.value);atualizar({hospitalCnes:e.target.value})}}><option value="" disabled>Selecione</option>{HOSPITAIS_DOCUMENTOS.map(h=><option key={h.cnes} value={h.cnes}>{h.rotulo}</option>)}</select></label>
   <details open className="p6-documento-modo"><summary>Preencher por campos</summary><div className="grid gap-3 sm:grid-cols-2">
    <label className="text-sm font-semibold">Nome do paciente<input className={input} value={paciente} readOnly={somenteLeitura} onChange={e=>{setPaciente(e.target.value);atualizar({paciente:e.target.value})}}/></label>
-   <label className="text-sm font-semibold">Data<input type="date" className={input} value={data} disabled={somenteLeitura} onChange={e=>{setData(e.target.value);atualizar({data:e.target.value})}}/></label>
+   <label className="text-sm font-semibold">Data<DataDocumentoP6 rotulo="Data" formato="iso" valor={data} somenteLeitura={somenteLeitura} onChange={v=>{setData(v);atualizar({data:v})}}/></label>
   </div>
   <label className="block text-sm font-semibold">Texto do laudo médico<textarea className={input+' min-h-72 resize-y leading-relaxed'} value={texto} readOnly={somenteLeitura} onChange={e=>{setTexto(e.target.value);atualizar({texto:e.target.value})}} placeholder="Digite o laudo médico. Este texto será impresso em uma via no A4."/></label>
   </details><DocumentoLivreImagemP6 escalaFonte={escalaFonte} titulo="Laudo médico" hospital={hospitalEscolhido?.nome||''} paciente={paciente} data={data} texto={texto} profissional={profissional} somenteLeitura={somenteLeitura} onPaciente={v=>{setPaciente(v);atualizar({paciente:v})}} onData={v=>{setData(v);atualizar({data:v})}} onTexto={v=>{setTexto(v);atualizar({texto:v})}}/>
@@ -91,4 +92,3 @@ export function LaudoMedicoP6({s,update,confirmarSalvamento,hoje,hospital,profis
   {aviso&&<p role="status" className="text-sm">{aviso}</p>}
  </section>
 }
-

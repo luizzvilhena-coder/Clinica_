@@ -1,3 +1,4 @@
+import {alinharDataPdfP6} from './data-documento-pdf-p6'
 import {layoutCampoHemopaP6} from './hemopa-fonte-p6'
 import {PDFDocument,StandardFonts,rgb,drawText,drawLine,degrees,PDFName,PDFDict} from 'pdf-lib'
 import {HEMOPA_MODELO,HEMOPA_CAMPOS,HEMOPA_MARCAS,dataCampoHemopa,formatarDataHemopa,subcamposHemopaP6} from './hemopa-rev3'
@@ -59,7 +60,8 @@ export async function gerarHemopaPdf(campos:Record<string,string>,modelo?:Uint8A
   campo.setText(sub.valor);if(sub.multi)campo.enableMultiline()
   campo.addToPage(page,{x:sub.x,y:page.getHeight()-sub.y-sub.h,width:sub.w,height:sub.h,borderWidth:0,borderColor:undefined,backgroundColor:undefined,font:regular,textColor:rgb(0,0,0)})
   campo.setFontSize(layout.size)
-  campo.updateAppearances(regular,()=>layout.linhas.flatMap((linha,i)=>drawText(regular.encodeText(linha),{x:1,y:sub.h-layout.baseline-i*layout.entrelinhas,font:regular.name,size:layout.size,color:rgb(0,0,0),rotate:degrees(0),xSkew:degrees(0),ySkew:degrees(0)})))
+  campo.updateAppearances(regular,()=>layout.linhas.flatMap((linha,i)=>drawText(regular.encodeText(linha),{x:f.partes?(sub.w-regular.widthOfTextAtSize(linha,layout.size))/2:1,y:sub.h-layout.baseline-i*layout.entrelinhas,font:regular.name,size:layout.size,color:rgb(0,0,0),rotate:degrees(0),xSkew:degrees(0),ySkew:degrees(0)})))
+  if(!f.partes&&dataCampoHemopa(f.key))alinharDataPdfP6(campo,regular,'hemopa',f.key,Math.min(10,f.h*.8)*escalaFonte)
  }
  const exclusivos=new Map<string,ReturnType<typeof form.createRadioGroup>>()
  const aparenciaMarca=()=>({normal:{on:[...drawLine({start:{x:.5,y:.5},end:{x:3.5,y:4.5},thickness:.6,color:rgb(0,0,0)}),...drawLine({start:{x:.5,y:4.5},end:{x:3.5,y:.5},thickness:.6,color:rgb(0,0,0)})],off:[]}})
@@ -74,4 +76,3 @@ export async function gerarHemopaPdf(campos:Record<string,string>,modelo?:Uint8A
  pdf.setAuthor('')
  return pdf.save({updateFieldAppearances:false})
 }
-

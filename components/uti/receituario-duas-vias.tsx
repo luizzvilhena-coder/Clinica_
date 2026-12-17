@@ -1,4 +1,5 @@
 'use client'
+import {DataDocumentoP6} from './data-documento-p6'
 import {useFonteDocumentoP6} from './fonte-documento-p6'
 import {alinharAcoesDireitaP6} from './form'
 import {DocumentoLivreImagemP6} from './documento-livre-imagem-p6'
@@ -27,7 +28,7 @@ export function ReceituarioDuasVias({s,update,hoje,hospital,profissional}:Props)
  }
  return <section {...atributosFonte} className="mt-3 rounded-lg border border-blue-400 bg-white">
   {controleFonte}<div className="flex items-center gap-2 px-3 py-3 font-semibold"><FileText className="size-4 text-blue-700"/>RECEITUÁRIO EM DUAS VIAS — A4 HORIZONTAL</div><div className="space-y-3 p-3">
- <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><label className="text-sm font-semibold">Hospital do cabeçalho<select className={input} value={cnes} disabled={visualizacao} onChange={e=>{setCnes(e.target.value);rascunho({hospitalCnes:e.target.value})}}><option value="" disabled>Selecione</option>{HOSPITAIS_DOCUMENTOS.map(h=><option key={h.cnes} value={h.cnes}>{h.rotulo}</option>)}</select></label><label className="text-sm font-semibold">Data do receituário<input className={input} type="date" value={data} disabled={visualizacao} onChange={e=>{setData(e.target.value);rascunho({data:e.target.value})}}/></label></div>
+ <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><label className="text-sm font-semibold">Hospital do cabeçalho<select className={input} value={cnes} disabled={visualizacao} onChange={e=>{setCnes(e.target.value);rascunho({hospitalCnes:e.target.value})}}><option value="" disabled>Selecione</option>{HOSPITAIS_DOCUMENTOS.map(h=><option key={h.cnes} value={h.cnes}>{h.rotulo}</option>)}</select></label><label className="text-sm font-semibold">Data do receituário<DataDocumentoP6 rotulo="Data" formato="iso" valor={data} somenteLeitura={visualizacao} onChange={v=>{setData(v);rascunho({data:v})}}/></label></div>
  <details open className="p6-documento-modo"><summary>Preencher por campos</summary><label className="block text-sm font-semibold">Paciente<input className={input} value={paciente} readOnly={visualizacao} onChange={e=>{setPaciente(e.target.value);rascunho({paciente:e.target.value})}}/></label>
  <label className="block text-sm font-semibold">Prescrição para casa<textarea className={input+' min-h-64 leading-relaxed'} readOnly={visualizacao} value={texto} onChange={e=>{setTexto(e.target.value);rascunho({texto:e.target.value})}} placeholder="Digite ou cole a prescrição que será impressa nas duas vias."/></label>
  </details><DocumentoLivreImagemP6 escalaFonte={escalaFonte} titulo="Receituário" hospital={HOSPITAIS_DOCUMENTOS.find(h=>h.cnes===cnes)?.nome||''} paciente={paciente} data={data} texto={texto} profissional={[nomeMedico,crmNumero&&'CRM '+crmUf+' '+crmNumero].filter(Boolean).join(' — ')} duasVias somenteLeitura={visualizacao} onPaciente={v=>{setPaciente(v);rascunho({paciente:v})}} onData={v=>{setData(v);rascunho({data:v})}} onTexto={v=>{setTexto(v);rascunho({texto:v})}}/>
@@ -37,4 +38,3 @@ export function ReceituarioDuasVias({s,update,hoje,hospital,profissional}:Props)
  <details onToggle={e=>{if(e.target===e.currentTarget&&e.currentTarget.open)void carregarHistorico()}}><summary className="flex cursor-pointer items-center gap-2"><Clock className="size-4"/>Histórico de receituários</summary><div className="space-y-2 p-2">{historico.length?historico.map(r=><a key={r.id} href={'/api/receituario?pdf='+encodeURIComponent(r.id)+'&fonte='+Math.round(100*escalaFonte)} target="_blank" rel="noopener" className="block rounded border border-blue-300 p-2 text-sm">{r.data.split('-').reverse().join('/')} · {r.autor?.nomeCompleto} · CRM {r.autor?.crmUf} {r.autor?.crmNumero}</a>):<p className="text-sm">Nenhum receituário emitido para este paciente.</p>}</div></details>
  </div></section>
 }
-

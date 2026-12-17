@@ -1,6 +1,8 @@
+import {alinharDataPdfP6} from './data-documento-pdf-p6'
+import {dataAdicionalP6} from './data-documento-p6'
 import {fonteFichaP6} from './fonte-ficha-p6'
 import {fonteMultilinhaP6} from './fonte-campo-pdf-p6'
-import {PDFDocument,StandardFonts} from 'pdf-lib'
+import {PDFDocument,StandardFonts,TextAlignment} from 'pdf-lib'
 import modelos from './documentos-adicionados-p6.json'
 import {KABIVEN_1026,campoFixoKabivenP6,fichaKabivenP6} from './kabiven-1026-p6'
 import {resumoFichaNptP6} from './resumo-ficha-npt-p6'
@@ -24,6 +26,7 @@ export async function preencherDocumentoAdicionadoP6(bytes:Uint8Array,id:keyof t
   if(f.kind==='text'){
    const text=field as import('pdf-lib').PDFTextField
    text.setText(v)
+   if(/^data(Dia|Mes|Ano)$/.test(f.name))text.setAlignment(TextAlignment.Center)
    if(f.h>=24)text.enableMultiline()
    const base=fonteFichaP6(f.h,escalaFonte,kabiven&&f.name==='referenciaPadrao'?8.5:10)
    const size=f.h>=24?fonteMultilinhaP6(v,font,f.w,f.h,base):Math.min(base,f.h*(/^[0-9.,]+$/.test(v)?1.2:1),(f.w-3)/Math.max(.1,font.widthOfTextAtSize(v||' ',1)))
@@ -45,5 +48,8 @@ export async function preencherDocumentoAdicionadoP6(bytes:Uint8Array,id:keyof t
   if(kabiven&&campoFixoKabivenP6(f.name))field.enableReadOnly()
  }
  form.updateFieldAppearances(font)
+ for(const f of modelos[id].fields)if(dataAdicionalP6(f.name)){
+  alinharDataPdfP6(form.getTextField(f.name),font,id,f.name,fonteFichaP6(f.h,escalaFonte),f,pdf.getPage(f.page).getHeight())
+ }
  return pdf.save()
 }

@@ -1,4 +1,6 @@
 'use client'
+import {DataDocumentoP6} from './data-documento-p6'
+import {dataPhmP6} from '@/lib/data-documento-p6'
 import {useFonteDocumentoP6} from './fonte-documento-p6'
 import {ExamesDocumentosP6} from './exames-documentos-p6'
 import {useEffect,useState} from 'react'
@@ -60,7 +62,7 @@ export function PhmDocumento({s,numero,hoje,profissional,update,onClose,dadosBas
   <div className="mt-3 grid min-w-0 gap-3 grid-cols-1">
    <details open className="p6-documento-modo"><summary>Preencher por campos</summary><div className="min-w-0">
     <details open className="rounded-md border bg-background p-2"><summary className="cursor-pointer text-sm font-semibold">Dados do pedido</summary><div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-     {lista.map(f=><label key={f.key} className={'flex min-w-0 flex-col gap-1 text-sm font-semibold '+(f.multi?'sm:col-span-2':'')}>{f.label}{f.multi?<textarea className="rounded-md border bg-background px-2 py-2 text-base" rows={3} value={campos[f.key]||''} onChange={e=>alterar(f.key,e.target.value)}/>:<input className="w-full min-w-0 rounded-md border bg-background px-2 py-2 text-base" value={campos[f.key]||''} onChange={e=>alterar(f.key,e.target.value)}/>}</label>)}
+     {lista.map(f=><label key={f.key} className={'flex min-w-0 flex-col gap-1 text-sm font-semibold '+(f.multi?'sm:col-span-2':'')}>{f.label}{dataPhmP6(f.key)?<DataDocumentoP6 rotulo={f.label} valor={campos[f.key]||''} onChange={v=>alterar(f.key,v)}/>:f.multi?<textarea className="rounded-md border bg-background px-2 py-2 text-base" rows={3} value={campos[f.key]||''} onChange={e=>alterar(f.key,e.target.value)}/>:<input className="w-full min-w-0 rounded-md border bg-background px-2 py-2 text-base" value={campos[f.key]||''} onChange={e=>alterar(f.key,e.target.value)}/>}</label>)}
     </div></details>
     <details className="mt-2 rounded-md border bg-background p-2"><summary className="cursor-pointer text-sm font-semibold">Marcações do pedido</summary><div className="mt-2 grid gap-2 text-sm">{MARCAS_PHM.map(m=><label key={m.key} className="flex items-center gap-2"><input type="checkbox" checked={campos[m.key]==='sim'} onChange={e=>alterar(m.key,e.target.checked?'sim':'')}/>{m.label}</label>)}</div></details>
    </div></details>
@@ -72,6 +74,7 @@ export function PhmDocumento({s,numero,hoje,profissional,update,onClose,dadosBas
       <img src={'/modelos/phm-original-'+(pagina+1)+'.png'} alt={'PHM — modelo original, página '+(pagina+1)} draggable={false} className="pointer-events-none absolute inset-0 h-full w-full select-none"/>
       {CAMPOS_PHM.filter(f=>f.page===pagina).map(f=>{
        const Controle=f.multi?'textarea':'input',texto=campos[f.key]||'',pontos=tamanhoCampo(f,texto)*escalaFonte
+       if(dataPhmP6(f.key))return <DataDocumentoP6 key={f.key} rotulo={f.label+' no documento'} valor={texto} onChange={v=>alterar(f.key,v)} folha={{modelo:'phm',chave:f.key,campo:f,escala,fonte:f.size*escalaFonte}}/>
        return <Controle key={f.key+'_'+f.page} aria-label={f.label+' no documento'} title={f.label} value={texto} onChange={e=>alterar(f.key,e.target.value)} className="p6-phm-campo" ref={(el:HTMLInputElement|HTMLTextAreaElement|null)=>{if(el)for(const [k,v] of Object.entries({left:f.x*escala+'px',top:f.y*escala+'px',width:f.w*escala+'px',height:f.h*escala+'px','font-family':fonteCampo(f.font),'font-size':pontos*escala+'px','font-weight':f.font.endsWith('-bold')?'700':'400',color:'#'+f.color.toString(16).padStart(6,'0'),padding:'0 '+escala+'px','min-height':'0','min-width':'0','max-height':'none','max-width':'none','box-sizing':'border-box','line-height':f.multi?'1.2':'1','border-radius':'0',margin:'0',resize:'none',overflow:'hidden'}))el.style.setProperty(k,v,'important')}}/>
       })}
       {pagina===0&&MARCAS_PHM.map(m=><input key={m.key} type="checkbox" aria-label={m.label+' no documento'} title={m.label} checked={campos[m.key]==='sim'} onChange={e=>alterar(m.key,e.target.checked?'sim':'')} className="p6-phm-marcacao" ref={el=>{if(el)for(const [k,v] of Object.entries({left:(m.x+1.5)*escala+'px',top:(m.y+1.5)*escala+'px',width:(m.w-3)*escala+'px',height:(m.h-3)*escala+'px','min-height':'0','min-width':'0','max-height':'none','max-width':'none','box-sizing':'border-box',padding:'0',margin:'0'}))el.style.setProperty(k,v,'important')}}/>)}

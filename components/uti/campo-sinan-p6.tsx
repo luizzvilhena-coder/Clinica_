@@ -1,11 +1,13 @@
 'use client'
+import {DataDocumentoP6} from './data-documento-p6'
+import {dataHospitalarP6,dataColadaP6} from '@/lib/data-documento-p6'
 import {Fragment,useRef} from 'react'
-import {celulasCampoSinanP6,editarCelulaSinanP6,valorCampoSinanP6,type CampoSinanP6,type ModeloSinanP6} from '@/lib/sinan-p6'
+import {dataSinanP6,celulasCampoSinanP6,editarCelulaSinanP6,valorCampoSinanP6,type CampoSinanP6,type ModeloSinanP6} from '@/lib/sinan-p6'
 
-type Props={escalaFonte?:number;campo:CampoSinanP6;valor:string;onChange:(v:string)=>void;onBlur:()=>void;pagina?:ModeloSinanP6['pages'][number];onSelect?:()=>void}
+type Props={modelo?:string;escalaFonte?:number;campo:CampoSinanP6;valor:string;onChange:(v:string)=>void;onBlur:()=>void;pagina?:ModeloSinanP6['pages'][number];onSelect?:()=>void}
 
 /** The form list and the original page edit the same individual digits. */
-export function CampoSinanP6Editor({escalaFonte=1,campo:f,valor,onChange,onBlur,pagina,onSelect}:Props){
+export function CampoSinanP6Editor({modelo="",escalaFonte=1,campo:f,valor,onChange,onBlur,pagina,onSelect}:Props){
  const refs=useRef<(HTMLInputElement|null)[]>([]),cells=celulasCampoSinanP6(f),texto=valorCampoSinanP6(f,valor)
  const focar=(i:number)=>{refs.current[i]?.focus();refs.current[i]?.select()}
  const aplicar=(el:HTMLInputElement|HTMLButtonElement|null,c:{x:number;y:number;w:number;h:number},centrado=false)=>{
@@ -16,12 +18,19 @@ export function CampoSinanP6Editor({escalaFonte=1,campo:f,valor,onChange,onBlur,
  }
  const comum='min-w-0 rounded-md border bg-background text-foreground'
  if(f.mark)return <button type="button" role="checkbox" aria-label={f.label+(pagina?' na imagem':'')} aria-checked={texto==='X'} title={f.label} onClick={e=>{e.stopPropagation();onSelect?.();onChange(texto==='X'?'':'X');onBlur()}} className={pagina?'absolute min-w-0 text-black':comum+' h-8 w-8 p-0 text-center'} ref={el=>aplicar(el,f,true)}>{texto==='X'?'X':''}</button>
+ if((!pagina&&dataSinanP6(f))||(!cells.length&&dataHospitalarP6(f.key))){
+  return <DataDocumentoP6 rotulo={f.label+(pagina?' na imagem':'')} valor={valor} formato={cells.length?'digitos':'br'}
+   onChange={onChange} onSelect={onSelect} onBlur={onBlur}
+   folha={pagina?{modelo,chave:f.key,campo:f,pagina,fonte:Math.min(10,f.h*.8)*escalaFonte}:undefined}/>
+ }
  if(!cells.length){
   const input=<input aria-label={f.label+(pagina?' na imagem':'')} title={f.label} inputMode={f.numeric?'numeric':'text'} value={texto.replace(/_/g,' ')} maxLength={f.maxLength} onClick={e=>{e.stopPropagation();onSelect?.()}} onChange={e=>onChange(e.target.value)} onBlur={onBlur} className={pagina?'absolute min-w-0 text-black':comum+(f.square?' w-12 px-1 py-2 text-center':' w-full px-2 py-2 text-sm')} ref={el=>aplicar(el,f,!!f.square)}/>
   if(pagina||!f.square)return input
   return <span className="flex flex-wrap items-center gap-2">{input}<button type="button" className="rounded-md border px-2 py-2 text-xs font-semibold" aria-label={'Marcar X: '+f.label} aria-pressed={texto==='X'} onClick={()=>{onChange(texto==='X'?'':'X');onBlur()}}>Marcar X</button><span className="text-xs font-normal text-muted-foreground">Ou digite o código indicado na ficha.</span></span>
  }
  const editar=(i:number,entrada:string,el:HTMLInputElement)=>{
+  const data=dataSinanP6(f)&&dataColadaP6(entrada)
+  if(data){el.setCustomValidity('');onChange(data.join(''));focar(cells.length-1);return}
   const novo=valorCampoSinanP6(f,entrada)
   if(novo.length>cells.length-i){el.setCustomValidity('Este campo tem '+cells.length+' quadrinhos. Confira o número informado.');el.reportValidity();return}
   el.setCustomValidity('');onChange(editarCelulaSinanP6(f,valor,i,novo));if(novo)focar(Math.min(cells.length-1,i+novo.length))

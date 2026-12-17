@@ -1,8 +1,9 @@
 'use client'
+import {DataDocumentoP6} from './data-documento-p6'
 import {useFonteDocumentoP6} from './fonte-documento-p6'
 import {ExamesDocumentosP6} from './exames-documentos-p6'
 import {useState,useRef,useEffect,useId} from 'react'
-import {HEMOPA_W,HEMOPA_H,HEMOPA_IMAGENS,HEMOPA_CAMPOS,HEMOPA_MARCAS,alterarMarcaHemopa,subcamposHemopaP6,type CampoHemopa} from '@/lib/hemopa-rev3'
+import {HEMOPA_W,HEMOPA_H,HEMOPA_IMAGENS,HEMOPA_CAMPOS,HEMOPA_MARCAS,alterarMarcaHemopa,dataCampoHemopa,type CampoHemopa} from '@/lib/hemopa-rev3'
 import {camposHemopaP6,chaveHemopa,gerarHemopaPdf,identificacaoPendenteHemopaP6,avisosCamposHemopaP6,carregarMedidorHemopaP6} from '@/lib/hemopa-rev3-pdf'
 import type {LeitoState} from '@/lib/uti'
 import {layoutCampoHemopaP6} from '@/lib/hemopa-fonte-p6'
@@ -65,7 +66,7 @@ export function HemopaRev3Documento({s,numero,setor='',hoje,profissional,hospita
  <ExamesDocumentosP6 s={s} campos={['hb','ht','plaquetas','tp','ttpa']}/>
  <details open className="p6-documento-modo"><summary>Preencher por campos</summary>
  {grupos.map((grupo,i)=><details key={grupo} open={i===0} className="w-full rounded border p-2"><summary className="cursor-pointer font-semibold">{grupo}</summary><div className="mt-2 grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
- {HEMOPA_CAMPOS.filter(f=>f.grupo===grupo).map(f=><label key={f.key} className={'min-w-0 text-sm font-semibold '+(['nome','mae','diagnostico','justificativa','hospital','medico','medicoTermo','medicoIncompativel'].includes(f.key)?'sm:col-span-2':'')}>{f.label}{f.multi?<textarea aria-label={f.label} rows={2} className={input} value={campos[f.key]||''} onChange={e=>alterar(f.key,e.target.value)}/>:<input aria-label={f.label} className={input} value={campos[f.key]||''} onChange={e=>alterar(f.key,e.target.value)}/>}</label>)}
+ {HEMOPA_CAMPOS.filter(f=>f.grupo===grupo).map(f=><label key={f.key} className={'min-w-0 text-sm font-semibold '+(['nome','mae','diagnostico','justificativa','hospital','medico','medicoTermo','medicoIncompativel'].includes(f.key)?'sm:col-span-2':'')}>{f.label}{dataCampoHemopa(f.key)?<DataDocumentoP6 rotulo={f.label} valor={campos[f.key]||''} onChange={v=>alterar(f.key,v)}/>:f.multi?<textarea aria-label={f.label} rows={2} className={input} value={campos[f.key]||''} onChange={e=>alterar(f.key,e.target.value)}/>:<input aria-label={f.label} className={input} value={campos[f.key]||''} onChange={e=>alterar(f.key,e.target.value)}/>}</label>)}
  {HEMOPA_MARCAS.filter(m=>m.grupo===grupo).map(m=><label key={m.key} className="flex min-w-0 items-start gap-2 text-sm"><input type="checkbox" checked={campos[m.key]==='sim'} onChange={e=>marcar(m.key,e.target.checked)}/>{m.label}</label>)}
  </div></details>)}
  </details><details className="p6-documento-modo"><summary>Preencher na imagem</summary>
@@ -73,10 +74,10 @@ export function HemopaRev3Documento({s,numero,setor='',hoje,profissional,hospita
  <div ref={viewport} className="mx-auto w-full max-w-[760px] max-h-[80vh] overflow-auto rounded border bg-muted p-2">
  <div className="relative bg-white text-black" style={{width:HEMOPA_W*escala,height:HEMOPA_H*escala}}>
  <img src={HEMOPA_IMAGENS[pagina]} alt={'Impresso original — página '+(pagina+1)} draggable={false} className="pointer-events-none absolute inset-0 size-full"/>
- {medir&&HEMOPA_CAMPOS.filter(f=>f.page===pagina).flatMap(f=>subcamposHemopaP6(f,campos[f.key]||'').map(sub=><CampoNaImagem escalaFonte={escalaFonte} key={sub.key} campo={sub} valor={sub.valor} escala={escala} medir={medir} onChange={valor=>{
-  if(!f.partes){alterar(f.key,valor);return}
-  const partes=(campos[f.key]||'').split('/'),indice=Number(sub.key.split('__')[1]);while(partes.length<3)partes.push('');partes[indice]=valor;alterar(f.key,partes.join('/'))
- }}/>))}
+ {medir&&HEMOPA_CAMPOS.filter(f=>f.page===pagina).map(f=>dataCampoHemopa(f.key)?
+  <DataDocumentoP6 key={f.key} rotulo={f.label+' no formulário'} valor={campos[f.key]||''} onChange={v=>alterar(f.key,v)}
+   folha={{modelo:'hemopa',chave:f.key,campo:f,escala,fonte:Math.min(10,f.h*.8)*escalaFonte,blocos:f.partes?.map(p=>({...f,...p}))}}/>
+  :<CampoNaImagem escalaFonte={escalaFonte} key={f.key} campo={f} valor={campos[f.key]||''} escala={escala} medir={medir} onChange={v=>alterar(f.key,v)}/>)}
  {HEMOPA_MARCAS.filter(m=>m.page===pagina).map(m=><button key={m.key} type="button" aria-label={m.label+' no formulário'} aria-pressed={campos[m.key]==='sim'} title={m.label} onClick={()=>marcar(m.key,campos[m.key]!=='sim')} className="absolute" ref={el=>{if(el)for(const [k,v] of Object.entries({left:m.x*escala+'px',top:m.y*escala+'px',width:4*escala+'px',height:5*escala+'px','font-size':6*escala+'px','min-height':'0','min-width':'0',padding:'0',margin:'0',border:'0',background:'transparent',color:'#000','line-height':'1','font-weight':'400'}))el.style.setProperty(k,v,'important')}}>{campos[m.key]==='sim'?'X':''}</button>)}
  </div></div></details>
  {identificacaoPendente.length>0&&<p id={identificacaoAvisoId} role="status" className="rounded border border-amber-500 bg-amber-50 p-2 text-sm text-amber-950"><strong>Identificação pendente: {identificacaoPendente.join(' e ')}.</strong> Preencha e confira antes de usar o PDF. O sexo deve ser confirmado nesta ficha; o valor inicial do prontuário não é copiado. Se a identificação não estiver disponível, siga o protocolo do serviço.</p>}

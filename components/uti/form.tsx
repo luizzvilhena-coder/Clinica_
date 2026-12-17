@@ -329,7 +329,7 @@ export function Alert({
   )
 }
 
-export function AutoCompleteInput({ value, onChange, options, placeholder, ariaLabel, inlineSuggestions=false, autoFocus=false, confirmarAoPausar=true, sugestoesIniciais=[] }: { confirmarAoPausar?:boolean; value:string; onChange:(v:string)=>void; options:readonly string[]; placeholder?:string; ariaLabel?:string; inlineSuggestions?:boolean; autoFocus?:boolean; sugestoesIniciais?:readonly string[] }) {
+export function AutoCompleteInput({ value, onChange, options, placeholder, ariaLabel, inlineSuggestions=false, autoFocus=false, confirmarAoPausar=true, atualizarAoDigitar=false, sugestoesIniciais=[] }: { confirmarAoPausar?:boolean; atualizarAoDigitar?:boolean; value:string; onChange:(v:string)=>void; options:readonly string[]; placeholder?:string; ariaLabel?:string; inlineSuggestions?:boolean; autoFocus?:boolean; sugestoesIniciais?:readonly string[] }) {
   const campo=useCampoTextoFluido(value,onChange,confirmarAoPausar)
   const [focused,setFocused]=useState(false)
   const [selected,setSelected]=useState('')
@@ -356,7 +356,7 @@ export function AutoCompleteInput({ value, onChange, options, placeholder, ariaL
         campo.confirmar()
         setTimeout(()=>setFocused(false),120)
       }}
-      onChange={e=>{setSelected('');setActiveIndex(0);campo.digitar(e.target.value)}}
+      onChange={e=>{setSelected('');setActiveIndex(0);campo.digitar(e.target.value);if(atualizarAoDigitar)campo.confirmar()}}
       onKeyDown={e=>{
         if(e.key==='Enter'){
           // Enter confirma a sugestão ativa e nunca envia o formulário nem

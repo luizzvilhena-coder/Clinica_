@@ -243,7 +243,6 @@ html[data-p6-dispositivo="tablet"] [data-p6-janela-resumo="true"] .p6-janela-aco
  .p6-resumo-popup .p6-laboratorio-cabecalho{display:flex!important;gap:.2em .5em}
  .p6-resumo-popup .p6-laboratorio-cabecalho>b{order:0}
  .p6-resumo-popup [data-p6-resumo-data="laboratorio"]{order:1;white-space:nowrap}
- .p6-resumo-popup .p6-laboratorio-comparativo{order:2;flex-basis:100%}
 }
 
 .p6-renal-cabecalho{display:block!important}
@@ -322,7 +321,26 @@ html body .p6-bundle-resumo-papel .p6-bundle-secao-cabecalho .p6-bundle-titulo-f
 .p6-resumo-popup .p6-sinal-valor>.p6-sinal-extremos{display:inline-flex;flex-wrap:wrap;gap:.4em;margin:0}
 .p6-resumo-popup .p6-sinal-min{color:#b91c1c!important}
 .p6-resumo-popup .p6-sinal-max{color:#15803d!important}
-.p6-resumo-popup .p6-resumo-labs{display:inline!important}
+html body .p6-resumo-popup .p6-card-resumo-titulo:has(>.p6-laboratorio-comparativo){
+ display:flex!important;align-items:baseline;flex-wrap:wrap;gap:.14rem 0;white-space:normal;
+}
+html body .p6-resumo-popup .p6-card-resumo-titulo>.p6-laboratorio-comparativo{
+ margin-inline-start:.75em;min-width:0;flex:0 1 auto;white-space:normal;overflow-wrap:normal;
+}
+@layer p6-interface{
+ html body .p6-resumo-popup .p6-card-resumo-recolhivel .p6-card-resumo-titulo>.p6-laboratorio-comparativo{
+  font-size:.72rem!important;line-height:1.15!important;font-weight:400!important;white-space:normal!important;
+ }
+}
+html body .p6-resumo-popup .p6-resumo-labs{
+ display:flex!important;flex-wrap:wrap;align-items:baseline;gap:.45em .65em!important;margin-block:.2em .45em;
+}
+html body .p6-resumo-popup .p6-resumo-labs>span{
+ padding-inline-end:.65em!important;line-height:1.35!important;max-width:100%;white-space:normal;overflow-wrap:anywhere;
+}
+html body .p6-resumo-popup .p6-resumo-labs>span:last-child{padding-inline-end:0!important}
+html body .p6-resumo-popup .p6-resumo-labs b:empty{display:none}
+html body .p6-resumo-popup .p6-resumo-labs b{flex-shrink:0}
 .p6-resumo-popup .p6-resumo-renal{display:inline;margin:0!important;padding:0!important;border:0;background:transparent}
 .p6-resumo-popup .p6-renal-cabecalho{display:inline!important}
 .p6-resumo-popup .p6-renal-cabecalho>button{font:inherit;line-height:1.2;padding:0 .25em;border-width:1px}

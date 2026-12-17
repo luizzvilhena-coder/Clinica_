@@ -18,7 +18,7 @@ import {HistoricoPrescricaoPorDataP6} from '../historico-prescricao-por-data-p6'
 import {ultimaDataAcrescimosP6} from '@/lib/historico-prescricao-p6'
 import {AdicionarAcrescimosDoDiaP6} from '../adicionar-acrescimos-do-dia-p6'
 import {editarAcrescimoP6,removerAcrescimoP6,adicionarAcrescimosNaPrescricaoP6,type AcrescimoPrescricaoP6} from '@/lib/prescricao-acrescimos-p6'
-import {ajustarQuantidadeAntibioticosPrescricaoP6,antibioticosAusentesDaPrescricaoP6,moverAntibioticosParaPreviosEmLoteP6,reincluirAntibioticosPrescricaoP6} from '@/lib/reincluir-antibioticos-prescricao-p6'
+import {type EdicoesAtbP6,prepararEdicoesAtbP6,ajustarQuantidadeAntibioticosPrescricaoP6,antibioticosAusentesDaPrescricaoP6,moverAntibioticosParaPreviosEmLoteP6,reincluirAntibioticosPrescricaoP6} from '@/lib/reincluir-antibioticos-prescricao-p6'
 import {diaAntibioticoP6} from '@/lib/antibiotico-resumo-p6'
 import {useDicionarioClinicoP6} from '@/lib/dicionario-clinico-cliente-p6'
 import {nomeCadastradoP6,nomesCadastradosP6} from '@/lib/dicionario-clinico-p6'
@@ -533,7 +533,7 @@ function SeletorBasePrescricaoP6({setor,s,set,update,hoje,confirmarSalvamento,ca
   {previos&&<ProfilaxiasAtb s={s} set={set} update={update} hoje={hoje} confirmarSalvamento={confirmarSalvamento} part="atb-previo" prescricao/>}
  </div>
 }
-function AntibioticosPorQuantidadePrescricaoP6({s,update,setor}:{setor?:string;s:LeitoState;update:PropsBaseP6['update']}){
+function AntibioticosPorQuantidadePrescricaoP6({s,update,setor,edicoes}:{edicoes:EdicoesAtbP6;setor?:string;s:LeitoState;update:PropsBaseP6['update']}){
  const [painel,setPainel]=useState<'atuais'|'previos'|null>(null)
  const [selecionados,setSelecionados]=useState<Set<number>|null>(null)
  const [revisando,setRevisando]=useState(false)
@@ -548,13 +548,19 @@ function AntibioticosPorQuantidadePrescricaoP6({s,update,setor}:{setor?:string;s
   setPainel(seguinte);fecharMovimento()
  }
  const mudarQuantidade=(valor:string)=>{
-  const n=Number(valor),plano=ajustarQuantidadeAntibioticosPrescricaoP6(s,n)
+  const n=Number(valor)
+  // Retirar primeiro as vagas vazias, sem descartar uma linha já digitada.
+  const ordenado=n<quantidade?{...s,atbs:[...s.atbs].sort((a,b)=>Number(!!(b.nome.trim()||edicoes.get(b)?.nome.trim()))-Number(!!(a.nome.trim()||edicoes.get(a)?.nome.trim())))}:s
+  const plano=ajustarQuantidadeAntibioticosPrescricaoP6(ordenado,n)
   setAviso(plano.erro||'')
-  if(!plano.erro)update(atual=>ajustarQuantidadeAntibioticosPrescricaoP6(atual,n).estado)
+  if(!plano.erro)update(()=>plano.estado)
  }
  const iniciarMovimento=()=>{
-  if(s.atbs.some(a=>!a.nome.trim())){setAviso('Confirme o nome das linhas novas ou reduza a quantidade antes de mover.');return}
-  estadoAntesDeMover.current=s.atbs.map(a=>({...a}))
+  const {estado,erro}=prepararEdicoesAtbP6(s,edicoes)
+  if(erro||estado.atbs.some(a=>!a.nome.trim())){setAviso(erro||'Preencha os nomes ou reduza a quantidade antes de mover.');return}
+  update(()=>estado)
+  edicoes.clear()
+  estadoAntesDeMover.current=estado.atbs.map(a=>({...a}))
   fecharMovimento();setSelecionados(new Set())
  }
  const confirmarMovimento=()=>{
@@ -563,7 +569,7 @@ function AntibioticosPorQuantidadePrescricaoP6({s,update,setor}:{setor?:string;s
   const plano=moverAntibioticosParaPreviosEmLoteP6(s,alvos)
   if(plano.erro){setAviso(plano.erro);return}
   update(atual=>moverAntibioticosParaPreviosEmLoteP6(atual,alvos).estado)
-  fecharMovimento();setAviso('Movidos no rascunho. Use Confirmar para salvar as alterações na prescrição.')
+  fecharMovimento();setAviso('Movidos no rascunho. Use Salvar para salvar as alterações na prescrição.')
  }
  const titulo='p6-atb-aba-p6 block w-full rounded border border-primary/40 px-2 py-1 text-left font-semibold'
  return <div className="p6-atb-prescricao-compacto w-full min-w-0 space-y-2 text-xs" data-p6-frame="none">
@@ -587,14 +593,14 @@ function AntibioticosPorQuantidadePrescricaoP6({s,update,setor}:{setor?:string;s
     <div className="flex flex-wrap justify-end gap-2"><button type="button" className="rounded border px-2 py-1" onClick={()=>{if(revisando){setRevisando(false);setCiente(false);setAviso('')}else fecharMovimento()}}>{revisando?'Voltar à seleção':'Cancelar'}</button>
      {revisando?<button type="button" className="p6-acao-azul rounded border px-2 py-1 font-semibold" disabled={!ciente} onClick={confirmarMovimento}>Mover selecionados</button>:<button type="button" className="rounded border border-primary px-2 py-1 font-semibold" disabled={!selecionados.size} onClick={()=>{setCiente(false);setRevisando(true)}}>Confirmar seleção</button>}
     </div>
-   </fieldset>:<RegistrosAntibioticosP6 pediatria={setor==='Pediatria'} s={s} update={update} compacto/>}
+   </fieldset>:<RegistrosAntibioticosP6 pediatria={setor==='Pediatria'} s={s} update={update} compacto edicoes={edicoes}/>}
    {nomeados.length>0&&!selecionados&&<div className="flex justify-end"><button type="button" className="p6-atb-mover-lote ml-auto rounded border border-primary px-3 py-1 font-semibold" onClick={iniciarMovimento}>Mover para prévios</button></div>}
    {aviso&&<p role="status">{aviso}</p>}
   </section>}
   <button type="button" className={titulo+' p6-atb-previos-titulo'} aria-expanded={painel==='previos'} onClick={()=>alternar('previos')}>Antibióticos prévios</button>
   {painel==='previos'&&<section aria-label="Antibióticos prévios" className="w-full min-w-0 space-y-2 rounded border border-primary/40 bg-primary/5 p-2">
-   {s.atbPrevSim&&<RegistrosAntibioticosP6 s={s} update={update} previos compacto/>}
-   <div className="flex justify-end"><button type="button" className="rounded border px-2 py-1" onClick={()=>update(atual=>({...atual,atbPrevSim:true,confirmacoes:{...atual.confirmacoes,atbPrev:true},atbsPrev:atual.atbsPrev.some(a=>!a.nome.trim())?atual.atbsPrev:[...atual.atbsPrev,emptyAtb()]}))}>+ Adicionar antibiótico prévio</button></div>
+   {s.atbPrevSim&&<RegistrosAntibioticosP6 s={s} update={update} previos compacto edicoes={edicoes}/>}
+   <div className="flex justify-end"><button type="button" className="rounded border px-2 py-1" onClick={()=>update(atual=>({...atual,atbPrevSim:true,confirmacoes:{...atual.confirmacoes,atbPrev:true},atbsPrev:atual.atbsPrev.some(a=>!a.nome.trim()&&!edicoes.get(a)?.nome.trim())?atual.atbsPrev:[...atual.atbsPrev,emptyAtb()]}))}>+ Adicionar antibiótico prévio</button></div>
   </section>}
  </div>
 }
@@ -608,6 +614,7 @@ function SelecoesAcimaPrescricaoP6({editor,...props}:PropsBaseP6&{editor:EditorL
 }
 function LinhaBasePrescricaoP6({setor,categoria,numero,s,update,hoje,confirmarSalvamento,aberto,onAbrir,onFechar,onEnviando}:{categoria:CategoriaPrescricaoP6;numero?:number}&PropsBaseP6&ReturnType<EditorLinhasPrescricaoP6['props']>){
  const [rascunho,setRascunho]=useState(s),[ocupado,setOcupado]=useState(false),[erro,setErro]=useState('')
+ const edicoesAtb=useRef<EdicoesAtbP6>(new Map())
  const base=useRef(s),atual=useRef(s),montado=useRef(true),ocupadoRef=useRef(false)
  const identidade=identidadeCondutas(0,'',s),identidadeAtual=useRef(identidade);identidadeAtual.current=identidade
  useEffect(()=>{montado.current=true;return()=>{montado.current=false}},[])
@@ -617,18 +624,27 @@ function LinhaBasePrescricaoP6({setor,categoria,numero,s,update,hoje,confirmarSa
   if(aberto){fechar();return}
   if(!onAbrir())return
   if(erro&&identidadeCondutas(0,'',base.current)===identidade)return
-  base.current=s;atual.current=s;setRascunho(s);setErro('')
+  edicoesAtb.current.clear();base.current=s;atual.current=s;setRascunho(s);setErro('')
  }
  const confirmar=async()=>{
   if(ocupadoRef.current)return
   flushSync(sincronizarCamposTexto)
-  const draft=atual.current
+  const plano=categoria==='atb'?prepararEdicoesAtbP6(atual.current,edicoesAtb.current):{estado:atual.current,erro:''}
+  if(plano.erro){setErro(plano.erro);return}
+  let draft=plano.estado
+  if(categoria==='atb'&&draft.atbPrevSim&&draft.atbsPrev.some(a=>!a.nome.trim())){
+   // Descartar somente vagas novas totalmente vazias, nunca um registro ou uma data digitada.
+   const previos=draft.atbsPrev.filter(a=>a.nome.trim()||a.data||a.fim||(base.current.atbPrevSim&&base.current.atbsPrev.includes(a)))
+   if(!previos.length&&!base.current.atbPrevSim){
+    draft={...draft,atbPrevSim:false,atbsPrev:base.current.atbsPrev,confirmacoes:{...draft.confirmacoes,atbPrev:base.current.confirmacoes?.atbPrev??false}}
+   }else if(previos.length)draft={...draft,atbsPrev:previos}
+  }
   if(!categoriaResolvidaPrescricaoP6(draft,categoria)||
    categoria==='tev'&&draft.tevSim&&!draft.tevTxt?.trim()||
    categoria==='lamg'&&draft.lamgSim&&!draft.lamgTxt?.trim()||
-   categoria==='atb'&&draft.atbSim&&(!draft.atbs.length||draft.atbs.some(a=>!a.nome.trim()))){setErro('Selecione o item antes de confirmar.');return}
+   categoria==='atb'&&draft.atbSim&&(!draft.atbs.length||draft.atbs.some(a=>!a.nome.trim()))){setErro(categoria==='atb'?'Preencha os nomes ou ajuste a quantidade antes de salvar.':'Selecione o item antes de confirmar.');return}
   if(categoria==='atb'&&draft.atbPrevSim&&draft.atbsPrev.some(a=>!a.nome.trim())&&(!base.current.atbPrevSim||!mesmoConteudo(draft.atbsPrev,base.current.atbsPrev))){
-   setErro('Confirme o nome do antibiótico prévio ou exclua a linha vazia.');return
+   setErro('Preencha o nome do antibiótico prévio.');return
   }
   const inicio=base.current,paciente=identidadeCondutas(0,'',inicio)
   let aplicado:LeitoState|undefined,antes:LeitoState|undefined
@@ -652,9 +668,9 @@ function LinhaBasePrescricaoP6({setor,categoria,numero,s,update,hoje,confirmarSa
   {!aberto&&ocupado&&<span role="status" className="text-xs font-semibold text-primary">Salvando…</span>}
   {!aberto&&erro&&<p role="alert" className="w-full text-xs text-destructive">{erro}</p>}
   {aberto&&<fieldset disabled={ocupado} data-p6-frame="none" className="w-full min-w-0 border-0 p-0 pt-1">
-   {categoria==='atb'?<AntibioticosPorQuantidadePrescricaoP6 setor={setor} s={rascunho} update={mudar}/>:<SeletorBasePrescricaoP6 s={rascunho} set={patch=>mudar(st=>({...st,...patch}))} update={mudar} hoje={hoje} categoria={categoria}/>}
+   {categoria==='atb'?<AntibioticosPorQuantidadePrescricaoP6 edicoes={edicoesAtb.current} setor={setor} s={rascunho} update={mudar}/>:<SeletorBasePrescricaoP6 s={rascunho} set={patch=>mudar(st=>({...st,...patch}))} update={mudar} hoje={hoje} categoria={categoria}/>}
    {erro&&<p role="alert" className="mt-1 text-destructive">{erro}</p>}
-   <div className="p6-prescricao-inclusao-acoes mt-2 flex justify-end gap-2"><button type="button" className="rounded border px-3 py-1" onClick={fechar}>Cancelar</button><button type="button" className="p6-acao-azul rounded border border-primary bg-primary px-3 py-1 font-bold text-primary-foreground" onClick={()=>void confirmar()}>{ocupado?'Confirmando…':'Confirmar'}</button></div>
+   <div className="p6-prescricao-inclusao-acoes mt-2 flex justify-end gap-2"><button type="button" className="rounded border px-3 py-1" onClick={fechar}>Cancelar</button><button type="button" className="p6-acao-azul rounded border border-primary bg-primary px-3 py-1 font-bold text-primary-foreground" onClick={()=>void confirmar()}>{categoria==='atb'?(ocupado?'Salvando…':'Salvar'):(ocupado?'Confirmando…':'Confirmar')}</button></div>
   </fieldset>}
  </Caixa>
 }

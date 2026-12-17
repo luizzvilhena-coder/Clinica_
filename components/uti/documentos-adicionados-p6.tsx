@@ -1,4 +1,6 @@
 'use client'
+import {DataDocumentoP6} from './data-documento-p6'
+import {dataAdicionalP6,lerDataDocumentoP6} from '@/lib/data-documento-p6'
 import {fonteFichaP6} from '@/lib/fonte-ficha-p6'
 import {useFonteDocumentoP6} from './fonte-documento-p6'
 import {useEffect,useRef,useState} from 'react'
@@ -46,7 +48,23 @@ function DocumentoAdicionadoModeloP6({id,s,numero,setor,hoje,hospital,profission
  const salvar=async()=>{pendente.current=true;persistirRef.current();setOcupado(true);try{const esperado=JSON.stringify(atual.current),ok=await confirmarSalvamento(prev=>chavePacienteSinanP6(prev)===chave&&JSON.stringify(prev.sinanP6?.[key]?.valores)===esperado);setAviso(ok?'Documento salvo no prontuário.':'A confirmação do salvamento está pendente.')}catch(e){setAviso(e instanceof Error?e.message:'Não foi possível confirmar o salvamento.')}finally{setOcupado(false)}}
  const gerar=async()=>{pendente.current=true;persistirRef.current();const aba=window.open('','_blank');if(!aba){setAviso('Permita abrir uma nova aba para visualizar o PDF.');return}aba.opener=null;setOcupado(true);try{const r=await fetch(m.pdf);if(!r.ok)throw Error('Não foi possível carregar o documento.');const bytes=await preencherDocumentoAdicionadoP6(new Uint8Array(await r.arrayBuffer()),id,atual.current,escalaFonte),url=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:'application/pdf'}));aba.location.href=url;setTimeout(()=>URL.revokeObjectURL(url),120000);setAviso('PDF editável aberto. Confira o preenchimento antes de imprimir.')}catch(e){aba.close();setAviso(e instanceof Error?e.message:'Não foi possível gerar o documento.')}finally{setOcupado(false)}}
  const ficha=parenteral?resumoFichaNptP6(valores,pinotti):null
- const campo=(f:Campo,pagina?:Pagina)=><CampoDocumento escalaFonte={escalaFonte} key={f.name} f={f} valor={ficha?.automaticos[f.name]??valores[f.name]??''} alterar={alterar} persistir={()=>persistirRef.current()} pagina={pagina} somenteLeitura={kabiven&&campoFixoKabivenP6(f.name)||pinotti&&['calorias','proteinas'].includes(f.name)}/>
+ const partes=['dataDia','dataMes','dataAno']
+ const campo=(f:Campo,pagina?:Pagina)=>{
+  const separada=id==='parenteral'&&partes.includes(f.name)
+  if(separada&&f.name!=='dataDia')return null
+  if(separada||dataAdicionalP6(f.name)){
+   const valor=separada?partes.map(k=>valores[k]||'').join('/'):valores[f.name]||''
+   const blocos=separada?partes.map(k=>m.fields.find(c=>c.name===k)!):undefined
+   return <DataDocumentoP6 key={f.name} rotulo={(separada?'Data':f.label)+(pagina?' na ficha':'')} valor={valor}
+    onChange={v=>{
+     if(!separada){alterar(f.name,v);return}
+     const {partes:[dataDia,dataMes,dataAno]}=lerDataDocumentoP6(v)
+     mudar({...atual.current,dataDia,dataMes,dataAno})
+    }} onBlur={()=>persistirRef.current()}
+    folha={pagina?{modelo:id,chave:f.name,campo:f,pagina,blocos,fonte:fonteFichaP6(f.h,escalaFonte)}:undefined}/>
+  }
+  return <CampoDocumento escalaFonte={escalaFonte} key={f.name} f={f} valor={ficha?.automaticos[f.name]??valores[f.name]??''} alterar={alterar} persistir={()=>persistirRef.current()} pagina={pagina} somenteLeitura={kabiven&&campoFixoKabivenP6(f.name)||pinotti&&['calorias','proteinas'].includes(f.name)}/>
+ }
  const marcacoes=m.fields.filter(f=>(f.kind==='check'||f.kind==='radio')&&(!pinotti||f.name.startsWith('via')))
  return <section {...atributosFonte} className="mt-3 min-w-0 space-y-3 rounded-lg border p-3">
   {controleFonte}
@@ -78,7 +96,7 @@ function DocumentoAdicionadoModeloP6({id,s,numero,setor,hoje,hospital,profission
    <AporteParenteralP6 valores={ficha.calculo} campos={ficha.campos} alterar={alterar} persistir={()=>persistirRef.current()}/>
   </div>}
   {id==='parenteral'&&!kabiven&&<aside role="note" aria-label="Referência do modelo anterior" className="space-y-2 rounded-md border-2 border-amber-500 bg-amber-50 p-3 text-sm text-amber-950"><h4 className="font-bold">Referência para conferência — modelo anterior</h4><p className="rounded-md border border-amber-500 bg-amber-100 p-2 font-bold">AS APRESENTAÇÕES NÃO SÃO AS MESMAS. Os valores abaixo servem como referência da tabela antiga e não representam uma dose equivalente no novo formulário.</p><ul className="list-disc space-y-2 pl-5">{PENDENCIAS_PADRAO_PARENTERAL_P6.map(t=><li key={t}>{t}</li>)}</ul><p>Confira o produto disponível, a composição, a concentração e a unidade antes de preencher as linhas do novo modelo.</p><a href="/modelos/medicos/parenteral.pdf" target="_blank" rel="noreferrer" className="inline-block rounded border border-amber-600 px-3 py-2 font-semibold underline">Fonte: abrir tabela do modelo anterior</a></aside>}
-  <details className="rounded-md border p-2"><summary className="cursor-pointer font-semibold">Conferir e preencher todos os campos em lista</summary><div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{m.fields.filter(f=>f.kind!=='check'&&f.kind!=='radio'&&(!kabiven||!campoFixoKabivenP6(f.name))).map(f=><div key={f.name} className="min-w-0 text-sm font-semibold"><span className="mb-1 block">{f.label}</span>{campo(f)}</div>)}</div></details>
+  <details className="rounded-md border p-2"><summary className="cursor-pointer font-semibold">Conferir e preencher todos os campos em lista</summary><div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{m.fields.filter(f=>!partes.slice(1).includes(f.name)&&f.kind!=='check'&&f.kind!=='radio'&&(!kabiven||!campoFixoKabivenP6(f.name))).map(f=><div key={f.name} className="min-w-0 text-sm font-semibold"><span className="mb-1 block">{f.name==='dataDia'?'Data':f.label}</span>{campo(f)}</div>)}</div></details>
   <div className="flex flex-wrap justify-end gap-2"><button type="button" disabled={ocupado} className="rounded border px-3 py-2 font-semibold" onClick={()=>void salvar()}>Salvar documento</button><button type="button" disabled={ocupado} className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground" onClick={()=>void gerar()}>Gerar PDF editável</button></div>{aviso&&<p role="status" className="text-sm">{aviso}</p>}
  </section>
 }

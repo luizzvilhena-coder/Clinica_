@@ -1,4 +1,5 @@
 'use client'
+import {DataDocumentoP6} from './data-documento-p6'
 import {useFonteDocumentoP6} from './fonte-documento-p6'
 import {useState} from 'react'
 import type {LeitoState} from '@/lib/uti'
@@ -27,7 +28,7 @@ export function SolicitacaoLfLamP6({s,update,confirmarSalvamento,hoje,hospital,p
   try{const perfil=profissionalDaSessao()?.perfil,bytes=await gerarPdfLfLamP6(campos,{medico:perfil?.nomeCompleto||profissional,crmNumero:perfil?.crmNumero,crmUf:perfil?.crmUf},escalaFonte);const url=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:'application/pdf'}));if(janela)janela.location.href=url;else{const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener';link.click()}window.setTimeout(()=>URL.revokeObjectURL(url),180000);setAviso('PDF da solicitação aberto. Confira e assine antes de utilizar.')}
   catch(e){janela?.close();setAviso(e instanceof Error?e.message:'Não foi possível gerar o PDF.')}finally{setBusy(false)}
  }
- const campo=(key:keyof CamposLfLamP6,label:string,type='text')=><label key={key} className="block text-sm font-semibold">{label}<input aria-label={label} className={input} type={type} value={campos[key]} readOnly={somenteLeitura} onChange={e=>alterar(key,e.target.value)}/></label>
+ const campo=(key:keyof CamposLfLamP6,label:string,type='text')=><label key={key} className="block text-sm font-semibold">{label}{type==='date'?<DataDocumentoP6 rotulo={label} formato="iso" valor={campos[key]} somenteLeitura={somenteLeitura} onChange={v=>alterar(key,v)}/>: <input aria-label={label} className={input} type={type} value={campos[key]} readOnly={somenteLeitura} onChange={e=>alterar(key,e.target.value)}/>}</label>
  return <section {...atributosFonte} aria-label={TITULO_LF_LAM_P6} className="mt-3 space-y-3 rounded-lg border border-sky-300 bg-card p-3">
   {controleFonte}
   <h3 className="font-bold">{TITULO_LF_LAM_P6} — A4</h3><p className="text-xs text-muted-foreground">Modelo editável do Clinic para solicitar o exame. Revise a justificativa antes de emitir. Não é laudo de resultado nem impresso oficial do Pará; a indicação é definida pelo profissional.</p>

@@ -152,3 +152,29 @@ export function moverAntibioticosParaPreviosEmLoteP6(s:LeitoState,selecionados:r
  }
  return {estado}
 }
+
+// As alterações existem apenas durante a edição da seleção. A referência
+// da linha acompanha a redução de quantidade e a remoção de outras linhas.
+export type EdicoesAtbP6=Map<LeitoState['atbs'][number],{nome:string;data:string;fim?:string}>
+export function prepararEdicoesAtbP6(s:LeitoState,edicoes:EdicoesAtbP6){
+ let estado=s
+ if(s.atbSim)for(const [i,a] of s.atbs.entries()){
+  const p=edicoes.get(a)
+  if(!p)continue
+  const nome=p.nome===nomeAntibioticoCardP6(a.nome)?a.nome:nomeAntibioticoCardP6(p.nome)
+  if(!nome.trim())return {estado:s,erro:'Preencha o nome do antibiótico '+(i+1)+' ou reduza a quantidade.'}
+  if(estado.atbs.some((outro,j)=>i!==j&&outro.nome.trim()&&nomeDaOrdem(outro.nome)===nomeDaOrdem(nome)))return {estado:s,erro:'Este antibiótico já está na lista. Confira a linha '+(i+1)+'.'}
+  estado=salvarAntibioticoAtualP6(estado,i,{nome,data:p.data})
+  if(estado.atbs[i]?.nome!==nome||estado.atbs[i]?.data!==p.data)return {estado:s,erro:'Confira o nome e a data do antibiótico '+(i+1)+'.'}
+ }
+ if(s.atbPrevSim&&s.atbsPrev.some(a=>edicoes.has(a))){
+  const atbsPrev=s.atbsPrev.map(a=>{
+   const p=edicoes.get(a)
+   if(!p)return a
+   const nome=p.nome===nomeAntibioticoCardP6(a.nome)?a.nome:nomeAntibioticoCardP6(p.nome)
+   return {...a,...p,nome}
+  })
+  estado={...estado,atbsPrev}
+ }
+ return {estado,erro:''}
+}

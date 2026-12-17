@@ -1,15 +1,15 @@
 /* Os botões aparecem em telas com escalas independentes, inclusive em portais. */
 @layer p6-botoes-resumo {
-  button[data-p6-engrenagem] {
+  :is(button,span.p6-atb-engrenagem)[data-p6-engrenagem] {
     --p6-lado-botao: 2.75rem;
     background: #fff !important;
     color: #0b5cab !important;
     border: 2px solid currentColor !important;
   }
-  html[data-p6-celular] button[data-p6-engrenagem] { --p6-lado-botao: 3rem; }
+  html[data-p6-celular] :is(button,span.p6-atb-engrenagem)[data-p6-engrenagem] { --p6-lado-botao: 3rem; }
   html button.p6-cabecalho-editar-id[data-p6-engrenagem] { --p6-lado-botao: 2.5rem; }
 
-  button[data-p6-engrenagem],
+  :is(button,span.p6-atb-engrenagem)[data-p6-engrenagem],
   html[data-p6-celular] button[data-p6-x] {
     display: inline-flex !important;
     align-items: center !important;
@@ -27,7 +27,7 @@
     gap: 0 !important;
     touch-action: manipulation;
   }
-  button[data-p6-engrenagem] > svg {
+  :is(button,span.p6-atb-engrenagem)[data-p6-engrenagem] > svg {
     width: 54% !important;
     height: 54% !important;
     color: inherit !important;

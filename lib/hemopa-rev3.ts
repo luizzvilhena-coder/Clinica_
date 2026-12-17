@@ -77,7 +77,7 @@ export function alterarMarcaHemopa(d:Record<string,string>,key:string,on:boolean
  next[key]=on?'sim':''
  return next
 }
-export const dataCampoHemopa=(key:string)=>key==='nascimento'||['dataProgramada','dataPedido','dataTermo','dataIncompativel','dataConsentimento','dataColeta','dataRevisao','dataRecebimento'].includes(key)
+export const dataCampoHemopa=(key:string)=>key==='nascimento'||/^hemopa(?:Triagem[01]_5|Produto[0-4]_[57])$/.test(key)||['dataProgramada','dataPedido','dataTermo','dataIncompativel','dataConsentimento','dataColeta','dataRevisao','dataRecebimento'].includes(key)
 export const formatarDataHemopa=(valor:string)=>valor.replace(/^(\d{4})-(\d{2})-(\d{2})(?:T.*)?$/,'$3/$2/$1')
 export function subcamposHemopaP6(f:CampoHemopa,valor:string){
  if(!f.partes)return [{...f,valor}]
