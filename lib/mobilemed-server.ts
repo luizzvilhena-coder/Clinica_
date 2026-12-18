@@ -39,7 +39,8 @@ export type EtapaPortal=(codigo:string)=>void
 export function falhaPortal(erro:unknown,etapa:string){
  // Nunca transmitir mensagens do navegador, pois podem conter dados da ficha.
  const texto=erro instanceof Error?erro.message:''
- const classe=/strict mode violation/i.test(texto)?'multiplo':
+ const classe=['campo','conta','origem','unidade','recusado','verificacao'].includes(texto)?texto:
+  /strict mode violation/i.test(texto)?'multiplo':
   /execution context was destroyed|navigation interrupted|frame was detached/i.test(texto)?'navegacao':
   /invalid url/i.test(texto)?'endereco':
   /ERR_CONNECTION_TIMED_OUT|ETIMEDOUT/.test(texto)?'expirou':
@@ -91,7 +92,7 @@ export async function abrirPortal(host:string,etapa:EtapaPortal=()=>{}){
    return permitido?route.continue():route.abort('blockedbyclient')
   })
   return {browser,page:await context.newPage()}
- }catch{await browser.close();throw Error('portal')}
+ }catch(e){await browser.close().catch(()=>{});throw e}
 }
 async function lerJanela(page:Page,alvo:ReturnType<Page['locator']>,p:PacientePortal){
  const popup=page.waitForEvent('popup',{timeout:2400}).catch(()=>null)
@@ -148,6 +149,13 @@ export async function preencherEntrada(campo:import('playwright-core').Locator,v
  }
  throw Error('campo')
 }
+// Classificar avisos visíveis sem transmitir texto, credenciais ou dados clínicos.
+export async function identificarErroLogin(page:Page,erro:unknown):Promise<never>{
+ const aviso=await page.locator('body').innerText({timeout:900}).catch(()=>'')
+ if(/senha incorreta|senha inválida|usuário ou senha inválid|login inválido|credenciais inválidas|usuário bloqueado|senha expirada/i.test(aviso))throw Error('recusado')
+ if(/confirme que (?:você )?não é um robô|código de verificação|verificação em duas etapas/i.test(aviso))throw Error('verificacao')
+ throw erro
+}
 export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePortal,cnes:UnidadeImagem,etapa:EtapaPortal=()=>{}){
  etapa('site')
  // A página de entrada mostra o formulário antes de ligar os eventos.
@@ -171,11 +179,13 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
  await email.waitFor({timeout:15000})
  if(new URL(page.url()).origin!==origem)throw Error('origem')
  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(acesso.usuario)){etapa('email');throw Error('conta')}
+ etapa('email')
  await preencherEntrada(email,acesso.usuario)
  const proximo=page.getByRole('button',{name:/^pr[oó]ximo$/i})
  const senha=page.locator('input[type=password]:visible')
  chamadas=0
  diagnostico=''
+ etapa('proximo')
  await proximo.click()
  etapa('senha')
  try{
@@ -183,12 +193,13 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
  }catch(e){
   if(diagnostico.startsWith('net::'))throw Error(diagnostico)
   const avisos=await page.locator('body').innerText({timeout:1000}).catch(()=>'')
-  etapa(diagnostico||(/captcha|rob[oô]/i.test(avisos)?'verificacao':/inválido|incorreto|não encontrado|não cadastrad/i.test(avisos)?'cadastro':chamadas?'servico':script?'pagina':'formulario'))
+  etapa(diagnostico||(/captcha|rob[oô]/i.test(avisos)?'verificacao':/inválido|incorreto|não encontrado|não cadastrad/i.test(avisos)?'conta':chamadas?'servico':script?'pagina':'formulario'))
   throw e
  }finally{
   page.off('request',observar).off('requestfailed',falhou).off('response',resposta)
  }
  if(new URL(page.url()).origin!==origem)throw Error('origem')
+ etapa('preenchimento')
  await preencherEntrada(senha,acesso.senha)
  etapa('entrar')
  const entrar=page.getByRole('button',{name:/^(?:entrar|acessar|login)$/i})
@@ -196,7 +207,7 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
  else await senha.press('Enter')
  etapa('autenticacao')
  const campo=page.locator('#nomePaciente')
- await campo.waitFor({timeout:15000})
+ await campo.waitFor({timeout:15000}).catch(e=>identificarErroLogin(page,e))
  if(new URL(page.url()).origin!==origem)throw Error('origem')
  etapa('unidade')
  const hospital=page.locator('table tbody tr .td-acoes').first()

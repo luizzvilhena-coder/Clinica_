@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto'
 import type {Page} from 'playwright-core'
 import {normalizar,dataValida,type PacientePortal,type UnidadeImagem} from './portal-imagem'
-import {preencherEntrada,type AcessoPortal,type EtapaPortal} from './mobilemed-server'
+import {identificarErroLogin,preencherEntrada,type AcessoPortal,type EtapaPortal} from './mobilemed-server'
 import {lerLaboratorioLocalP6} from './importacao-laboratorio-local-p6'
 import {textoResumoLabGasoP6,temResultadosLabGasoP6} from './laboratorio-gasometria-p6'
 
@@ -66,12 +66,15 @@ export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePort
  const usuario=page.locator('#control_42:visible')
  await usuario.waitFor({timeout:15000})
  if(new URL(page.url()).origin!==origem)throw Error('origem')
+ etapa('usuario')
  await preencherEntrada(usuario,acesso.usuario)
+ etapa('preenchimento')
  await preencherEntrada(page.locator('#control_45[type=password]'),acesso.senha)
+ etapa('entrar')
  await page.getByRole('button',{name:'Entrar',exact:true}).click()
  etapa('autenticacao')
  const conta=page.locator('[id=nomeUsuario]:visible')
- await conta.first().waitFor({timeout:14000})
+ await conta.first().waitFor({timeout:14000}).catch(e=>identificarErroLogin(page,e))
  etapa('unidade')
  if(new URL(page.url()).origin!==origem||!unidadeLab((await conta.allInnerTexts()).join(' '),cnes))throw Error('unidade')
  etapa('filtro')

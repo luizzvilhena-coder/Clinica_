@@ -6,13 +6,55 @@ import type {SectionProps} from './types'
 export type LeitoPortal=Pick<SectionProps,'s'|'numero'|'setor'|'hospital'>
 type Resposta<T>={itens:T[];aviso:string;ocupado?:boolean}
 type Estado<T>={dados?:Resposta<T>;ouvintes:Set<()=>void>;cancelar:()=>void;consultar:()=>void}
+const etapas:Record<string,string>={
+ leito:'Conferência do leito',modulos:'Carregamento do leitor',playwright:'Carregamento do navegador',
+ chromium:'Carregamento do Chromium',arquivos:'Preparação do navegador',navegador:'Abertura do navegador',
+ sessao:'Início da sessão',site:'Acesso ao site',entrada:'Formulário de entrada',email:'E-mail da unidade',
+ usuario:'Usuário da unidade',senha:'Abertura do campo de senha',preenchimento:'Preenchimento da senha',
+ proximo:'Avanço do formulário',entrar:'Envio do login',autenticacao:'Confirmação do login',
+ unidade:'Conferência do hospital',filtro:'Pesquisa pelo nome',lista:'Lista de pacientes',
+ cadastro:'Abertura do cadastro',resultado:'Visualização do resultado',resumo:'Leitura dos valores',
+ estudos:'Busca dos exames de imagem',formulario:'O formulário não avançou',servico:'A resposta do login não chegou',
+ verificacao:'O portal solicitou uma verificação',pagina:'Falha de script no formulário',
+ retorno:'O portal respondeu sem abrir o campo de senha',conta:'O portal não reconheceu a conta'
+}
+const causas:Record<string,string>={
+ tempo:'tempo de espera esgotado',expirou:'a conexão com o site expirou',rede:'falha de conexão',
+ encerrada:'o servidor encerrou a conexão',recusada:'o servidor recusou a conexão',externa:'recurso externo bloqueado',
+ interrompida:'conexão interrompida',certificado:'erro de certificado',dns:'endereço do portal não localizado',
+ multiplo:'mais de um elemento corresponde ao campo',navegacao:'a página mudou durante a leitura',
+ endereco:'endereço inválido',modulo:'módulo ausente',biblioteca:'biblioteca ausente',arquivo:'arquivo ausente',
+ versao:'versão incompatível',permissao:'permissão negada',fechado:'o navegador encerrou a sessão',
+ script:'erro de script',unidade:'o hospital não pôde ser confirmado',origem:'endereço do portal diferente do esperado',
+ campo:'o campo não manteve o valor preenchido',conta:'formato da conta inválido',recusado:'o portal recusou o login',
+ verificacao:'o portal solicitou verificação adicional',erro:'falha não identificada nesta etapa'
+}
 const mensagens:Record<string,string>={
- configuracao:'Consulta automática ainda não ativada para esta unidade.',
- leito:'Confira se o nome e o nascimento estão salvos neste leito.',
- ocupado:'Consulta em andamento. Aguarde um instante.',
- portal:'O portal não respondeu à consulta. Tente atualizar.',
- acesso:'',
- dados:'Confira os dados do leito.'
+ configuracao:'Falta configurar a conta desta unidade.',leito:'O leito mudou ou os dados salvos não conferem.',
+ ocupado:'Já existe uma consulta em andamento nesta unidade.',dados:'Dados do leito ou da unidade inválidos.',
+ portal:'O portal não concluiu a consulta.',rede:'A conexão com o eClinic falhou.',offline:'Sem internet.',
+ formato:'O leitor não conseguiu interpretar a resposta do servidor.'
+}
+const http:Record<number,string>={
+ 401:'A sessão do eClinic expirou ou não pôde ser confirmada.',403:'Acesso à consulta negado pelo eClinic.',
+ 404:'Rota de consulta não encontrada.',408:'A requisição excedeu o tempo de espera.',
+ 429:'Limite de consultas atingido.',500:'Erro interno do eClinic.',502:'Resposta inválida do servidor.',
+ 503:'Serviço do eClinic temporariamente indisponível.',504:'O servidor excedeu o tempo de resposta.'
+}
+function avisoFalha(url:string,status:number,erro?:string,codigo?:string){
+ // Apenas motivos conhecidos, sem texto bruto dos portais.
+ const imagem=url.includes('imagem-mobilemed')
+ const portal=imagem?'Mobilemed':'Diagnogest'
+ const prefixo=imagem?'IMG':'LAB'
+ if(typeof codigo==='string'&&/^[a-z0-9]+-(?:(?:sp|va)-)?[a-z]+$/.test(codigo)){
+  const [etapa,local,classe]=codigo.split('-')
+  const causa=causas[classe||local]
+  const titulo=etapas[etapa]||(/^http[45]\d{2}$/.test(etapa)?'Resposta HTTP '+etapa.slice(4):'')
+  if(titulo&&causa)return portal+' · '+titulo+' — '+causa+'. ('+prefixo+'-'+codigo.toUpperCase()+')'
+ }
+ const tipo=erro&&Object.prototype.hasOwnProperty.call(mensagens,erro)?erro:''
+ const motivo=mensagens[tipo]||http[status]||'A consulta não foi concluída.'
+ return portal+' · '+motivo+' ('+[prefixo,tipo.toUpperCase(),status||''].filter(Boolean).join('-')+')'
 }
 export function criarConsulta<T>(url:string,interpretar:(r:any)=>Resposta<T>){
  // Apenas em memória e durante a visualização deste paciente.
@@ -30,7 +72,7 @@ export function criarConsulta<T>(url:string,interpretar:(r:any)=>Resposta<T>){
   }
   function consultar(){
    if(!atual||pendente||document.visibilityState==='hidden')return
-   if(!navigator.onLine){exibir({itens:[],aviso:'Sem internet. Os registros salvos continuam disponíveis.'});return}
+   if(!navigator.onLine){exibir({itens:[],aviso:avisoFalha(url,0,'offline')});return}
    pendente=true
    exibir({itens:[],aviso:'Aguardando consulta…',ocupado:true})
    fila=fila.then(async()=>{
@@ -40,9 +82,18 @@ export function criarConsulta<T>(url:string,interpretar:(r:any)=>Resposta<T>){
      exibir({itens:[],aviso:'Consultando exames…',ocupado:true})
      const res=await fetch(rotaSetor(url,setor),{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',signal:ctrl.signal,
       body:JSON.stringify({numero,cnes,identidade})})
-     const r=await res.json()
-     exibir(res.ok&&!r.erro?interpretar(r):{itens:[],aviso:(mensagens[r.erro]??'Consulta indisponível.')+(r.codigo?' ('+r.codigo+')':'')})
-    }catch{exibir({itens:[],aviso:'Falha de conexão. Tente atualizar.'})}
+     const r=await res.json().catch(()=>null)
+     if(res.status===403&&r?.erro==='acesso'){exibir({itens:[],aviso:''});return}
+     if(!res.ok||r?.erro||r?.error){
+      exibir({itens:[],aviso:avisoFalha(url,res.status,r?.erro,r?.codigo)})
+      return
+     }
+     if(!Array.isArray(url.includes('imagem-mobilemed')?r?.estudos:r?.blocos)){
+      exibir({itens:[],aviso:avisoFalha(url,res.status,'formato')})
+      return
+     }
+     exibir(interpretar(r))
+    }catch{exibir({itens:[],aviso:avisoFalha(url,0,'rede')})}
     finally{pendente=false}
    })
   }
