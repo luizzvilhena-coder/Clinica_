@@ -1,11 +1,11 @@
 import {createHash} from 'node:crypto'
 import {createReadStream,createWriteStream,existsSync} from 'node:fs'
-import {mkdtemp,cp,rm} from 'node:fs/promises'
+import {mkdtemp,cp,rm,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {pipeline} from 'node:stream/promises'
 import {createBrotliDecompress} from 'node:zlib'
-import type {Page} from 'playwright-core'
+import type {Page,Frame,Locator} from 'playwright-core'
 import {dataValida,extrairConclusao,normalizar,type PacientePortal,type Estudo,type UnidadeImagem} from './portal-imagem'
 
 export const origem='https://laudos.mobilemed.com.br'
@@ -30,6 +30,8 @@ async function prepararBinario(pasta:string){
  try{
   await cp(join(pasta,'swiftshader'),dir,{recursive:true})
   await cp(join(pasta,'fonts'),join(dir,'fonts'),{recursive:true})
+  // As fontes estão na pasta isolada do processo, não em /tmp/fonts.
+  await writeFile(join(dir,'fonts','fonts.conf'),'<fontconfig><dir prefix="relative">fonts</dir><cachedir>'+join(dir,'cache')+'</cachedir></fontconfig>')
   await pipeline(createReadStream(join(pasta,'chromium.br')),createBrotliDecompress({chunkSize:2**21}),createWriteStream(arquivo,{mode:0o700,flags:'wx'}))
   return arquivo
  }catch(e){await rm(dir,{recursive:true,force:true});throw e}
@@ -39,7 +41,7 @@ export type EtapaPortal=(codigo:string)=>void
 export function falhaPortal(erro:unknown,etapa:string){
  // Nunca transmitir mensagens do navegador, pois podem conter dados da ficha.
  const texto=erro instanceof Error?erro.message:''
- const classe=['ambiguo','divergente','rotulo','ausente','vazio','invalido','semacao','campo','tipo','conta','origem','unidade','recusado','verificacao'].includes(texto)?texto:
+ const classe=['loginaberto','painel','semretorno','semcampo','limite','ambiguo','divergente','rotulo','ausente','vazio','invalido','semacao','campo','tipo','conta','origem','unidade','recusado','verificacao'].includes(texto)?texto:
   /strict mode violation/i.test(texto)?'multiplo':
   /execution context was destroyed|navigation interrupted|frame was detached/i.test(texto)?'navegacao':
   /invalid url/i.test(texto)?'endereco':
@@ -94,8 +96,8 @@ export async function abrirPortal(host:string,etapa:EtapaPortal=()=>{}){
   return {browser,page:await context.newPage()}
  }catch(e){await browser.close().catch(()=>{});throw e}
 }
-async function lerJanela(page:Page,alvo:ReturnType<Page['locator']>,p:PacientePortal){
- const popup=page.waitForEvent('popup',{timeout:2400}).catch(()=>null)
+async function lerJanela(page:Frame,alvo:ReturnType<Page['locator']>,p:PacientePortal){
+ const popup=page.page().waitForEvent('popup',{timeout:2400}).catch(()=>null)
  const dialogo=page.locator('md-dialog.report-review:visible, .modal:visible:not(.ng-hide), [role=dialog]:visible:not(.ng-hide)').first()
  if(await dialogo.isVisible())throw Error('janela anterior')
  await alvo.click({timeout:2200})
@@ -134,37 +136,67 @@ async function lerJanela(page:Page,alvo:ReturnType<Page['locator']>,p:PacientePo
   else if(await dialogo.isVisible()){
    const fechar=dialogo.locator('button:visible:has(.fa-close), button.close:visible, [aria-label="Fechar"]:visible').first()
    if(await fechar.isVisible())await fechar.click({timeout:1200})
-   else await page.keyboard.press('Escape')
+   else await page.page().keyboard.press('Escape')
    await dialogo.waitFor({state:'hidden',timeout:1500})
   }
  }
 }
-// Identificadores e senhas podem ser formatados ou mascarados pelo portal.
-// O avanço da tela e a unidade autenticada validam o login. Não reler credenciais.
-export async function preencherEntrada(campo:import('playwright-core').Locator,valor:string,tipo:'usuario'|'senha'|'nome'='usuario'){
+// O valor fica no campo da página autorizada. Nenhum texto do formulário
+// ou dado do paciente é enviado nos diagnósticos.
+export async function preencherEntrada(campo:Locator,valor:string,tipo:'usuario'|'senha'|'nome'='usuario'){
  await campo.waitFor({state:'visible'})
- if(tipo!=='nome'){
-  if(tipo==='senha'&&(await campo.getAttribute('type'))?.toLowerCase()!=='password')throw Error('tipo')
-  await campo.click()
-  await campo.fill(valor)
-  await campo.dispatchEvent('change')
-  await campo.press('Tab')
-  return
- }
- // A pesquisa continua exigindo nome e nascimento na linha do resultado.
+ const esperado=campo.page().url()
+ const host=new URL(esperado).origin
+ if(host!==origem&&host!=='https://dgs.shiftcloud.com.br')throw Error('origem')
+ if(tipo==='senha'&&(await campo.getAttribute('type'))?.toLowerCase()!=='password')throw Error('tipo')
+ await campo.click()
  await campo.fill(valor)
- await campo.page().waitForTimeout(350)
- if(normalizar(await campo.inputValue())!==normalizar(valor)){
-  await campo.fill('')
-  await campo.pressSequentially(valor,{delay:30})
- }
+ await campo.evaluate((el,d)=>{
+  if(location.origin!==d.host||!(el instanceof HTMLInputElement)||el.disabled||el.readOnly)throw Error('campo')
+  if(d.tipo==='senha'&&el.type!=='password')throw Error('tipo')
+  // A atualização do formulário pode recriar o campo logo após o fill.
+  if(!el.value){
+   el.value=d.valor
+   el.dispatchEvent(new Event('input',{bubbles:true}))
+  }
+  if(d.tipo!=='nome')el.dispatchEvent(new Event('change',{bubbles:true}))
+ },{host,valor,tipo})
+ if(tipo==='nome')await campo.page().waitForTimeout(300)
 }
-// Classificar avisos visíveis sem transmitir texto, credenciais ou dados clínicos.
-export async function identificarErroLogin(page:Page,erro:unknown):Promise<never>{
- const aviso=await page.locator('body').innerText({timeout:900}).catch(()=>'')
- if(/senha incorreta|senha inválida|usuário ou senha inválid|login inválido|credenciais inválidas|usuário bloqueado|senha expirada/i.test(aviso))throw Error('recusado')
- if(/confirme que (?:você )?não é um robô|código de verificação|verificação em duas etapas/i.test(aviso))throw Error('verificacao')
- throw erro
+
+export function avisoDeLogin(texto:string){
+ const t=normalizar(texto)
+ if(/SENHA (?:INCORRETA|INVALIDA|EXPIRADA)|USUARIO (?:E|OU) SENHA (?:INCORRET|INVALID)|LOGIN INVALIDO|CREDENCIAIS INVALIDAS|USUARIO BLOQUEADO|ACESSO NEGADO|USUARIO NAO ENCONTRADO/.test(t))return 'recusado'
+ if(/CONFIRME QUE (?:VOCE )?NAO E UM ROBO|CODIGO DE VERIFICACAO|VERIFICACAO EM DUAS ETAPAS|DIGITE O CODIGO DE SEGURANCA/.test(t))return 'verificacao'
+ if(/EXCESSO DE TENTATIVAS|MUITAS TENTATIVAS/.test(t))return 'limite'
+ return ''
+}
+
+// A próxima tela pode abrir na própria janela, em outra aba ou num quadro.
+// Só aceitar conteúdo da origem do portal que iniciou a sessão.
+export async function aguardarPainel(inicio:Page,host:string,localizar:(f:Frame)=>Locator,ms=24000):Promise<Frame>{
+ const ctx=inicio.context()
+ const fim=Date.now()+ms
+ let estado='semretorno'
+ while(Date.now()<fim){
+  let formulario=false,painel=false,recusa=''
+  for(const janela of ctx.pages().reverse()){
+   if(janela.isClosed()||!janela.url().startsWith(host+'/'))continue
+   for(const quadro of janela.frames()){
+    if(!quadro.url().startsWith(host+'/')||quadro.isDetached())continue
+    if(await localizar(quadro).first().isVisible().catch(()=>false))return quadro
+    const login=await quadro.locator('input[type=password]:visible').first().isVisible().catch(()=>false)
+    if(login){
+     formulario=true
+     recusa=recusa||avisoDeLogin(await quadro.locator('body').innerText({timeout:500}).catch(()=>''))
+    }else if(await quadro.locator('[id=nomeUsuario]:visible,td.td-acoes:visible,[id=a_41]:visible').first().isVisible().catch(()=>false))painel=true
+   }
+  }
+  if(recusa)throw Error(recusa)
+  estado=painel?'painel':formulario?'loginaberto':'semretorno'
+  await new Promise(resolve=>setTimeout(resolve,300))
+ }
+ throw Error(estado)
 }
 export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePortal,cnes:UnidadeImagem,etapa:EtapaPortal=()=>{}){
  etapa('site')
@@ -239,27 +271,28 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
  if(await entrar.count()===1)await entrar.click()
  else await senha.press('Enter')
  etapa('autenticacao')
- const campo=page.locator('input[id=nomePaciente]:visible')
- await campo.waitFor({timeout:15000}).catch(e=>identificarErroLogin(page,e))
- if(new URL(page.url()).origin!==origem)throw Error('origem')
+ const buscaImagem=(f:Frame)=>f.locator('input[id=nomePaciente]:visible,input[name=nomePaciente]:visible,input[placeholder="Nome do paciente" i]:visible')
+ const tela=await aguardarPainel(page,origem,buscaImagem)
+ const campo=buscaImagem(tela).first()
+ if(new URL(tela.url()).origin!==origem)throw Error('origem')
  etapa('unidade')
- const hospital=page.locator('table tbody tr .td-acoes').first()
+ const hospital=tela.locator('table tbody tr .td-acoes').first()
  await hospital.waitFor({timeout:3000}).catch(()=>{})
- const titulos=await page.locator('table tbody tr img.img-circle[title]').evaluateAll(imgs=>imgs.map(i=>i.getAttribute('title')||''))
+ const titulos=await tela.locator('table tbody tr img.img-circle[title]').evaluateAll(imgs=>imgs.map(i=>i.getAttribute('title')||''))
  const contaConferida=titulos.some(t=>normalizar(t)===unidades[cnes])
  if(!contaConferida&&titulos.some(t=>Object.values(unidades).includes(normalizar(t))))throw Error('unidade')
  etapa('filtro')
- const periodo=page.locator('input[id="30d"]')
- if(await page.locator('label[for="30d"]').isVisible())await page.locator('label[for="30d"]').click()
+ const periodo=tela.locator('input[id="30d"]')
+ if(await tela.locator('label[for="30d"]').isVisible())await tela.locator('label[for="30d"]').click()
  else if(await periodo.isVisible())await periodo.check()
- const dias=await periodo.isChecked().catch(()=>false)?30:await page.locator('input[id="7d"]').isChecked().catch(()=>false)?7:0
+ const dias=await periodo.isChecked().catch(()=>false)?30:await tela.locator('input[id="7d"]').isChecked().catch(()=>false)?7:0
  await preencherEntrada(campo,p.nomeCompleto.trim(),'nome')
- const buscar=page.locator('button:visible:has(i.fa-search)')
+ const buscar=tela.locator('button:visible:has(i.fa-search)')
  if(await buscar.count()===1)await buscar.click()
  else await campo.press('Enter')
  etapa('lista')
- const linhas=page.locator('table tbody tr:visible:has(td.td-acoes)')
- const vazia=page.getByText(/listagem vazia|nenhum (?:exame|registro|resultado)|n[aã]o (?:foram )?encontrad[oa]s? (?:exames|registros)/i).first()
+ const linhas=tela.locator('table tbody tr:visible:has(td.td-acoes)')
+ const vazia=tela.getByText(/listagem vazia|nenhum (?:exame|registro|resultado)|n[aã]o (?:foram )?encontrad[oa]s? (?:exames|registros)/i).first()
  const hoje=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Belem'})
  const estudos:Estudo[]=[]
  const vistos=new Set<string>()
@@ -286,9 +319,9 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
     if(correspondencias.filter(x=>x.exame?.id===exame.id).length!==1){parcial=true;continue}
     const item:Estudo={...exame,estado:'conferir'}
     estudos.push(item)
-    const celula=(titulo:string)=>page.locator('td[title='+JSON.stringify(titulo)+']')
+    const celula=(titulo:string)=>tela.locator('td[title='+JSON.stringify(titulo)+']')
     const linha=linhas.filter({has:celula(l.nome)}).filter({has:celula(l.nascimento)}).filter({has:celula(l.data)})
-     .filter({has:page.locator('img.img-circle[title='+JSON.stringify(l.unidade)+']')})
+     .filter({has:tela.locator('img.img-circle[title='+JSON.stringify(l.unidade)+']')})
     if(await linha.count()!==1){parcial=true;continue}
     const assinado=linha.locator('span.assinado:visible').filter({hasText:/^\s*Assinado\s*$/i})
     const w=linha.locator('.td-acoes button:visible:has(i.fa-file-word-o:visible), .td-acoes a:visible:has(i.fa-file-word-o:visible)')
@@ -301,14 +334,14 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
     }
     if(Date.now()>limite+14000){parcial=true;continue}
     if(await w.count()!==1){parcial=true;continue}
-    const conclusao=await lerJanela(page,w,p).catch(()=>'')
+    const conclusao=await lerJanela(tela,w,p).catch(()=>'')
     if(conclusao){item.estado='liberado';item.conclusao=conclusao}
     else parcial=true
    }
    break
   }
   if(!dados.length&&await vazia.isVisible()&&Date.now()>limite-7400)break
-  await page.waitForTimeout(300)
+  await tela.waitForTimeout(300)
  }while(Date.now()<limite)
  if(!estudos.length&&Date.now()>=limite)parcial=true
  return {estudos,dias,parcial,validouUnidade,homonimo}

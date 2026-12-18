@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto'
-import type {Page} from 'playwright-core'
+import type {Page,Frame} from 'playwright-core'
 import {normalizar,dataValida,type PacientePortal,type UnidadeImagem} from './portal-imagem'
-import {identificarErroLogin,preencherEntrada,type AcessoPortal,type EtapaPortal} from './mobilemed-server'
+import {aguardarPainel,preencherEntrada,type AcessoPortal,type EtapaPortal} from './mobilemed-server'
 import {lerLaboratorioLocalP6} from './importacao-laboratorio-local-p6'
 import {textoResumoLabGasoP6,temResultadosLabGasoP6} from './laboratorio-gasometria-p6'
 
@@ -22,7 +22,7 @@ export function unidadeLab(texto:string,cnes:UnidadeImagem){
 }
 // O servidor seleciona a conta pelo CNES antes de abrir uma sessão nova.
 // Um hospital explicitamente divergente continua impedindo a consulta.
-async function conferirUnidadeInformada(page:Page,cnes:UnidadeImagem){
+async function conferirUnidadeInformada(page:Frame,cnes:UnidadeImagem){
  const unidades=page.locator('[id=nomeUnidade]:visible,[id=nomeHospital]:visible,[id=nomeInstituicao]:visible,[id=nomeUsuario]:visible')
  const hospital=identificarUnidade((await unidades.allInnerTexts()).join(' '))
  if(hospital==='ambiguo')throw Error('ambiguo')
@@ -89,24 +89,32 @@ export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePort
  etapa('entrar')
  await page.getByRole('button',{name:'Entrar',exact:true}).click()
  etapa('autenticacao')
- const campo=page.locator('input[id=input_97]:visible')
- const pacientes=page.locator('[id=a_41]:visible').filter({hasText:/^\s*Paciente\s*$/i})
- // A pesquisa só aparece após o login. O texto do cabeçalho é opcional.
- await campo.or(pacientes).first().waitFor({timeout:16000}).catch(e=>identificarErroLogin(page,e))
+ const pesquisa=(f:Frame)=>f.locator('input[id=input_97]:visible,input[placeholder="Nome do paciente" i]:visible,input[aria-label="Nome do paciente" i]:visible')
+ const aba=(f:Frame)=>f.locator('[id=a_41]:visible').or(
+  f.locator('a:visible,button:visible,[role=tab]:visible').filter({hasText:/^\s*Pacientes?\s*$/i})
+ ).first()
+ // A área autenticada pode abrir direto na pesquisa, na aba Paciente
+ // ou no menu de entrada do laboratório. O cabeçalho não é obrigatório.
+ let tela=await aguardarPainel(page,origem,f=>pesquisa(f).or(aba(f)).or(f.locator('[id=nomeUsuario]:visible')))
  etapa('unidade')
- if(new URL(page.url()).origin!==origem)throw Error('origem')
- await conferirUnidadeInformada(page,cnes)
+ if(new URL(tela.url()).origin!==origem)throw Error('origem')
+ await conferirUnidadeInformada(tela,cnes)
  etapa('filtro')
- if(!await campo.isVisible())await pacientes.click()
- await campo.waitFor()
- if(new URL(page.url()).origin!==origem)throw Error('origem')
+ if(!await pesquisa(tela).first().isVisible()){
+  tela=await aguardarPainel(page,origem,f=>pesquisa(f).or(aba(f)),10000)
+  if(!await pesquisa(tela).first().isVisible())await aba(tela).click()
+  tela=await aguardarPainel(page,origem,pesquisa,10000)
+ }
+ const campo=pesquisa(tela).first()
+ if(new URL(tela.url()).origin!==origem)throw Error('origem')
+ await conferirUnidadeInformada(tela,cnes)
  await preencherEntrada(campo,p.nomeCompleto.trim(),'nome')
  await campo.press('Enter')
  etapa('lista')
- const tabela=page.locator('table:visible').filter({has:page.locator('th').filter({hasText:/data nasc/i})}).last()
- const vazio=page.getByText('Nada encontrado',{exact:true}).first()
+ const tabela=tela.locator('table:visible').filter({has:tela.locator('th').filter({hasText:/data nasc/i})}).last()
+ const vazio=tela.getByText('Nada encontrado',{exact:true}).first()
  await tabela.or(vazio).first().waitFor()
- const linhas=page.locator('tr:visible').filter({has:page.getByText(dataBR(p.dataNascimento),{exact:true})})
+ const linhas=tela.locator('tr:visible').filter({has:tela.getByText(dataBR(p.dataNascimento),{exact:true})})
  await linhas.first().or(vazio).first().waitFor({timeout:6500}).catch(()=>{})
  if(await vazio.isVisible()&&!await linhas.count())return {blocos:[],estado:'sem-exames'}
  const exatos=[]
@@ -119,21 +127,21 @@ export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePort
  etapa('cadastro')
  await exatos[0].click()
  const hoje=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Belem'})
- const ultimo=page.locator('[id=control_54]:visible').filter({hasText:/^[ÚU]ltimo resultado$/i}).or(page.getByRole('button',{name:/^[ÚU]ltimo resultado$/i})).first()
- const laudo=page.locator('.scrollHzProcedimento:visible')
- const ver=page.getByRole('button',{name:/^visualizar resultados?$/i}).or(page.getByRole('link',{name:/^visualizar resultados?$/i}))
- const pendente=page.getByText(/^(aguardando resultado|resultado pendente|em processamento|pendente|aguardando liberação|sem resultado|resultado ainda não disponível|nenhum resultado liberado)$/i)
- const pedido=page.getByText(/^(?:pedido|atendimento|amostra)\s*[:#-]?\s*\d{3,}/i)
+ const ultimo=tela.locator('[id=control_54]:visible').filter({hasText:/^[ÚU]ltimo resultado$/i}).or(tela.getByRole('button',{name:/^[ÚU]ltimo resultado$/i})).first()
+ const laudo=tela.locator('.scrollHzProcedimento:visible')
+ const ver=tela.getByRole('button',{name:/^visualizar resultados?$/i}).or(tela.getByRole('link',{name:/^visualizar resultados?$/i}))
+ const pendente=tela.getByText(/^(aguardando resultado|resultado pendente|em processamento|pendente|aguardando liberação|sem resultado|resultado ainda não disponível|nenhum resultado liberado)$/i)
+ const pedido=tela.getByText(/^(?:pedido|atendimento|amostra)\s*[:#-]?\s*\d{3,}/i)
  await ultimo.or(ver).or(pendente).first().waitFor({timeout:7000}).catch(()=>{})
  if(await ultimo.isVisible()&&await ultimo.isEnabled()){
-  const ficha=await page.locator('body').innerText()
+  const ficha=await tela.locator('body').innerText()
   if(!normalizar(ficha).includes(normalizar(p.nomeCompleto))||!ficha.includes(dataBR(p.dataNascimento)))return {blocos:[],estado:'identidade'}
  etapa('resultado')
   await ultimo.click()
   await laudo.first().waitFor({state:'visible',timeout:8500}).catch(()=>{})
   if(await laudo.count()){
    await laudo.first().locator('.estiloLinha').first().waitFor()
-   const texto=await page.locator('body').innerText()
+   const texto=await tela.locator('body').innerText()
    const cabecalho=texto.split(/imprimir laudo/i).at(-1)?.slice(0,900)||''
  etapa('resumo')
    const grupos=await laudo.evaluateAll(gs=>gs.map(g=>Array.from(g.querySelectorAll('.estiloLinha')).map(l=>Array.from(l.querySelectorAll<HTMLElement>('.estiloCampo')).map(c=>c.innerText))))
@@ -144,9 +152,9 @@ export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePort
   const semVisualizacao=await ver.count()===0||await ver.count()===1&&!await ver.isEnabled()
   return {blocos:[],estado:semVisualizacao&&(await pendente.first().isVisible()||await pedido.first().isVisible())?'pendente':'conferir'}
  }
- const popup=page.waitForEvent('popup',{timeout:3200}).catch(()=>null)
+ const popup=tela.page().waitForEvent('popup',{timeout:3200}).catch(()=>null)
  await ver.click()
- const destino=await popup||page
+ const destino=await popup||tela.page()
  await destino.waitForLoadState('domcontentloaded')
  for(const frame of destino.frames()){
   if(!frame.url().startsWith(origem+'/'))continue

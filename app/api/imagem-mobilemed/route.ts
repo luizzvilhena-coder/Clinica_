@@ -8,7 +8,7 @@ import {contaDoPortal} from '@/lib/sessao-portal-server'
 
 export const runtime='nodejs'
 export const preferredRegion='gru1'
-export const maxDuration=60
+export const maxDuration=90
 const resposta=(body:object,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'private, no-store'}})
 const ocupados=new Map<string,number>()
 async function consultar(req:NextRequest){
@@ -41,7 +41,7 @@ async function consultar(req:NextRequest){
   if(!p)return resposta({erro:'leito'},409)
   const {browser,page}=await abrirPortal('laudos.mobilemed.com.br',passo)
   const fechar=()=>{void browser.close().catch(()=>{})}
-  const timer=setTimeout(fechar,41500)
+  const timer=setTimeout(fechar,70000)
   req.signal.addEventListener('abort',fechar,{once:true})
   try{
    const resultado=await lerMobilemed(page,acesso,p,cnes,passo)

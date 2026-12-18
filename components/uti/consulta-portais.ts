@@ -19,6 +19,9 @@ const etapas:Record<string,string>={
  retorno:'O portal respondeu sem abrir o campo de senha',conta:'O portal não reconheceu a conta'
 }
 const causas:Record<string,string>={
+ loginaberto:'o portal permaneceu na tela de entrada após o envio',painel:'o painel abriu, mas a pesquisa de pacientes não apareceu',
+ semretorno:'o portal não exibiu o painel nem uma mensagem de login',limite:'o portal informou excesso de tentativas',
+ 
  ambiguo:'o portal mostra duas unidades',divergente:'a unidade exibida difere do local do plantão',
  rotulo:'o nome exibido não corresponde à unidade ou à conta cadastrada',ausente:'o cabeçalho não identificou a unidade',
  vazio:'o portal esvaziou o e-mail',invalido:'o formulário não aceitou o formato do e-mail',
