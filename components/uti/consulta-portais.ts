@@ -43,7 +43,7 @@ const mensagens:Record<string,string>={
  formato:'O leitor não conseguiu interpretar a resposta do servidor.'
 }
 const http:Record<number,string>={
- 401:'A sessão do eClinic expirou ou não pôde ser confirmada.',403:'Acesso à consulta negado pelo eClinic.',
+ 401:'Entre novamente no eClinic para retomar a consulta. As contas dos portais continuam configuradas.',403:'Acesso à consulta negado pelo eClinic.',
  404:'Rota de consulta não encontrada.',408:'A requisição excedeu o tempo de espera.',
  429:'Limite de consultas atingido.',500:'Erro interno do eClinic.',502:'Resposta inválida do servidor.',
  503:'Serviço do eClinic temporariamente indisponível.',504:'O servidor excedeu o tempo de resposta.'
@@ -64,6 +64,20 @@ function avisoFalha(url:string,status:number,erro?:string,codigo?:string){
  return portal+' · '+motivo+' ('+[prefixo,tipo.toUpperCase(),status||''].filter(Boolean).join('-')+')'
 }
 function estaOculto(){return document.hidden}
+// Compartilhar uma única renovação entre laboratório, imagem e os leitos da fila.
+// O eClinic revalida os cookies protegidos; não armazenar a senha no navegador.
+let renovacao:Promise<boolean>|undefined
+function renovarSessao(){
+ if(!renovacao){
+  renovacao=fetch('/api/auth',{credentials:'same-origin',cache:'no-store'})
+   .then(async res=>{
+    if(!res.ok)return false
+    const dados=await res.json()
+    return dados?.ok===true&&dados.modo==='profissional'&&dados.administrador===true
+   }).catch(()=>false).finally(()=>{renovacao=undefined})
+ }
+ return renovacao
+}
 export function criarConsulta<T>(url:string,interpretar:(r:any)=>Resposta<T>){
  // Apenas em memória e durante a visualização deste paciente.
  const ativos=new Map<string,Estado<T>>()
@@ -95,6 +109,13 @@ export function criarConsulta<T>(url:string,interpretar:(r:any)=>Resposta<T>){
       return {res,r}
      }
      let {res,r}=await buscar()
+     if(res.status===401&&await renovarSessao()){
+      if(!atual)return
+      if(estaOculto()){exibir({itens:[],aviso:'Consulta pausada.'});return}
+      const retomada=await buscar()
+      res=retomada.res
+      r=retomada.r
+     }
      // Recuperar uma fila ocupada ou indisponibilidade do eClinic antes de entrar
      // no portal. Nunca repetir quando o portal recusou a autenticação.
      if(r?.erro==='ocupado'||(!r?.erro&&(res.status===503||res.status===504))){
@@ -119,7 +140,7 @@ export function criarConsulta<T>(url:string,interpretar:(r:any)=>Resposta<T>){
     finally{pendente=false}
    })
   }
-  const reabrir=()=>{if(document.visibilityState==='visible'&&(!estado.dados||estado.dados.aviso==='Consulta pausada.'))consultar()}
+  const reabrir=()=>{if(document.visibilityState==='visible'&&(!estado.dados||estado.dados.aviso==='Consulta pausada.'||estado.dados.aviso.includes('-401)')))consultar()}
   const inicio=setTimeout(consultar,url.includes('lab-diagnogest')?1700:850)
   const hora=setInterval(consultar,3600000)
   window.addEventListener('online',consultar)

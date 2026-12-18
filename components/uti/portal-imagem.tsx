@@ -23,7 +23,8 @@ export function AvisoImagem(props:LeitoPortal){
  return <span className="text-xs font-bold text-primary">Imagem · {[
   liberados?liberados===1?'Laudo liberado':liberados+' laudos liberados':'',
   pendentes?pendentes===1?'Laudo pendente':pendentes+' laudos pendentes':'',
-  novos.some(x=>x.estado==='conferir')?'Conferir exame':''
+  novos.some(x=>x.estado==='conferir'&&x.leitura)?'Leitura original disponível':'',
+  novos.some(x=>x.estado==='conferir'&&!x.leitura)?'Conferir exame':''
  ].filter(Boolean).join(' · ')}</span>
 }
 export function PortalImagem(props:Props){
@@ -49,7 +50,8 @@ export function PortalImagem(props:Props){
   {novos.map(e=>{
    const rotulo=e.data.split('-').reverse().join('/')+' '+e.hora+' · '+e.tipo
    if(e.estado==='conferir')return <details key={e.id} className="border-t pt-1">
-    <summary className="cursor-pointer py-2">{rotulo} · <strong className="text-primary">{e.leitura?'Conferir leitura · Ver laudo':'Leitura indisponível · Ver motivo'}</strong></summary>
+    <summary className="cursor-pointer py-2">{rotulo} · <strong className="text-primary">{e.leitura?'Ver laudo original':'Leitura indisponível · Ver motivo'}</strong></summary>
+    {e.leitura&&e.motivo&&<p>{e.motivo}</p>}
     <div className="whitespace-pre-wrap break-words rounded bg-background p-2">{e.leitura||e.motivo||'O texto do laudo não foi recebido.'}</div>
    </details>
    if(e.estado!=='liberado'||!e.conclusao)return <div key={e.id} className="flex flex-wrap justify-between gap-1 border-t pt-1">
