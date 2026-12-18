@@ -1,3 +1,4 @@
+import {compactarLaudo} from '@/lib/portal-imagem'
 import {PortalImagem} from '../portal-imagem'
 import {useState} from 'react'
 import {InclusaoRegistroP6} from '../inclusao-registro-p6'
@@ -35,7 +36,7 @@ export function ExamesImagem({s,update,confirmarSalvamento,hoje,hospital,numero,
    limpar()
  })
  const editar=(item:NonNullable<typeof s.examesImagem>[number])=>{
-  setEditId(item.id);setAberto(true);setData(item.data||'');setLaudo(item.laudo||'');setOutro('')
+  setEditId(item.id);setAberto(true);setData(item.data||'');setLaudo(compactarLaudo(item.laudo||''));setOutro('')
   const contrastado=/\s*(?:·\s*)?com contraste$/i.test(item.tipo)
   const nome=item.tipo.replace(/\s*(?:·\s*)?(?:com contraste|sem contraste|contraste não informado|conferir contraste)$/i,'').trim().replace(/^Raio-X de /i,'RX DE ')
   setContraste(contrastado)
@@ -44,7 +45,7 @@ export function ExamesImagem({s,update,confirmarSalvamento,hoje,hospital,numero,
    setTipo(modalidade)
    const trecho=/^Angio-(?:TC|RM)\b/i.test(nome)?nome:nome.slice((modalidade+' DE ').length)
    const side=trecho.match(/\s+\((direito|esquerdo|bilateral)\)$/i)
-   const lugar=side?trecho.slice(0,-side[0].length):trecho
+   const lugar=side?trecho.slice(0,-side[0].length):modalidade==='RX'?trecho.replace(/\s+\((?:AP|PA)\)$/i,''):trecho
    const encontrado=REGIOES[modalidade].find(x=>x.toLocaleLowerCase('pt-BR')===lugar.toLocaleLowerCase('pt-BR'))
    setRegiao(encontrado||'Outro local');setRegiaoLivre(encontrado?'':lugar);setLado(side?side[1].toLocaleLowerCase('pt-BR'):'')
   }else if(TIPOS.includes(nome as Modalidade)&&nome!=='Outro'){
@@ -54,8 +55,9 @@ export function ExamesImagem({s,update,confirmarSalvamento,hoje,hospital,numero,
  const salvar=()=>{
   const anterior=editId?.startsWith('mm-')?s.examesImagem?.find(e=>e.id===editId)?.tipo:''
   const sufixo=anterior?.match(/ · (?:sem contraste|contraste não informado|conferir contraste)$/i)?.[0]||''
-  const nome=tipo==='Outro'?outro.trim():temRegiao?`${/^Angio-(?:TC|RM)\b/i.test(local)?local:`${tipo} DE ${local}`}${lado&&LATERAIS.test(local)?` (${lado})`:''}${(tipo==='TC'||tipo==='RM')?(contraste?' · com contraste':sufixo):''}`:tipo
-  const texto=laudo.trim()
+  const projecao=tipo==='RX'&&local==='Tórax'?anterior?.match(/ \((?:AP|PA)\)$/i)?.[0]||'':''
+  const nome=tipo==='Outro'?outro.trim():temRegiao?`${/^Angio-(?:TC|RM)\b/i.test(local)?local:`${tipo} DE ${local}`}${projecao}${lado&&LATERAIS.test(local)?` (${lado})`:''}${(tipo==='TC'||tipo==='RM')?(contraste?' · com contraste':sufixo):''}`:tipo
+  const texto=compactarLaudo(laudo)
   if(!podeSalvar||!texto||!nome.trim())return
   const id=editId||crypto.randomUUID()
   update(st=>({
@@ -84,7 +86,7 @@ export function ExamesImagem({s,update,confirmarSalvamento,hoje,hospital,numero,
    <select aria-label="Selecionar exame de imagem" value={tipo} onChange={e=>{setTipo(e.target.value as Modalidade);setRegiao('');setRegiaoLivre('');setLado('');setContraste(false)}} className="w-full min-w-0 rounded border bg-background px-2 text-xs"><option value="">Selecionar...</option>{TIPOS.map(x=><option key={x} value={x}>{({TC:'Tomografia computadorizada',RX:'Radiografia',USG:'Ultrassonografia',RM:'Ressonância magnética'} as Record<string,string>)[x]||x}</option>)}</select>
   </InclusaoRegistroP6>
   {exames.length>0&&<FaixaPreviasP6 rotulo="Exames de imagem registrados">
-   {exames.map(x=><PreviaRegistroP6 key={x.id} nome={x.id.startsWith('mm-')?x.tipo+' · Mobilemed':x.tipo} data={x.data} texto={x.laudo}
+   {exames.map(x=><PreviaRegistroP6 key={x.id} nome={x.id.startsWith('mm-')?x.tipo+(x.hora?' · '+x.hora:'')+' · Mobilemed':x.tipo} data={x.data} texto={compactarLaudo(x.laudo||'')}
     expandido={editId===x.id} leitura onClick={()=>editar(x)}/>)}
   </FaixaPreviasP6>}
   {aberto&&<div data-p6-frame="none" className="space-y-3 p-2">

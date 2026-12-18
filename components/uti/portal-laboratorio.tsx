@@ -25,7 +25,7 @@ function repetida(s:LeitoPortal['s'],b:Coleta){
   l.values[k as keyof typeof l.values]===v))
  return !!laboratorio&&(b.gasometrias||[]).every(g=>s.gasometriasP6?.some(x=>mesmaHora(x.data,x.horaColeta)&&x.tipo===g.tipo&&JSON.stringify(x.valores)===JSON.stringify(g.valores)&&JSON.stringify(x.complementares)===JSON.stringify(g.complementares)))
 }
-const useLab=criarConsulta<Coleta>('/api/lab-diagnogest',r=>({itens:r.blocos,leitura:r.leitura,aviso:[r.leitura&&r.estado==='conferir'?'Resumo automático indisponível. Abra a leitura original.':situacoes[r.estado]??'Consulta incompleta.',r.estado==='liberado'&&r.pendentes?'Há exames pendentes.':'',r.incompletos?'Alguns exames precisam de conferência.':''].filter(Boolean).join(' ')}))
+const useLab=criarConsulta<Coleta>('/api/lab-diagnogest',r=>({itens:r.blocos,leitura:r.leitura,aviso:[r.leitura&&r.estado==='conferir'?'Resumo automático indisponível. Abra a leitura original.':situacoes[r.estado]??'Consulta incompleta.',r.estado==='liberado'&&r.pendentes?'Há exames pendentes.':'',r.incompletos?'Alguns exames precisam de conferência.':'',r.historicoParcial?'Histórico parcial. Não foi possível conferir todos os pedidos anteriores.':''].filter(Boolean).join(' ')}))
 export function AvisoLab(props:LeitoPortal){
  const {itens,aviso}=useLab(props)
  const novo=itens.some(b=>!repetida(props.s,b))

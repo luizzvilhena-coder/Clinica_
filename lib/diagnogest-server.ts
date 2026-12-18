@@ -87,7 +87,7 @@ export function lerLaudoShift(cabecalho:string,grupos:string[][][],p:PacientePor
   else incompletos++
  }
  const leituras:string[]=[]
- const blocos=[...coletas.keys()].sort().reverse().slice(0,5).flatMap(chave=>{
+ const blocos=[...coletas.keys()].sort().reverse().flatMap(chave=>{
   const c=coletas.get(chave)!
   const leitura=[...c.originais].join('\n\n')
   leituras.push(leitura)
@@ -104,81 +104,203 @@ type ColetaPortal=ReturnType<typeof resumirDiagnogest>[number]&{leitura?:string}
 const horario=(b:ColetaPortal)=>b.date+' '+(b.horaColeta||'')
 function recentes(blocos:ColetaPortal[]){
  const unicos=[...new Map(blocos.map(b=>[b.id,b])).values()].sort((a,b)=>horario(b).localeCompare(horario(a)))
- const datas=new Set([...new Set(unicos.map(horario))].slice(0,5))
- return unicos.filter(b=>datas.has(horario(b)))
+ const datas=new Set([...new Set(unicos.map(b=>b.date))].slice(0,5))
+ return unicos.filter(b=>datas.has(b.date))
 }
 
-async function lerHistorico(tela:Frame,p:PacientePortal,hoje:string,etapa:EtapaPortal){
+// Na ficha do paciente, "Último resultado" pode mostrar só um pedido.
+// Capturar primeiro as datas e voltar à lista após cada laudo.
+const rotuloVer=/^\s*(?:visualizar|ver|abrir|consultar)\s+(?:os?\s+)?(?:resultados?|laudos?)\s*$/i
+const seletorVer='[title^="Visualizar resultado" i]:visible,[aria-label^="Visualizar resultado" i]:visible,[title^="Visualizar laudo" i]:visible,input[value^="Visualizar resultado" i]:visible'
+function verResultado(raiz:Frame|import('playwright-core').Locator){
+ return raiz.locator('button:visible,a:visible,[role=button]:visible').filter({hasText:rotuloVer}).or(raiz.locator(seletorVer))
+}
+function ordemPedido(texto:string){
+ const m=texto.match(/\b(\d{2})[/. -](\d{2})[/. -](\d{4}|\d{2})\b(?:\s*(?:às|-)?\s*(\d\d:\d\d))?/i)
+ if(!m)return ''
+ const dia=(m[3].length===2?'20':'')+m[3]+'-'+m[2]+'-'+m[1]
+ return dataValida(dia)?dia+' '+(m[4]||''):''
+}
+async function pedidosDaFicha(tela:Frame,p:PacientePortal,hoje:string){
+ const linhas=tela.locator('tr:visible,[role=row]:visible').filter({hasText:/\d\d[./-]\d\d[./-]\d{2}/})
+ const metadados=await linhas.evaluateAll(els=>els.map((el,i)=>{
+  const tabela=el.closest('table,[role=grid],[role=table]')
+  const campos=Array.from(el.querySelectorAll<HTMLElement>(':scope > td,:scope > [role=gridcell]')).map(c=>c.innerText.trim())
+  const titulos=Array.from(tabela?.querySelectorAll<HTMLElement>('thead th,[role=columnheader]')||[]).map(c=>c.innerText.trim())
+  const coluna=titulos.findIndex(t=>/data|coleta|entrada|cadastro|atendimento/i.test(t)&&!/nasc|libera/i.test(t))
+  return {i,titulos,campos,coluna,aninhada:!!el.querySelector('table,tr'),texto:(el as HTMLElement).innerText.trim()}
+ }))
+ const opcoes=[]
+ const ocorrencias=new Map<string,number>()
+ for(const m of metadados){
+  if(m.aninhada||!m.campos.length||m.titulos.some(t=>/nasc/i.test(t)))continue
+  const ordem=ordemPedido(m.campos[m.coluna]||"")||ordemPedido(m.texto)
+  if(!ordem||ordem.slice(0,10)>hoje||ordem.slice(0,10)===p.dataNascimento)continue
+  const nome=m.titulos.findIndex(t=>/^(?:nome(?: do paciente)?|paciente)$/i.test(t))
+  if(nome>=0&&normalizar(m.campos[nome]||'')!==normalizar(p.nomeCompleto))continue
+  const linha=linhas.nth(m.i)
+  const botao=verResultado(linha).first()
+  const direto=await botao.count()>0
+  if(!direto&&!m.titulos.some(t=>/pedido|atendimento|protocolo|solicitaç|amostra|coleta|requisiç|ordem de servi|registro|exames?|resultados?/i.test(t)))continue
+  const indice=ordemPedido(m.campos[m.coluna]||'')?m.coluna:m.campos.findIndex(c=>!!ordemPedido(c))
+  if(!direto&&indice<0)continue
+  const id=m.campos.join('|')
+  const n=ocorrencias.get(id)||0
+  ocorrencias.set(id,n+1)
+  opcoes.push({ordem,id:id+'#'+n,direto,alvo:direto?botao:linha.locator(':scope > td,:scope > [role=gridcell]').nth(indice)})
+ }
+ return opcoes.sort((a,b)=>b.ordem.localeCompare(a.ordem))
+}
+async function lerPedidosDaFicha(tela:Frame,p:PacientePortal,hoje:string,etapa:EtapaPortal,limite:number){
+ const blocos:ColetaPortal[]=[]
+ const visitados=new Set<string>()
+ let incompletos=0,pendentes=0,restantes=0
+ const laudo=tela.locator('.scrollHzProcedimento:visible')
+ const voltar=tela.getByRole('button',{name:/^\s*(?:voltar(?: à lista| para a lista)?|fechar(?: laudo)?|lista de (?:pedidos|atendimentos)|retornar)\s*$/i})
+  .or(tela.getByRole('link',{name:/^(voltar|retornar)$/i})).or(tela.locator('[title="Voltar" i]:visible,input[value="Voltar" i]:visible'))
+ for(let i=0;i<12&&Date.now()<limite;i++){
+  let nova:Page|undefined
+  try{
+   if(!tela.url().startsWith(origem+'/'))break
+   const lista=await pedidosDaFicha(tela,p,hoje)
+   const faltam=lista.filter(x=>!visitados.has(x.id))
+   restantes=faltam.length
+   const pedido=faltam[0]
+   if(!pedido)break
+   if(new Set(blocos.map(b=>b.date)).size>=5&&pedido.ordem.slice(0,10)<recentes(blocos).at(-1)!.date)break
+   etapa('historico')
+   visitados.add(pedido.id)
+   restantes--
+   if(!await pedido.alvo.isEnabled()){pendentes++;continue}
+   const anteriores=new Set(tela.page().context().pages())
+   const antes=(await laudo.allInnerTexts()).join('\n')
+   await pedido.alvo.click({timeout:2200})
+   if(!pedido.direto){
+    const ver=verResultado(tela)
+    await ver.first().or(laudo.first()).first().waitFor({timeout:2200}).catch(()=>{})
+    if(!await laudo.count()&&await ver.count()===1&&await ver.isEnabled()&&!tela.page().context().pages().some(pg=>!anteriores.has(pg)))await ver.click({timeout:2200})
+   }
+   let documento:Frame|undefined
+   const ate=Math.min(limite,Date.now()+5500)
+   do{
+    await tela.waitForTimeout(220)
+    nova=tela.page().context().pages().find(pg=>!anteriores.has(pg)&&!pg.isClosed())
+    for(const f of (nova||tela.page()).frames()){
+     if(!f.url().startsWith(origem+'/'))continue
+     const procedimentos=f.locator('.scrollHzProcedimento:visible')
+     const atual=(await procedimentos.allInnerTexts()).join('\n')
+     if(atual&&atual!==antes&&/coleta/i.test(atual)){documento=f;break}
+     if(!atual&&await f.getByText(/coleta\s*:?\s*\d{2}\/\d{2}/i).first().isVisible()){documento=f;break}
+    }
+   }while(!documento&&Date.now()<ate)
+   if(documento){
+    // A data da lista serve apenas para navegação. Cada laudo confirma de
+    // novo o nome e o nascimento e fornece sua própria data de coleta.
+    await documento.waitForTimeout(300)
+    const r=await lerDocumento(documento,p,hoje)
+    if(['nome','nascimento','cabecalho'].includes(r.estado)){incompletos++;break}
+    blocos.push(...r.blocos)
+    pendentes+=r.pendentes||0
+    incompletos+=r.incompletos||0
+   }else incompletos++
+   if(!nova&&(!await pedido.alvo.isVisible()||await laudo.count())){
+    if(await voltar.count()!==1){if(!await pedido.alvo.isVisible())break}
+    else{
+     await voltar.click({timeout:2200})
+     await tela.locator('tr:visible,[role=row]:visible').filter({hasText:/\d\d[./-]\d\d[./-]\d{2}/}).first().waitFor({timeout:3500})
+    }
+   }
+  }catch{incompletos++;break}
+  finally{if(nova)await nova.close().catch(()=>{})}
+ }
+ return {blocos:recentes(blocos),pendentes,incompletos,visitados:visitados.size,historicoParcial:!!incompletos||restantes>0&&new Set(blocos.map(b=>b.date)).size<5}
+}
+
+async function lerDocumento(tela:Frame,p:PacientePortal,hoje:string):Promise<{estado:string;blocos:ColetaPortal[];pendentes?:number;incompletos?:number;leitura?:string}>{
+ if(!tela.url().startsWith(origem+'/'))throw Error('origem')
+ const laudo=tela.locator('.scrollHzProcedimento:visible')
+ const texto=await tela.locator('body').innerText({timeout:1800})
+ if(!await laudo.count()){
+  const blocos=texto.length<=100000&&/(liberado|liberação|assinado|liberad[oa] em)/i.test(texto)?resumirDiagnogest(texto,p,hoje):[]
+  return {blocos,estado:blocos.length?'liberado':'conferir',incompletos:blocos.length?0:1}
+ }
+ const inicio=texto.split(/imprimir laudo/i).at(-1)||''
+ const cabecalho=/paciente\s*:/i.test(inicio)?inicio.slice(0,1800):texto.slice(0,1800)
+ const grupos=await laudo.evaluateAll(gs=>gs.map(g=>Array.from(g.querySelectorAll('.estiloLinha')).map(l=>Array.from(l.querySelectorAll<HTMLElement>('.estiloCampo')).map(c=>c.innerText))))
+ return lerLaudoShift(cabecalho,grupos,p,hoje)
+}
+
+const tituloHistorico=/^(?:resultados anteriores|histórico(?: de (?:resultados|pedidos|atendimentos))?|todos os resultados|pedidos|atendimentos|lista de (?:pedidos|atendimentos))$/i
+function botaoHistorico(tela:Frame){
+ return tela.locator('a:visible,button:visible,[role=tab]:visible,[role=button]:visible').filter({hasText:tituloHistorico})
+}
+async function lerHistorico(tela:Frame,p:PacientePortal,hoje:string,etapa:EtapaPortal,limite:number){
  const resultados:ColetaPortal[]=[]
  const vistos=new Set<string>()
- const limite=Date.now()+32000
- let pendentes=0,incompletos=0
- let inicial:ReturnType<typeof lerLaudoShift>|undefined
- const laudo=tela.locator('.scrollHzProcedimento:visible')
- const anterior=tela.locator('button:visible,a:visible,input[type=button]:visible,[role=button]:visible').filter({hasText:/^(?:(?:resultado|laudo|pedido|atendimento|exame)\s+)?anterior$/i})
-  .or(tela.locator('[title="Resultado anterior" i]:visible,[aria-label="Resultado anterior" i]:visible,[title="Laudo anterior" i]:visible,input[value="Anterior" i]:visible'))
- const voltar=tela.getByRole('button',{name:/^(?:Voltar|Voltar para (?:a )?lista|Fechar laudo)$/i}).or(tela.getByRole('link',{name:/^Voltar$/i}))
- const historico=tela.getByRole('button',{name:/^(?:Resultados anteriores|Histórico de resultados|Todos os resultados)$/i}).or(tela.getByRole('link',{name:/^(?:Resultados anteriores|Histórico de resultados|Todos os resultados)$/i}))
- const linhas=tela.locator('tr:visible').filter({hasText:/\d\d\/\d\d\/\d{4}/})
- const abrir=linhas.locator('a:visible,button:visible,[role=button]:visible').filter({hasText:/^(?:visualizar|ver|abrir)\s+(?:resultados?|laudo)$/i})
-  .or(linhas.locator('[title="Visualizar resultados" i]:visible,[title="Visualizar resultado" i]:visible,input[value="Visualizar resultados" i]:visible'))
  const usados=new Set<string>()
- let emLista=false
- for(let i=0;i<10&&Date.now()<limite;i++){
+ let pendentes=0,incompletos=0,historicoParcial=false
+ let inicial:Awaited<ReturnType<typeof lerDocumento>>|undefined
+ const laudo=tela.locator('.scrollHzProcedimento:visible')
+ const anterior=tela.locator('button:visible,a:visible,[role=button]:visible').filter({hasText:/^(?:(?:resultado|laudo|pedido|atendimento|exame)\s+)?anterior$/i})
+  .or(tela.locator('[title="Anterior" i]:visible,[title="Resultado anterior" i]:visible,[aria-label="Resultado anterior" i]:visible,[title="Laudo anterior" i]:visible,[title="Atendimento anterior" i]:visible,input[value="Anterior" i]:visible'))
+ const voltar=tela.getByRole('button',{name:/^(?:Voltar|Voltar para (?:a )?lista|Fechar(?: laudo)?|Retornar)$/i}).or(tela.getByRole('link',{name:/^Voltar$/i})).or(tela.locator('[title="Voltar" i]:visible,input[value="Voltar" i]:visible'))
+ for(let i=0;i<14&&Date.now()<limite;i++){
   try{
-   if(new URL(tela.url()).origin!==origem)throw Error('origem')
-   await laudo.first().locator('.estiloLinha').first().waitFor({timeout:4500})
-   const texto=await tela.locator('body').innerText()
-   const inicio=texto.split(/imprimir laudo/i).at(-1)||''
-   const cabecalho=/paciente\s*:/i.test(inicio)?inicio.slice(0,1800):texto.slice(0,1800)
+   await laudo.first().locator('.estiloLinha').first().waitFor({timeout:4000})
    etapa('resumo')
-   const grupos=await laudo.evaluateAll(gs=>gs.map(g=>Array.from(g.querySelectorAll('.estiloLinha')).map(l=>Array.from(l.querySelectorAll<HTMLElement>('.estiloCampo')).map(c=>c.innerText))))
-   const r=lerLaudoShift(cabecalho,grupos,p,hoje)
-   if(!inicial)inicial=r
-   if(!('pendentes' in r)){if(i===0)return r;incompletos++;break}
-   const marca=JSON.stringify(grupos)
-   if(!vistos.has(marca)){
-    vistos.add(marca)
+   const r=await lerDocumento(tela,p,hoje)
+   inicial??=r
+   if(['nome','nascimento','cabecalho'].includes(r.estado)){if(!i)return r;historicoParcial=true;break}
+   const antes=(await laudo.allInnerTexts()).join('\n')
+   const repetido=vistos.has(antes)
+   if(!repetido){
+    vistos.add(antes)
     resultados.push(...r.blocos)
     pendentes+=r.pendentes||0
     incompletos+=r.incompletos||0
-   }else if(!emLista)break
-   if(new Set(resultados.map(horario)).size>=5)break
+   }
+   if(new Set(resultados.map(b=>b.date)).size>=5)break
    etapa('historico')
-   const antes=await laudo.allInnerTexts()
-   if(!emLista&&await anterior.count()===1&&await anterior.isEnabled()){
+   const seletores=tela.locator('select:visible').filter({has:tela.locator('option').filter({hasText:/\d\d[./-]\d\d[./-]\d{2}/})})
+   const opcoes=await seletores.count()===1?await seletores.evaluate((el:HTMLSelectElement)=>Array.from(el.options).map(o=>({i:o.index,t:o.text,atual:o.selected,desativada:o.disabled}))):[]
+   for(const o of opcoes)if(o.atual)usados.add(o.i+'|'+o.t)
+   const proxima=opcoes.map(o=>({...o,ordem:ordemPedido(o.t)})).filter(o=>!o.desativada&&!usados.has(o.i+'|'+o.t)&&o.ordem&&o.ordem.slice(0,10)<=hoje&&o.ordem.slice(0,10)!==p.dataNascimento).sort((a,b)=>b.ordem.localeCompare(a.ordem))[0]
+   if(proxima){
+    usados.add(proxima.i+'|'+proxima.t)
+    await seletores.selectOption({index:proxima.i},{timeout:2000})
+   }else if(!repetido&&await anterior.count()===1&&await anterior.isEnabled()){
     await anterior.click({timeout:2200})
    }else{
-    if(!await abrir.count()){
-     const botao=!emLista&&await historico.count()===1?historico:voltar
-     if(await botao.count()!==1)break
-     await botao.click({timeout:2200})
-     await abrir.first().waitFor({timeout:2500}).catch(()=>{})
+    if(!repetido&&(opcoes.length>1||await anterior.count()===1&&!await anterior.isEnabled()))break
+    const historico=botaoHistorico(tela)
+    const datas=tela.locator('tr:visible,[role=row]:visible').filter({hasText:/\d\d[./-]\d\d[./-]\d{2}/})
+    for(let k=0;k<2&&Date.now()<limite;k++){
+     if((await pedidosDaFicha(tela,p,hoje)).length)break
+     const acao=await historico.count()===1?historico:k===0?voltar:verResultado(tela)
+     if(await acao.count()!==1||!await acao.isEnabled())break
+     await acao.click({timeout:2200})
+     await datas.first().waitFor({timeout:2300}).catch(()=>{})
     }
-    emLista=true
-    const opcoes=[]
-    for(const acao of (await abrir.all()).slice(0,40)){
-     const linha=await acao.locator('xpath=ancestor::tr[1]').innerText({timeout:900})
-     const data=linha.match(/(\d\d)\/(\d\d)\/(\d{4})(?:\s+(\d\d:\d\d))?/)
-     if(!data||usados.has(linha)||!await acao.isEnabled())continue
-     opcoes.push({acao,linha,ordem:data[3]+data[2]+data[1]+(data[4]||'')})
-    }
-    const proxima=opcoes.sort((a,b)=>b.ordem.localeCompare(a.ordem))[0]
-    if(!proxima)break
-    usados.add(proxima.linha)
-    await proxima.acao.click({timeout:2400})
+    const ficha=await lerPedidosDaFicha(tela,p,hoje,etapa,limite)
+    resultados.push(...ficha.blocos)
+    incompletos+=ficha.incompletos
+    pendentes+=ficha.pendentes
+    historicoParcial=ficha.historicoParcial||!ficha.visitados&&vistos.size===1
+    break
    }
-   const fim=Date.now()+5000
+   const fim=Math.min(limite,Date.now()+4600)
    do{
     await tela.waitForTimeout(250)
-    const atual=await laudo.allInnerTexts()
-    if(atual.length&&JSON.stringify(atual)!==JSON.stringify(antes))break
+    const atual=(await laudo.allInnerTexts()).join('\n')
+    if(atual&&atual!==antes&&/coleta/i.test(atual)){await tela.waitForTimeout(300);break}
    }while(Date.now()<fim)
-  }catch(e){if(!inicial)throw e;incompletos++;break}
+   if(Date.now()>=fim)historicoParcial=true
+  }catch(e){if(!inicial)throw e;historicoParcial=true;break}
  }
  const blocos=recentes(resultados)
- if(!blocos.length)return inicial||{blocos:[],estado:'conferir'}
- return {blocos,estado:'liberado',pendentes,incompletos}
+ historicoParcial||=Date.now()>=limite
+ if(!blocos.length)return {...(inicial||{blocos:[],estado:'conferir'}),historicoParcial}
+ return {blocos,estado:'liberado',pendentes,incompletos,historicoParcial}
 }
 export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePortal,cnes:UnidadeImagem,etapa:EtapaPortal=()=>{}){
  etapa('site')
@@ -243,39 +365,52 @@ export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePort
  const hoje=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Belem'})
  const ultimo=tela.locator('[id=control_54]:visible').filter({hasText:/^[ÚU]ltimo resultado$/i}).or(tela.getByRole('button',{name:/^[ÚU]ltimo resultado$/i})).first()
  const laudo=tela.locator('.scrollHzProcedimento:visible')
- const ver=tela.getByRole('button',{name:/^visualizar resultados?$/i}).or(tela.getByRole('link',{name:/^visualizar resultados?$/i}))
+ const ver=verResultado(tela)
  const pendente=tela.getByText(/^(aguardando resultado|resultado pendente|em processamento|pendente|aguardando liberação|sem resultado|resultado ainda não disponível|nenhum resultado liberado)$/i)
  const pedido=tela.getByText(/^(?:pedido|atendimento|amostra)\s*[:#-]?\s*\d{3,}/i)
- await ultimo.or(ver).or(pendente).first().waitFor({timeout:7000}).catch(()=>{})
- if(await ultimo.isVisible()&&await ultimo.isEnabled()){
- etapa('resultado')
-  await ultimo.click()
-  await laudo.first().waitFor({state:'visible',timeout:8500}).catch(()=>{})
-  if(await laudo.count())return lerHistorico(tela,p,hoje,etapa)
+ const historico=botaoHistorico(tela)
+ await ultimo.or(ver).or(pendente).or(historico).first().waitFor({timeout:7000}).catch(()=>{})
+ const limite=Date.now()+36000
+ const encontrados:ColetaPortal[]=[]
+ let parcial=false
+ const datas=tela.locator('tr:visible,[role=row]:visible').filter({hasText:/\d\d[./-]\d\d[./-]\d{2}/})
+ await datas.first().waitFor({timeout:900}).catch(()=>{})
+ if(!(await pedidosDaFicha(tela,p,hoje)).length&&await historico.count()===1&&await historico.isEnabled()){
+  await historico.click({timeout:2200}).catch(()=>{})
+  await datas.first().waitFor({timeout:2400}).catch(()=>{})
+ }
+ const lista=await pedidosDaFicha(tela,p,hoje)
+ if(lista.length>1||lista.length&&!await ultimo.isVisible()){
+  const ficha=await lerPedidosDaFicha(tela,p,hoje,etapa,limite)
+  if(ficha.blocos.length)return {...ficha,estado:'liberado'}
+  parcial=ficha.historicoParcial
  }
  const total=await ver.count()
- if(!total||total===1&&!await ver.isEnabled()){
-  return {blocos:[],estado:await pendente.first().isVisible()||await pedido.first().isVisible()?'pendente':'conferir'}
- }
- const encontrados:ColetaPortal[]=[]
- const limite=Date.now()+30000
- for(let i=0;i<Math.min(total,10)&&Date.now()<limite;i++){
+ // Se houver uma ação para visualizar todos, abri-la antes do atalho de resultado único.
+ for(let i=0;i<Math.min(total,12)&&Date.now()<limite;i++){
   const acao=ver.nth(i)
   if(!await acao.isVisible()||!await acao.isEnabled())continue
-  const popup=tela.page().waitForEvent('popup',{timeout:2200}).catch(()=>null)
-  await acao.click()
+  const popup=tela.page().waitForEvent('popup',{timeout:2000}).catch(()=>null)
+  await acao.click({timeout:2400}).catch(()=>{})
   const nova=await popup
   const destino=nova||tela.page()
   try{
-   await destino.waitForLoadState('domcontentloaded',{timeout:4500})
-   for(const frame of destino.frames()){
+   await destino.waitForLoadState('domcontentloaded',{timeout:4200})
+   for(const frame of nova?destino.frames():[tela,...destino.frames().filter(f=>f!==tela)]){
     if(!frame.url().startsWith(origem+'/'))continue
     const corpo=frame.locator('body')
-    await corpo.getByText(/coleta/i).first().waitFor({timeout:2400}).catch(()=>{})
-    if(await frame.locator('.scrollHzProcedimento:visible').count()&&!nova){
-     const r=await lerHistorico(frame,p,hoje,etapa)
-     if(!encontrados.length)return r
+    await corpo.getByText(/coleta/i).first().waitFor({timeout:2300}).catch(()=>{})
+    if(await frame.locator('.scrollHzProcedimento:visible').count()){
+     const r=nova&&total>1?await lerDocumento(frame,p,hoje):await lerHistorico(frame,p,hoje,etapa,limite)
+     if(total===1&&r.blocos.length)return r
      encontrados.push(...r.blocos)
+     parcial||=!!('historicoParcial' in r&&r.historicoParcial)
+     break
+    }
+    if(total===1&&(await pedidosDaFicha(frame,p,hoje)).length){
+     const ficha=await lerPedidosDaFicha(frame,p,hoje,etapa,limite)
+     if(ficha.blocos.length)return {...ficha,estado:'liberado'}
+     parcial||=ficha.historicoParcial
      break
     }
     const texto=await corpo.innerText({timeout:1500}).catch(()=>'')
@@ -283,10 +418,16 @@ export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePort
     const blocos=resumirDiagnogest(texto,p,hoje)
     if(blocos.length){encontrados.push(...blocos);break}
    }
-  }catch{break}
+  }catch{parcial=true;break}
   finally{if(nova)await nova.close().catch(()=>{})}
   if(!nova&&!await ver.first().isVisible())break
  }
+ if(!encontrados.length&&await ultimo.isVisible()&&await ultimo.isEnabled()){
+  etapa('resultado')
+  await ultimo.click()
+  await laudo.first().waitFor({state:'visible',timeout:8500}).catch(()=>{})
+  if(await laudo.count())return lerHistorico(tela,p,hoje,etapa,Math.max(limite,Date.now()+4500))
+ }
  const blocos=recentes(encontrados)
- return {blocos,estado:blocos.length?'liberado':'conferir'}
+ return {blocos,estado:blocos.length?'liberado':await pendente.first().isVisible()||await pedido.first().isVisible()?'pendente':'conferir',historicoParcial:parcial||Date.now()>=limite}
 }

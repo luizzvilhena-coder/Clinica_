@@ -1,5 +1,5 @@
 import {useState} from 'react'
-import {identidadePortal,incorporarEstudos,normalizar,type Estudo} from '@/lib/portal-imagem'
+import {identidadePortal,incorporarEstudos,jaAdicionado,compactarLaudo,textoParaAdicionar,type Estudo} from '@/lib/portal-imagem'
 import {criarConsulta,type LeitoPortal} from './consulta-portais'
 import type {SectionProps} from './types'
 
@@ -12,7 +12,7 @@ const useImagem=criarConsulta<Estudo>('/api/imagem-mobilemed',r=>({
  r.homonimo?'Nascimento divergente. Nenhum laudo importado.':''
 }))
 function registrado(s:Props['s'],e:Estudo){
- return s.examesImagem?.some(x=>x.id===e.id||(x.data===e.data&&normalizar(x.tipo)===normalizar(e.tipo)&&normalizar(x.laudo||'')===normalizar(e.conclusao||'')&&!!e.conclusao))
+ return jaAdicionado(s.examesImagem,e)
 }
 export function AvisoImagem(props:LeitoPortal){
  const {itens}=useImagem(props)
@@ -34,11 +34,12 @@ export function PortalImagem(props:Props){
  if(!props.numero||!props.setor||!cnes)return null
  const mensagem=salvo?.chave===chave?salvo:undefined
  async function confirmar(e:Estudo){
-  if(mensagem?.ocupado||registrado(s,e))return
-  setSalvo({chave,texto:'Salvando…',ocupado:true})
+  const texto=textoParaAdicionar(e)
+  if(!texto||mensagem?.ocupado||registrado(s,e))return
+  setSalvo({chave,texto:'Adicionando…',ocupado:true})
   update(st=>incorporarEstudos(st,identidade,[e]))
-  const ok=await confirmarSalvamento?.(st=>identidadePortal(st)===identidade&&!!st.examesImagem?.some(x=>x.id===e.id&&x.laudo===e.conclusao)).catch(()=>false)
-  setSalvo({chave,texto:ok?'Laudo salvo.':'Gravação no banco ainda não confirmada.'})
+  const ok=await confirmarSalvamento?.(st=>identidadePortal(st)===identidade&&!!st.examesImagem?.some(x=>x.id===e.id&&x.laudo===texto)).catch(()=>false)
+  setSalvo({chave,texto:ok?'Exame adicionado.':'Gravação no banco ainda não confirmada.'})
  }
  const novos=itens.filter(e=>!registrado(s,e))
  if(!pronto||ocupado||(!novos.length&&!mensagem&&!aviso))return null
@@ -49,18 +50,17 @@ export function PortalImagem(props:Props){
   </div>}
   {novos.map(e=>{
    const rotulo=e.data.split('-').reverse().join('/')+' '+e.hora+' · '+e.tipo
-   if(e.estado==='conferir')return <details key={e.id} className="border-t pt-1">
-    <summary className="cursor-pointer py-2">{rotulo} · <strong className="text-primary">{e.leitura?'Ver laudo original':'Leitura indisponível · Ver motivo'}</strong></summary>
-    {e.leitura&&e.motivo&&<p>{e.motivo}</p>}
-    <div className="whitespace-pre-wrap break-words rounded bg-background p-2">{e.leitura||e.motivo||'O texto do laudo não foi recebido.'}</div>
-   </details>
-   if(e.estado!=='liberado'||!e.conclusao)return <div key={e.id} className="flex flex-wrap justify-between gap-1 border-t pt-1">
-    <span>{rotulo}</span><strong>{e.estado==='pendente'?'Exame realizado · Laudo pendente':'Conferir leitura'}</strong>
+   const texto=textoParaAdicionar(e)
+   const original=compactarLaudo(e.leitura||'')
+   if(e.estado==='pendente')return <div key={e.id} className="flex flex-wrap justify-between gap-1 border-t pt-1">
+    <span>{rotulo}</span><strong>Exame realizado · Laudo pendente</strong>
    </div>
-   return <details key={e.id} className="border-t pt-1"><summary className="cursor-pointer py-2">{rotulo} · <strong className="text-primary">Laudo liberado</strong></summary>
-    <div className="whitespace-pre-wrap break-words rounded bg-background p-2"><b>Conclusão</b>{'\n'}{e.conclusao}</div>
-    {e.leitura&&<details><summary className="cursor-pointer py-2 text-primary">Ver laudo original</summary><div className="whitespace-pre-wrap break-words rounded bg-background p-2">{e.leitura}</div></details>}
-    <div className="flex justify-end pt-1"><button type="button" className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground" disabled={mensagem?.ocupado} onClick={()=>void confirmar(e)}>Confirmar laudo</button></div>
+   return <details key={e.id} className="border-t pt-1">
+    <summary className="cursor-pointer py-2">{rotulo} · <strong className="text-primary">{e.estado==='liberado'?'Laudo liberado':original?'Ver laudo original':'Leitura indisponível · Ver motivo'}</strong></summary>
+    {e.motivo&&<p>{e.motivo}</p>}
+    <div className="whitespace-pre-line break-words rounded bg-background p-2 leading-tight">{texto||original||(!e.motivo&&'O texto do laudo não foi recebido.')}</div>
+    {texto&&original&&texto!==original&&<details><summary className="cursor-pointer py-2 text-primary">Ver documento completo</summary><div className="whitespace-pre-line break-words rounded bg-background p-2 leading-tight">{original}</div></details>}
+    {texto&&<div className="flex justify-end pt-1"><button type="button" className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground" disabled={mensagem?.ocupado} onClick={()=>void confirmar(e)}>Adicionar</button></div>}
    </details>
   })}
   <p role="status">{mensagem?.texto}</p>
