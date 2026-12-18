@@ -20,7 +20,9 @@ export function conferirLinha(l:Linha,p:PacientePortal,cnes:UnidadeImagem,hoje:s
 }
 export async function abrirPortal(host:string){
  const [{chromium},{default:bin}]=await Promise.all([import('playwright-core'),import('@sparticuz/chromium')])
- const browser=await chromium.launch({executablePath:await bin.executablePath(),headless:true,args:['--disable-webgl','--disable-gpu','--no-zygote'],timeout:15000})
+ const executablePath=await bin.executablePath()
+ const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>['PATH','LD_LIBRARY_PATH','HOME','TMPDIR','FONTCONFIG_PATH','LANG','TZ','SSL_CERT_FILE','SSL_CERT_DIR'].includes(k)))
+ const browser=await chromium.launch({executablePath,env,headless:true,args:['--disable-webgl','--disable-gpu','--no-zygote'],timeout:15000})
  try{
   const context=await browser.newContext({locale:'pt-BR',timezoneId:'America/Belem',viewport:{width:1920,height:1080},acceptDownloads:false,serviceWorkers:'block'})
   context.setDefaultTimeout(9000)
@@ -33,16 +35,25 @@ export async function abrirPortal(host:string){
  }catch{await browser.close();throw Error('portal')}
 }
 async function lerJanela(page:Page,alvo:ReturnType<Page['locator']>,p:PacientePortal){
- const popup=page.waitForEvent('popup',{timeout:2600}).catch(()=>null)
- const dialogo=page.locator('[role=dialog]:visible, .modal:visible, md-dialog:visible, .modal-dialog:visible, .md-dialog-container:visible').last()
+ const popup=page.waitForEvent('popup',{timeout:2400}).catch(()=>null)
+ const dialogo=page.locator('md-dialog.report-review:visible, .modal:visible:not(.ng-hide), [role=dialog]:visible:not(.ng-hide)').first()
  if(await dialogo.isVisible())throw Error('janela anterior')
  await alvo.click({timeout:2200})
- const nova=await popup
+ const nova=await Promise.race([popup,dialogo.waitFor({state:'visible',timeout:2500}).then(()=>null).catch(()=>popup)])
  const tela=nova||page
  try{
   if(nova)await nova.waitForLoadState('domcontentloaded',{timeout:4500})
   else await dialogo.waitFor({state:'visible',timeout:2200})
   const corpo=nova?nova.locator('body'):dialogo
+  const impresso=corpo.locator('.content-modal-print .ng-binding:visible')
+  if(!nova&&await corpo.evaluate(el=>el.matches('md-dialog.report-review'))){
+   await impresso.first().waitFor({timeout:4000})
+   if(await impresso.count()!==1)return ''
+   const imp=impresso.first()
+   await imp.getByText(/conclus[aã]o|impress[aã]o|opini[aã]o|hip[oó]tese diagn/i).first().waitFor({timeout:2000}).catch(()=>{})
+   if(new URL(page.url()).origin!==origem)return ''
+   return extrairConclusao(await imp.innerText())
+  }
   const fontes=[corpo,corpo.frameLocator('iframe:visible').first().locator('body'),corpo.locator('textarea:visible').first()]
   for(const fonte of fontes){
    if(!await fonte.isVisible().catch(()=>false))continue
@@ -61,7 +72,7 @@ async function lerJanela(page:Page,alvo:ReturnType<Page['locator']>,p:PacientePo
  }finally{
   if(nova)await nova.close().catch(()=>{})
   else if(await dialogo.isVisible()){
-   const fechar=dialogo.locator('button.close:visible, [aria-label="Fechar"]:visible').first()
+   const fechar=dialogo.locator('button:visible:has(.fa-close), button.close:visible, [aria-label="Fechar"]:visible').first()
    if(await fechar.isVisible())await fechar.click({timeout:1200})
    else await page.keyboard.press('Escape')
    await dialogo.waitFor({state:'hidden',timeout:1500})
@@ -83,21 +94,21 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
  const campo=page.locator('#nomePaciente')
  await campo.waitFor({timeout:15000})
  if(new URL(page.url()).origin!==origem)throw Error('origem')
- const periodo=page.locator('input[id="30d"]')
- if(await periodo.isVisible())await periodo.check()
- else if(await page.locator('label[for="30d"]').isVisible())await page.locator('label[for="30d"]').click()
- const dias=await periodo.isChecked().catch(()=>false)?30:await page.locator('input[id="7d"]').isChecked().catch(()=>false)?7:0
  const hospital=page.locator('table tbody tr .td-acoes').first()
  await hospital.waitFor({timeout:3000}).catch(()=>{})
  const titulos=await page.locator('table tbody tr img.img-circle[title]').evaluateAll(imgs=>imgs.map(i=>i.getAttribute('title')||''))
  const contaConferida=titulos.some(t=>normalizar(t)===unidades[cnes])
  if(!contaConferida&&titulos.some(t=>Object.values(unidades).includes(normalizar(t))))throw Error('unidade')
  await campo.fill(p.nomeCompleto.trim())
+ const periodo=page.locator('input[id="30d"]')
+ if(await page.locator('label[for="30d"]').isVisible())await page.locator('label[for="30d"]').click()
+ else if(await periodo.isVisible())await periodo.check()
+ const dias=await periodo.isChecked().catch(()=>false)?30:await page.locator('input[id="7d"]').isChecked().catch(()=>false)?7:0
  const buscar=page.locator('button:visible:has(i.fa-search)')
  if(await buscar.count()===1)await buscar.click()
  else await campo.press('Enter')
  const linhas=page.locator('table tbody tr:visible:has(td.td-acoes)')
- const vazia=page.getByText(/nenhum (?:exame|registro|resultado)|n[aã]o (?:foram )?encontrad[oa]s? (?:exames|registros)/i).first()
+ const vazia=page.getByText(/listagem vazia|nenhum (?:exame|registro|resultado)|n[aã]o (?:foram )?encontrad[oa]s? (?:exames|registros)/i).first()
  const hoje=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Belem'})
  const estudos:Estudo[]=[]
  const vistos=new Set<string>()
@@ -128,14 +139,15 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
      .filter({has:page.locator('img.img-circle[title='+JSON.stringify(l.unidade)+']')})
     if(await linha.count()!==1){parcial=true;continue}
     const assinado=linha.locator('span.assinado:visible').filter({hasText:/^\s*Assinado\s*$/i})
+    const w=linha.locator('.td-acoes button:visible:has(i.fa-file-word-o:visible), .td-acoes a:visible:has(i.fa-file-word-o:visible)')
     if(!await assinado.count()){
      const status=await linha.locator('span.colors-prioridade:visible').allInnerTexts()
      if(status.some(t=>/^(aguardando(?: laudo| assinatura)?|pendente|sem laudo|em (?:laudo|digitação|análise)|não assinado)$/i.test(t.trim())))item.estado='pendente'
+     else if(!await w.count()&&await linha.locator('.td-acoes:visible').count()===1&&status.some(t=>/^(realizado|recebido|disponível|aguardando médico|em fila|distribuído|aberto)$/i.test(t.trim())))item.estado='pendente'
      else parcial=true
      continue
     }
     if(Date.now()>limite+14000){parcial=true;continue}
-    const w=linha.locator('.td-acoes button:visible:has(i.fa-file-word-o:visible), .td-acoes a:visible:has(i.fa-file-word-o:visible)')
     if(await w.count()!==1){parcial=true;continue}
     const conclusao=await lerJanela(page,w,p).catch(()=>'')
     if(conclusao){item.estado='liberado';item.conclusao=conclusao}
@@ -143,7 +155,7 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
    }
    break
   }
-  if(!dados.length&&await vazia.isVisible())break
+  if(!dados.length&&await vazia.isVisible()&&Date.now()>limite-7400)break
   await page.waitForTimeout(300)
  }while(Date.now()<limite)
  if(!estudos.length&&Date.now()>=limite)parcial=true

@@ -48,7 +48,7 @@ export function PortalImagem(props:Props){
   {itens.map(e=>{
    const rotulo=e.data.split('-').reverse().join('/')+' '+e.hora+' · '+e.tipo
    if(e.estado!=='liberado'||!e.conclusao||registrado(s,e))return <div key={e.id} className="flex flex-wrap justify-between gap-1 border-t pt-1">
-    <span>{rotulo}</span><strong>{registrado(s,e)?'Já registrado':e.estado==='pendente'?'Laudo pendente':'Conferir leitura'}</strong>
+    <span>{rotulo}</span><strong>{registrado(s,e)?'Já registrado':e.estado==='pendente'?'Exame realizado · Laudo pendente':'Conferir leitura'}</strong>
    </div>
    return <details key={e.id} className="border-t pt-1"><summary className="cursor-pointer py-2">{rotulo} · <strong className="text-primary">Laudo liberado</strong></summary>
     <div className="whitespace-pre-wrap break-words rounded bg-background p-2"><b>Conclusão</b>{'\n'}{e.conclusao}</div>

@@ -30,6 +30,35 @@ export function resumirDiagnogest(texto:string,p:PacientePortal,hoje:string){
    gasometrias:b.gasometrias?.map((g,i)=>({...g,id:id+'-g'+i}))}
  })
 }
+export function lerLaudoShift(cabecalho:string,grupos:string[][][],p:PacientePortal,hoje:string){
+ const nome=cabecalho.match(/(?:^|\n)\s*Paciente\s*:\s*([^\n]+)/i)?.[1]||''
+ const nasc=cabecalho.match(/(?:^|\n)\s*(?:D\.\s*|Data de )?Nascimento\s*:\s*(\d\d\/\d\d\/\d{4})/i)?.[1]
+ if(normalizar(nome)!==normalizar(p.nomeCompleto)||!nasc||nasc!==dataBR(p.dataNascimento))return {blocos:[],estado:'identidade'}
+ const exames:string[]=[]
+ let pendentes=0,incompletos=0
+ for(const grupo of grupos){
+  const linhas=grupo.map(l=>l.map(c=>c.replace(/\s+/g,' ').trim()).filter(Boolean)).filter(l=>l.length)
+  const titulo=linhas[0]?.[0]
+  const coleta=linhas.flat().findIndex(t=>/^coleta[.:\s]*$/i.test(t))
+  const campos=linhas.flat()
+  const data=coleta>=0&&campos[coleta+1]?.match(/^(\d\d\/\d\d\/\d{4})(?:\s*-?\s*(\d\d:\d\d))?/)
+  const liberacao=campos.findIndex(t=>/^libera[cç][aã]o[.:\s]*$/i.test(t))
+  if(campos.some(t=>/^(?:pendente|a liberar|em processamento|aguardando liberação)$/i.test(t))){pendentes++;continue}
+  if(!titulo||!data||liberacao<0||!/^\d\d\/\d\d\/\d{4}/.test(campos[liberacao+1]||'')){incompletos++;continue}
+  const partes=[titulo,'Coleta: '+data[1]+(data[2]?' '+data[2]:'')]
+  for(const [rotulo,...valores] of linhas.slice(1)){
+   if(/^(?:material|m[eé]todo|coleta|liberação|assinatura|responsável|liberad[oa]|valores? de refer[eê]ncia|resultados? anteriores|histórico|observação|nota)\b/i.test(rotulo))continue
+   if(!valores.length&&/^(?:eritrograma|leucograma|plaquetograma)$/i.test(rotulo))continue
+   if(!valores.length||!valores[0]||/^(?:valores? de refer[eê]ncia|refer[eê]ncia|resultado anterior)/i.test(valores[0]))continue
+   const unidade=valores[1]&&/^(?:%|[µμa-zA-Z]+\/[a-zA-Z0-9³²]+|mm³|s|segundos|fL|pg|UI|milhões\/mm³)$/i.test(valores[1])?valores[1]:''
+   partes.push(rotulo.replace(/[.:\s]+$/,'')+': '+valores[0]+(unidade?' '+unidade:''))
+  }
+  if(partes.length>2)exames.push(partes.join('\n'))
+  else incompletos++
+ }
+ const blocos=exames.length?resumirDiagnogest('Paciente: '+nome+'\nNascimento: '+nasc+'\n'+exames.join('\n'),p,hoje):[]
+ return {blocos,estado:blocos.length?'liberado':pendentes&&!incompletos?'pendente':'conferir',pendentes,incompletos}
+}
 export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePortal,cnes:UnidadeImagem){
  await page.goto(urlDiagnogest,{waitUntil:'domcontentloaded',timeout:15000})
  const usuario=page.locator('#control_42:visible')
@@ -41,14 +70,14 @@ export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePort
  const conta=page.locator('#nomeUsuario')
  await conta.waitFor()
  if(new URL(page.url()).origin!==origem||!unidadeLab(await conta.innerText(),cnes))throw Error('unidade')
- await page.locator('#a_41').filter({hasText:/^Paciente$/i}).click()
+ if(!await page.locator('#input_97').isVisible())await page.locator('#a_41').filter({hasText:/^Paciente$/i}).click()
  const campo=page.locator('#input_97')
  await campo.fill(p.nomeCompleto.trim())
  await campo.press('Enter')
  const tabela=page.locator('table:visible').filter({has:page.locator('th').filter({hasText:/data nasc/i})}).last()
  await tabela.waitFor()
  if(await page.getByText('Nada encontrado',{exact:true}).isVisible())return {blocos:[],estado:'sem-exames'}
- const linhas=tabela.locator('tr:visible').filter({has:page.locator('td').getByText(dataBR(p.dataNascimento),{exact:true}).or(page.getByText(dataBR(p.dataNascimento),{exact:true}))})
+ const linhas=page.locator('tr:visible').filter({has:page.getByText(dataBR(p.dataNascimento),{exact:true})})
  await linhas.first().waitFor({timeout:3000}).catch(()=>{})
  const pacientes=await linhas.all()
  const exatos=[]
@@ -58,10 +87,26 @@ export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePort
  }
  if(exatos.length!==1)return {blocos:[],estado:'identidade'}
  await exatos[0].locator('td').first().click()
+ const hoje=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Belem'})
+ const ultimo=page.getByRole('button',{name:/^Último resultado$/i})
+ const laudo=page.locator('.scrollHzProcedimento:visible')
  const ver=page.getByRole('button',{name:/^visualizar resultados?$/i}).or(page.getByRole('link',{name:/^visualizar resultados?$/i}))
- const pendente=page.getByText(/^(aguardando resultado|resultado pendente|em processamento|pendente|aguardando liberação|sem resultado|resultado ainda não disponível)$/i)
+ const pendente=page.getByText(/^(aguardando resultado|resultado pendente|em processamento|pendente|aguardando liberação|sem resultado|resultado ainda não disponível|nenhum resultado liberado)$/i)
  const pedido=page.getByText(/^(?:pedido|atendimento|amostra)\s*[:#-]?\s*\d{3,}/i)
- await ver.or(pendente).first().waitFor({timeout:5500}).catch(()=>{})
+ await ultimo.or(ver).or(pendente).first().waitFor({timeout:7000}).catch(()=>{})
+ if(await ultimo.isVisible()&&await ultimo.isEnabled()){
+  const ficha=await page.locator('body').innerText()
+  if(!normalizar(ficha).includes(normalizar(p.nomeCompleto))||!ficha.includes(dataBR(p.dataNascimento)))return {blocos:[],estado:'identidade'}
+  await ultimo.click()
+  await laudo.first().waitFor({state:'visible',timeout:8500}).catch(()=>{})
+  if(await laudo.count()){
+   await laudo.first().locator('.estiloLinha').first().waitFor()
+   const texto=await page.locator('body').innerText()
+   const cabecalho=texto.split(/imprimir laudo/i).at(-1)?.slice(0,900)||''
+   const grupos=await laudo.evaluateAll(gs=>gs.map(g=>Array.from(g.querySelectorAll('.estiloLinha')).map(l=>Array.from(l.querySelectorAll<HTMLElement>('.estiloCampo')).map(c=>c.innerText))))
+   return lerLaudoShift(cabecalho,grupos,p,hoje)
+  }
+ }
  if(await ver.count()!==1||!await ver.isEnabled()){
   const semVisualizacao=await ver.count()===0||await ver.count()===1&&!await ver.isEnabled()
   return {blocos:[],estado:semVisualizacao&&(await pendente.first().isVisible()||await pedido.first().isVisible())?'pendente':'conferir'}
@@ -70,7 +115,6 @@ export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePort
  await ver.click()
  const destino=await popup||page
  await destino.waitForLoadState('domcontentloaded')
- const hoje=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Belem'})
  for(const frame of destino.frames()){
   if(!frame.url().startsWith(origem+'/'))continue
   const corpo=frame.locator('body')

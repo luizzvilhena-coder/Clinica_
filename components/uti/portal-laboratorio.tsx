@@ -11,7 +11,7 @@ const situacoes:Record<string,string>={
  identidade:'A identificação do paciente precisa ser conferida.',
  liberado:'Resultado disponível'
 }
-const useLab=criarConsulta<BlocoLabGasoP6>('/api/lab-diagnogest',r=>({itens:r.blocos,aviso:situacoes[r.estado]||'Consulta incompleta.'}))
+const useLab=criarConsulta<BlocoLabGasoP6>('/api/lab-diagnogest',r=>({itens:r.blocos,aviso:[situacoes[r.estado]||'Consulta incompleta.',r.estado==='liberado'&&r.pendentes?'Há exames pendentes.':'',r.incompletos?'Alguns exames precisam de conferência.':''].filter(Boolean).join(' ')}))
 export function AvisoLab(props:LeitoPortal){
  const {itens,aviso}=useLab(props)
  const novo=itens.some(b=>!labGasoSalvoP6(props.s,b))
