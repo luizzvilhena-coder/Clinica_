@@ -1,4 +1,5 @@
 'use client'
+import {nomeImagemSalva} from '@/lib/modalidade-imagem'
 import {compactarLaudo} from '@/lib/portal-imagem'
 import type {ReactNode} from 'react'
 import {formatBR,type LeitoState} from '@/lib/uti'
@@ -19,7 +20,7 @@ export function avaliacoesPorDataP6(s:LeitoState){
 }
 
 export function imagensPorDataP6(s:LeitoState){
-  return (s.examesImagem||[]).map(x=>x.id?.startsWith('mm-')&&x.laudo?{...x,laudo:compactarLaudo(x.laudo)}:x).reverse().sort((a,b)=>dataOrdenavel(b.data).localeCompare(dataOrdenavel(a.data)))
+  return (s.examesImagem||[]).map(x=>x.id?.startsWith('mm-')&&x.laudo?{...x,tipo:nomeImagemSalva(x.tipo),laudo:compactarLaudo(x.laudo)}:x).reverse().sort((a,b)=>dataOrdenavel(b.data).localeCompare(dataOrdenavel(a.data)))
 }
 
 export function FaixaPreviasP6({rotulo,children}:{rotulo:string;children:ReactNode}){

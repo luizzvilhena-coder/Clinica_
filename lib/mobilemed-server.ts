@@ -1,3 +1,4 @@
+import {descreverImagem} from './modalidade-imagem'
 import {createHash} from 'node:crypto'
 import {createReadStream,createWriteStream,existsSync} from 'node:fs'
 import {mkdtemp,cp,rm,writeFile} from 'node:fs/promises'
@@ -307,7 +308,15 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
   const dados=await linhas.evaluateAll(trs=>trs.map(tr=>{
    const cells=Array.from((tr as HTMLTableRowElement).cells)
    const i=cells.findIndex(td=>/^Nascimento:/i.test(td.title.trim()))
-   return {
+   const colunas=Array.from(tr.closest('table')?.querySelectorAll('thead tr:last-child th')||[])
+   const indicadores=cells.flatMap((td,indice)=>{
+    if(indice===i||indice===i+1||indice===i+3||td.classList.contains('td-acoes'))return []
+    const valores=[td.title,td.innerText,...Array.from(td.querySelectorAll('[title],[aria-label],[alt],[data-original-title]')).flatMap(n=>['title','aria-label','alt','data-original-title'].map(k=>n.getAttribute(k)||''))]
+    const rotulo=colunas[indice]?.textContent||''
+    if(/contraste/i.test(rotulo))valores.push('Contraste: '+td.innerText.trim())
+    return valores.filter(t=>t&&t.length<220)
+   })
+   return {indicadores,
     nascimento:cells[i]?.title.trim()||'',nome:cells[i+1]?.title||'',tipo:cells[i+2]?.title||cells[i+2]?.innerText||'',
     data:cells[i+3]?.title||'',unidade:tr.querySelector('img.img-circle[title]')?.getAttribute('title')||''
    }
@@ -321,7 +330,7 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
     if(!exame||vistos.has(exame.id))continue
     vistos.add(exame.id)
     if(correspondencias.filter(x=>x.exame?.id===exame.id).length!==1){parcial=true;continue}
-    const item:Estudo={...exame,estado:'conferir',motivo:'Não foi possível identificar um laudo único para este exame.'}
+    const item:Estudo={...exame,tipo:descreverImagem(exame.tipo,l.indicadores),estado:'conferir',motivo:'Não foi possível identificar um laudo único para este exame.'}
     estudos.push(item)
     const celula=(titulo:string)=>tela.locator('td[title='+JSON.stringify(titulo)+']')
     const linha=linhas.filter({has:celula(l.nome)}).filter({has:celula(l.nascimento)}).filter({has:celula(l.data)})
@@ -344,6 +353,7 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
     item.motivo='O portal não retornou o texto da janela do laudo.'
     const conclusao=await lerJanela(tela,w,p,item).catch(()=>'')
     if(item.leitura){
+     item.tipo=descreverImagem(exame.tipo,l.indicadores,item.leitura)
      if(!item.motivo?.startsWith('Documento preliminar'))item.motivo=pendente?'Documento em processamento no portal. Apenas para leitura.':''
      if(assinado&&!pendente&&conclusao){item.estado='liberado';item.conclusao=conclusao}
     }else if(pendente)item.estado='pendente'

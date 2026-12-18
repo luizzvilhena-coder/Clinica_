@@ -37,7 +37,7 @@ export function ExamesImagem({s,update,confirmarSalvamento,hoje,hospital,numero,
  const editar=(item:NonNullable<typeof s.examesImagem>[number])=>{
   setEditId(item.id);setAberto(true);setData(item.data||'');setLaudo(item.laudo||'');setOutro('')
   const contrastado=/\s*(?:·\s*)?com contraste$/i.test(item.tipo)
-  const nome=item.tipo.replace(/\s*(?:·\s*)?com contraste$/i,'').trim()
+  const nome=item.tipo.replace(/\s*(?:·\s*)?(?:com contraste|sem contraste|contraste não informado|conferir contraste)$/i,'').trim().replace(/^Raio-X de /i,'RX DE ')
   setContraste(contrastado)
   const modalidade=(['TC','RX','USG','RM','Doppler venoso'] as const).find(t=>nome.toLocaleUpperCase('pt-BR').startsWith(t.toLocaleUpperCase('pt-BR')+' DE ')||(t==='TC'&&/^Angio-TC\b/i.test(nome))||(t==='RM'&&/^Angio-RM\b/i.test(nome)))
   if(modalidade){
@@ -52,7 +52,9 @@ export function ExamesImagem({s,update,confirmarSalvamento,hoje,hospital,numero,
   }else{setTipo('Outro');setOutro(item.tipo);setRegiao('');setRegiaoLivre('');setLado('');setContraste(false)}
  }
  const salvar=()=>{
-  const nome=tipo==='Outro'?outro.trim():temRegiao?`${/^Angio-(?:TC|RM)\b/i.test(local)?local:`${tipo} DE ${local}`}${lado&&LATERAIS.test(local)?` (${lado})`:''}${contraste&&(tipo==='TC'||tipo==='RM')?' · com contraste':''}`:tipo
+  const anterior=editId?.startsWith('mm-')?s.examesImagem?.find(e=>e.id===editId)?.tipo:''
+  const sufixo=anterior?.match(/ · (?:sem contraste|contraste não informado|conferir contraste)$/i)?.[0]||''
+  const nome=tipo==='Outro'?outro.trim():temRegiao?`${/^Angio-(?:TC|RM)\b/i.test(local)?local:`${tipo} DE ${local}`}${lado&&LATERAIS.test(local)?` (${lado})`:''}${(tipo==='TC'||tipo==='RM')?(contraste?' · com contraste':sufixo):''}`:tipo
   const texto=laudo.trim()
   if(!podeSalvar||!texto||!nome.trim())return
   const id=editId||crypto.randomUUID()
