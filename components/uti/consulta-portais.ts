@@ -56,6 +56,7 @@ function avisoFalha(url:string,status:number,erro?:string,codigo?:string){
  const motivo=mensagens[tipo]||http[status]||'A consulta não foi concluída.'
  return portal+' · '+motivo+' ('+[prefixo,tipo.toUpperCase(),status||''].filter(Boolean).join('-')+')'
 }
+function estaOculto(){return document.hidden}
 export function criarConsulta<T>(url:string,interpretar:(r:any)=>Resposta<T>){
  // Apenas em memória e durante a visualização deste paciente.
  const ativos=new Map<string,Estado<T>>()
@@ -71,14 +72,14 @@ export function criarConsulta<T>(url:string,interpretar:(r:any)=>Resposta<T>){
    estado.ouvintes.forEach(f=>f())
   }
   function consultar(){
-   if(!atual||pendente||document.visibilityState==='hidden')return
+   if(!atual||pendente||document.hidden)return
    if(!navigator.onLine){exibir({itens:[],aviso:avisoFalha(url,0,'offline')});return}
    pendente=true
    exibir({itens:[],aviso:'Aguardando consulta…',ocupado:true})
    fila=fila.then(async()=>{
     if(!atual)return
     try{
-     if(document.visibilityState==='hidden'){exibir({itens:[],aviso:'Consulta pausada.'});return}
+     if(estaOculto()){exibir({itens:[],aviso:'Consulta pausada.'});return}
      exibir({itens:[],aviso:'Consultando exames…',ocupado:true})
      const buscar=async()=>{
       const res=await fetch(rotaSetor(url,setor),{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',signal:ctrl.signal,
@@ -92,7 +93,7 @@ export function criarConsulta<T>(url:string,interpretar:(r:any)=>Resposta<T>){
      if(r?.erro==='ocupado'||(!r?.erro&&(res.status===503||res.status===504))){
       await new Promise(resolve=>setTimeout(resolve,r?.erro==='ocupado'?5000:1800))
       if(!atual)return
-      if(document.visibilityState==='hidden'){exibir({itens:[],aviso:'Consulta pausada.'});return}
+      if(estaOculto()){exibir({itens:[],aviso:'Consulta pausada.'});return}
       const nova=await buscar()
       res=nova.res
       r=nova.r
