@@ -8,6 +8,7 @@ import {falhaPortal,abrirPortal} from '@/lib/mobilemed-server'
 import {contaDoPortal} from '@/lib/sessao-portal-server'
 
 export const runtime='nodejs'
+export const preferredRegion='gru1'
 export const maxDuration=60
 const resposta=(body:object,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'private, no-store'}})
 const ocupados=new Map<string,number>()

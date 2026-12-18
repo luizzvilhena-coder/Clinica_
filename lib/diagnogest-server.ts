@@ -61,10 +61,10 @@ export function lerLaudoShift(cabecalho:string,grupos:string[][][],p:PacientePor
 }
 export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePortal,cnes:UnidadeImagem,etapa:EtapaPortal=()=>{}){
  etapa('site')
- await page.goto(urlDiagnogest,{waitUntil:'domcontentloaded',timeout:15000})
+ await page.goto(urlDiagnogest,{waitUntil:'commit',timeout:18000})
  etapa('entrada')
  const usuario=page.locator('#control_42:visible')
- await usuario.waitFor()
+ await usuario.waitFor({timeout:15000})
  if(new URL(page.url()).origin!==origem)throw Error('origem')
  await usuario.fill(acesso.usuario)
  await page.locator('#control_45[type=password]').fill(acesso.senha)
