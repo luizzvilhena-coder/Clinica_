@@ -8,8 +8,8 @@ const useImagem=criarConsulta<Estudo>('/api/imagem-mobilemed',r=>({
  itens:r.estudos,
  aviso:!r.validouUnidade?'Não foi possível conferir a unidade no Mobilemed.':
  r.parcial?'Consulta parcial. Alguns laudos precisam de conferência.':
- r.estudos.length?(r.dias?'Últimos '+r.dias+' dias':'Consulta concluída'):
- r.homonimo?'Nascimento divergente. Nenhum laudo importado.':'Nenhum exame compatível no período consultado.'
+ r.estudos.length?'':
+ r.homonimo?'Nascimento divergente. Nenhum laudo importado.':''
 }))
 function registrado(s:Props['s'],e:Estudo){
  return s.examesImagem?.some(x=>x.id===e.id||(x.data===e.data&&normalizar(x.tipo)===normalizar(e.tipo)&&normalizar(x.laudo||'')===normalizar(e.conclusao||'')&&!!e.conclusao))
@@ -39,16 +39,17 @@ export function PortalImagem(props:Props){
   const ok=await confirmarSalvamento?.(st=>identidadePortal(st)===identidade&&!!st.examesImagem?.some(x=>x.id===e.id&&x.laudo===e.conclusao)).catch(()=>false)
   setSalvo({chave,texto:ok?'Laudo salvo.':'Gravação no banco ainda não confirmada.'})
  }
- return <div key={chave} className="min-w-0 space-y-1 rounded-lg border border-primary/20 bg-primary/5 p-2 text-xs">
-  <div className="flex flex-wrap items-center justify-between gap-1">
-   <strong className="text-primary">Imagem · {cnes==='2694778'?'PS do Guamá':'Mário Pinotti'}</strong>
-   {pronto&&<button type="button" disabled={ocupado||mensagem?.ocupado} className="min-h-8 rounded border px-2 font-semibold disabled:opacity-50" onClick={atualizar}>Atualizar</button>}
-  </div>
-  <p aria-live="polite">{aviso}</p>
-  {itens.map(e=>{
+ const novos=itens.filter(e=>!registrado(s,e))
+ if(!pronto||ocupado||(!novos.length&&!mensagem&&!aviso))return null
+ return <div key={chave} className="min-w-0 space-y-1 text-xs">
+  {aviso&&<div className="flex flex-wrap items-center justify-between gap-1">
+   <span role="status">{aviso}</span>
+   <button type="button" className="ml-auto min-h-8 rounded border px-2" onClick={atualizar}>Tentar novamente</button>
+  </div>}
+  {novos.map(e=>{
    const rotulo=e.data.split('-').reverse().join('/')+' '+e.hora+' · '+e.tipo
-   if(e.estado!=='liberado'||!e.conclusao||registrado(s,e))return <div key={e.id} className="flex flex-wrap justify-between gap-1 border-t pt-1">
-    <span>{rotulo}</span><strong>{registrado(s,e)?'Já registrado':e.estado==='pendente'?'Exame realizado · Laudo pendente':'Conferir leitura'}</strong>
+   if(e.estado!=='liberado'||!e.conclusao)return <div key={e.id} className="flex flex-wrap justify-between gap-1 border-t pt-1">
+    <span>{rotulo}</span><strong>{e.estado==='pendente'?'Exame realizado · Laudo pendente':'Conferir leitura'}</strong>
    </div>
    return <details key={e.id} className="border-t pt-1"><summary className="cursor-pointer py-2">{rotulo} · <strong className="text-primary">Laudo liberado</strong></summary>
     <div className="whitespace-pre-wrap break-words rounded bg-background p-2"><b>Conclusão</b>{'\n'}{e.conclusao}</div>

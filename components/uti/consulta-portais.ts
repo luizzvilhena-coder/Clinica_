@@ -11,7 +11,7 @@ const mensagens:Record<string,string>={
  leito:'Confira se o nome e o nascimento estão salvos neste leito.',
  ocupado:'Consulta em andamento. Aguarde um instante.',
  portal:'O portal não respondeu à consulta. Tente atualizar.',
- acesso:'Consulta automática restrita a profissionais habilitados.',
+ acesso:'',
  dados:'Confira os dados do leito.'
 }
 export function criarConsulta<T>(url:string,interpretar:(r:any)=>Resposta<T>){
@@ -41,7 +41,7 @@ export function criarConsulta<T>(url:string,interpretar:(r:any)=>Resposta<T>){
      const res=await fetch(rotaSetor(url,setor),{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',signal:ctrl.signal,
       body:JSON.stringify({numero,cnes,identidade})})
      const r=await res.json()
-     exibir(res.ok&&!r.erro?interpretar(r):{itens:[],aviso:mensagens[r.erro]||'Consulta indisponível.'})
+     exibir(res.ok&&!r.erro?interpretar(r):{itens:[],aviso:mensagens[r.erro]??'Consulta indisponível.'})
     }catch{exibir({itens:[],aviso:'Falha de conexão. Tente atualizar.'})}
     finally{pendente=false}
    })
