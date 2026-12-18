@@ -1,0 +1,84 @@
+import {createHash} from 'node:crypto'
+import type {Page} from 'playwright-core'
+import {normalizar,dataValida,type PacientePortal,type UnidadeImagem} from './portal-imagem'
+import type {AcessoPortal} from './mobilemed-server'
+import {lerLaboratorioLocalP6} from './importacao-laboratorio-local-p6'
+import {textoResumoLabGasoP6,temResultadosLabGasoP6} from './laboratorio-gasometria-p6'
+
+export const urlDiagnogest='https://dgs.shiftcloud.com.br/shift/lis/diagnogest/elis/s01.iu.web.Login.cls'
+const origem=new URL(urlDiagnogest).origin
+const dataBR=(s:string)=>s.split('-').reverse().join('/')
+export function unidadeLab(texto:string,cnes:UnidadeImagem){
+ const s=normalizar(texto)
+ const guama=/\bGUAMA\b|\bMAR[A]DEI\b/.test(s),pinotti=/\bMARIO P[IO]NOTTI\b/.test(s)
+ return guama!==pinotti&&(cnes==='2694778'?guama:pinotti)
+}
+export function resumirDiagnogest(texto:string,p:PacientePortal,hoje:string){
+ const nome=texto.match(/(?:^|\n)\s*(?:paciente|nome(?: do paciente)?)\s*:[ \t]*([^\n]+)/i)
+ const nasc=texto.match(/(?:nascimento|data nasc\.?|d\.?n\.?)\s*:\s*(\d\d\/\d\d\/\d{4})/i)
+ if(!nome||normalizar(nome[1])!==normalizar(p.nomeCompleto)||!nasc||nasc[1]!==dataBR(p.dataNascimento))return []
+ if(!/(?:data (?:da |de )?)?coleta\s*:?\s*\d{2}\/\d{2}\/\d{4}/i.test(texto)||/\b(?:rascunho|preliminar|não liberado)\b/i.test(texto))return []
+ const conteudo=texto.slice(nome.index).trim()
+ if(Array.from(conteudo.matchAll(/(?:^|\n)\s*(?:paciente|nome(?: do paciente)?)\s*:[ \t]*([^\n]+)/gi)).some(m=>normalizar(m[1])!==normalizar(p.nomeCompleto)))return []
+ if(Array.from(conteudo.matchAll(/(?:nascimento|data nasc\.?|d\.?n\.?)\s*:\s*(\d\d\/\d\d\/\d{4})/gi)).some(m=>m[1]!==dataBR(p.dataNascimento)))return []
+ const limpo=conteudo.split(/\r?\n/).filter(l=>!/(?:paciente|nome|nasc(?:imento)?\.?|prontu[aá]rio|endere[cç]o|solicitante|documento|respons[aá]vel|cpf|rg|assinatura|pedido|telefone|conv[eê]nio)\s*:/i.test(l)).join('\n')
+ const {blocos}=lerLaboratorioLocalP6(limpo)
+ return blocos.filter(b=>dataValida(b.date)&&b.date<=hoje&&(!p.admissaoHospital||b.date>=p.admissaoHospital)&&temResultadosLabGasoP6(b)&&texto.includes(dataBR(b.date))).map(b=>{
+  const text=textoResumoLabGasoP6(b,true)
+  const id='dg-'+createHash('sha256').update(text).digest('hex').slice(0,24)
+  return {id,text,date:b.date,horaColeta:b.horaColeta,values:b.values,rotulos:b.rotulos,pendencias:b.pendencias,
+   gasometrias:b.gasometrias?.map((g,i)=>({...g,id:id+'-g'+i}))}
+ })
+}
+export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePortal,cnes:UnidadeImagem){
+ await page.goto(urlDiagnogest,{waitUntil:'domcontentloaded',timeout:15000})
+ const usuario=page.locator('#control_42:visible')
+ await usuario.waitFor()
+ if(new URL(page.url()).origin!==origem)throw Error('origem')
+ await usuario.fill(acesso.usuario)
+ await page.locator('#control_45[type=password]').fill(acesso.senha)
+ await page.getByRole('button',{name:'Entrar',exact:true}).click()
+ const conta=page.locator('#nomeUsuario')
+ await conta.waitFor()
+ if(new URL(page.url()).origin!==origem||!unidadeLab(await conta.innerText(),cnes))throw Error('unidade')
+ await page.locator('#a_41').filter({hasText:/^Paciente$/i}).click()
+ const campo=page.locator('#input_97')
+ await campo.fill(p.nomeCompleto.trim())
+ await campo.press('Enter')
+ const tabela=page.locator('table:visible').filter({has:page.locator('th').filter({hasText:/data nasc/i})}).last()
+ await tabela.waitFor()
+ if(await page.getByText('Nada encontrado',{exact:true}).isVisible())return {blocos:[],estado:'sem-exames'}
+ const linhas=tabela.locator('tr:visible').filter({has:page.locator('td').getByText(dataBR(p.dataNascimento),{exact:true}).or(page.getByText(dataBR(p.dataNascimento),{exact:true}))})
+ await linhas.first().waitFor({timeout:3000}).catch(()=>{})
+ const pacientes=await linhas.all()
+ const exatos=[]
+ for(const linha of pacientes){
+  const campos=await linha.locator(':scope > td').allInnerTexts()
+  if(normalizar(campos[0]||'')===normalizar(p.nomeCompleto)&&campos[1]?.trim()===dataBR(p.dataNascimento))exatos.push(linha)
+ }
+ if(exatos.length!==1)return {blocos:[],estado:'identidade'}
+ await exatos[0].locator('td').first().click()
+ const ver=page.getByRole('button',{name:/^visualizar resultados?$/i}).or(page.getByRole('link',{name:/^visualizar resultados?$/i}))
+ const pendente=page.getByText(/^(aguardando resultado|resultado pendente|em processamento|pendente|aguardando liberação|sem resultado|resultado ainda não disponível)$/i)
+ const pedido=page.getByText(/^(?:pedido|atendimento|amostra)\s*[:#-]?\s*\d{3,}/i)
+ await ver.or(pendente).first().waitFor({timeout:5500}).catch(()=>{})
+ if(await ver.count()!==1||!await ver.isEnabled()){
+  const semVisualizacao=await ver.count()===0||await ver.count()===1&&!await ver.isEnabled()
+  return {blocos:[],estado:semVisualizacao&&(await pendente.first().isVisible()||await pedido.first().isVisible())?'pendente':'conferir'}
+ }
+ const popup=page.waitForEvent('popup',{timeout:3200}).catch(()=>null)
+ await ver.click()
+ const destino=await popup||page
+ await destino.waitForLoadState('domcontentloaded')
+ const hoje=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Belem'})
+ for(const frame of destino.frames()){
+  if(!frame.url().startsWith(origem+'/'))continue
+  const corpo=frame.locator('body')
+  await corpo.getByText(/coleta/i).first().waitFor({timeout:2400}).catch(()=>{})
+  const texto=await corpo.innerText({timeout:1500}).catch(()=>'')
+  if(!texto||texto.length>100000||!/(?:liberado|liberação|assinado|liberad[oa] em)/i.test(texto))continue
+  const blocos=resumirDiagnogest(texto,p,hoje)
+  if(blocos.length)return {blocos,estado:'liberado'}
+ }
+ return {blocos:[],estado:'conferir'}
+}

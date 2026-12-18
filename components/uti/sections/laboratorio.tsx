@@ -1,6 +1,7 @@
 'use client'
 import {InclusaoRegistroP6} from '../inclusao-registro-p6'
 import {FaixaCartoesP6} from '../faixa-cartoes-p6'
+import {PortalLaboratorio} from '../portal-laboratorio'
 import {LaboratorioManualRapidoP6} from '../laboratorio-manual-rapido-p6'
 import { Clock } from 'lucide-react'
 import { useEffect,useMemo,useRef,useState } from 'react'
@@ -47,7 +48,7 @@ const TC: { k: keyof LeitoState['tc']; label: string }[] = [
 ]
 const dataBR=(data?:string)=>data?/^\d{4}-\d{2}-\d{2}$/.test(data)?data.split('-').reverse().join('/'):data:'Sem data'
 
-export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero, setor='UTI', parte='tudo' }: SectionProps & {parte?:'tudo'|'separado'|'culturas'}) {
+export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero, hospital, setor='UTI', parte='tudo' }: SectionProps & {parte?:'tudo'|'separado'|'culturas'}) {
   const [mostrarHistorico,setMostrarHistorico] = useState(true)
   const [salvando,setSalvando]=useState(false)
   const [lendo,setLendo]=useState(false)
@@ -220,6 +221,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
       </PainelCulturas>
       {parte!=='culturas'&&<>
       <div className="order-0 rounded-lg border p-3 space-y-3" aria-label="Importar laboratório">
+        <PortalLaboratorio s={s} setor={setor} hospital={hospital} numero={numero} update={update} confirmarSalvamento={confirmarSalvamento}/>
         <Field label="Laboratório corrido — digite apenas uma vez">
           <textarea value={textoImportacao} rows={3} readOnly={salvando} onChange={e=>{
             requisicao.current++;leitura.current?.abort();setLendo(false);setBlocosImportados([]);setAviso('');set({outrosLaboratorios:e.target.value})

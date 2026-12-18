@@ -1,0 +1,47 @@
+import {useState} from 'react'
+import {identidadePortal} from '@/lib/portal-imagem'
+import {salvarLabGasoP6,labGasoSalvoP6,type BlocoLabGasoP6} from '@/lib/laboratorio-gasometria-p6'
+import type {SectionProps} from './types'
+import {criarConsulta,type LeitoPortal} from './consulta-portais'
+
+const situacoes:Record<string,string>={
+ 'sem-exames':'Nenhum resultado encontrado.',
+ pendente:'Resultado pendente',
+ conferir:'Não foi possível conferir o resultado. Use a leitura manual abaixo.',
+ identidade:'A identificação do paciente precisa ser conferida.',
+ liberado:'Resultado disponível'
+}
+const useLab=criarConsulta<BlocoLabGasoP6>('/api/lab-diagnogest',r=>({itens:r.blocos,aviso:situacoes[r.estado]||'Consulta incompleta.'}))
+export function AvisoLab(props:LeitoPortal){
+ const {itens,aviso}=useLab(props)
+ const novo=itens.some(b=>!labGasoSalvoP6(props.s,b))
+ if(!novo&&aviso!==situacoes.pendente)return null
+ return <span className="text-xs font-bold text-primary">Laboratório · {aviso}</span>
+}
+export function PortalLaboratorio(props:LeitoPortal&Pick<SectionProps,'update'|'confirmarSalvamento'>){
+ const {s,update,confirmarSalvamento}=props
+ const {cnes,atualizar,itens,pronto,ocupado,aviso,identidade,chave}=useLab(props)
+ const [status,definir]=useState({chave:'',texto:'',salvando:false})
+ if(!props.numero||!props.setor||!cnes)return null
+ async function confirmar(b:BlocoLabGasoP6){
+  if(labGasoSalvoP6(s,b))return
+  definir({chave,texto:'Salvando…',salvando:true})
+  update(st=>identidadePortal(st)===identidade?salvarLabGasoP6(st,[b]):st)
+  const ok=await confirmarSalvamento?.(st=>identidadePortal(st)===identidade&&labGasoSalvoP6(st,b)).catch(()=>false)
+  definir({chave,texto:ok?'Coleta salva.':'Gravação ainda não confirmada.',salvando:false})
+ }
+ return <div key={chave} className="space-y-2 rounded-lg border border-primary/20 bg-primary/5 p-2 text-xs">
+  <div className="flex items-center justify-between gap-2">
+   <strong>Laboratório · {cnes==='2694778'?'PS do Guamá':'Mário Pinotti'}</strong>
+   {pronto&&<button type="button" className="min-h-8 rounded border px-2" disabled={ocupado||status.salvando} onClick={atualizar}>Atualizar</button>}
+  </div>
+  <p role="status">{aviso}</p>
+  {itens.map(b=><details key={b.id} className="border-t pt-1">
+   <summary className="cursor-pointer py-1 font-semibold">{b.date.split('-').reverse().join('/')} {b.horaColeta} · {labGasoSalvoP6(s,b)?'Já registrado':'Resultado disponível'}</summary>
+   <p className="whitespace-pre-wrap break-words rounded bg-background p-2">{b.text}</p>
+   {b.pendencias?.length?<p>Conferir antes de salvar · {b.pendencias.join(', ')}</p>:null}
+   {!labGasoSalvoP6(s,b)&&<div className="flex justify-end"><button type="button" disabled={status.salvando} className="rounded bg-primary px-3 py-2 text-primary-foreground" onClick={()=>void confirmar(b)}>Confirmar coleta</button></div>}
+  </details>)}
+  {status.chave===chave&&<p>{status.texto}</p>}
+ </div>
+}
