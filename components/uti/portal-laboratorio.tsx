@@ -15,6 +15,7 @@ const situacoes:Record<string,string>={
  liberado:'Resultado disponível'
 }
 type Coleta=BlocoLabGasoP6&{leitura?:string}
+const quando=(b:Coleta)=>b.date.split('-').reverse().join('/')+(b.horaColeta?' às '+b.horaColeta:'')
 function repetida(s:LeitoPortal['s'],b:Coleta){
  if(labGasoSalvoP6(s,b))return true
  const mesmaHora=(dia:string,hora?:string)=>dia===b.date&&(hora||'')===(b.horaColeta||'')
@@ -44,7 +45,7 @@ export function PortalLaboratorio(props:LeitoPortal&Pick<SectionProps,'update'|'
   update(st=>identidadePortal(st)===identidade&&!repetida(st,b)?salvarLabGasoP6(st,[b]):st)
   const ok=await confirmarSalvamento?.(st=>identidadePortal(st)===identidade&&labGasoSalvoP6(st,b)).catch(()=>false)
   gravando.current=false
-  definir({chave,texto:ok?'Coleta salva.':'Gravação ainda não confirmada.',salvando:false})
+  definir({chave,texto:ok?'Coleta de '+quando(b)+' salva.':'Gravação ainda não confirmada.',salvando:false})
  }
  const novos=itens.filter(b=>!repetida(s,b))
  const nota=aviso?.replace(/^Resultado disponível[ ]*/,'')
@@ -58,13 +59,13 @@ export function PortalLaboratorio(props:LeitoPortal&Pick<SectionProps,'update'|'
    <div className="whitespace-pre-wrap break-words rounded bg-background p-2">{leitura}</div>
   </details>}
   {novos.map(b=><details key={b.id} className="border-t pt-1">
-   <summary className="cursor-pointer py-1 font-semibold">{b.date.split('-').reverse().join('/')} {b.horaColeta||'Horário não informado'} · Resultado disponível</summary>
+   <summary className="cursor-pointer py-1 font-semibold">{quando(b)} · Resultado disponível</summary>
    <p className="whitespace-pre-wrap break-words rounded bg-background p-2">{b.text}</p>
    {b.leitura&&<details><summary className="cursor-pointer py-2 font-semibold text-primary">Ver leitura original do laboratório</summary>
     <div className="whitespace-pre-wrap break-words rounded bg-background p-2">{b.leitura}</div>
    </details>}
    {b.pendencias?.length?<p>Conferir antes de salvar · {b.pendencias.join(', ')}</p>:null}
-   {!repetida(s,b)&&<div className="flex justify-end"><button type="button" disabled={status.salvando} className="rounded bg-primary px-3 py-2 text-primary-foreground" onClick={()=>void confirmar(b)}>Confirmar coleta</button></div>}
+   {!repetida(s,b)&&<div className="flex justify-end"><button type="button" disabled={status.salvando} className="rounded bg-primary px-3 py-2 text-primary-foreground" onClick={()=>void confirmar(b)}>Salvar coleta de {quando(b)}</button></div>}
   </details>)}
   {status.chave===chave&&<p>{status.texto}</p>}
  </div>

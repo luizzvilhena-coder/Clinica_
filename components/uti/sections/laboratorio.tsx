@@ -103,7 +103,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
   const editarBloco=(id:string,patch:{date?:string;horaColeta?:string;resultado?:string})=>setBlocosImportados(v=>v.map(b=>{
     if(b.id!==id)return b
     const parsed=patch.resultado!==undefined?lerBlocoLabGasoP6(aplicarAliasesLaboratorioP6(patch.resultado,dicionario.aliases),ano,true):undefined
-    const novo={...b,...parsed,...patch,pendencias:b.pendencias,horaColeta:patch.horaColeta??b.horaColeta}
+    const novo={...b,...parsed,...patch,date:patch.date??b.date,pendencias:b.pendencias,horaColeta:patch.horaColeta??b.horaColeta}
     const final={...novo,gasometrias:novo.gasometrias?.map(g=>({...g,data:novo.date,horaColeta:novo.horaColeta}))}
     return {...final,text:textoResumoLabGasoP6(final,detalhesResumo)}
   }))
@@ -253,8 +253,11 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
           </div>}
           {blocosImportados.map((bloco,i)=><article key={bloco.id} className="space-y-2 rounded border bg-muted/20 p-2">
             <div className="flex items-center justify-between gap-2"><b className="text-xs">Coleta{blocosImportados.length>1?' '+(i+1):''}</b><span className="text-[11px] text-muted-foreground">{LAB_FIELDS.filter(([key])=>bloco.values[key]).length+(bloco.values.outrosExames?.length||0)+(bloco.gasometrias||[]).reduce((n,g)=>n+Object.values(g.valores).filter(Boolean).length+Object.values(g.complementares||{}).filter(Boolean).length,0)} valores reconhecidos{bloco.pendencias?.length?' · Conferir '+[...new Set(bloco.pendencias)].join(', '):''}</span></div>
+            <details open={!bloco.date||undefined}>
+            <summary className="cursor-pointer py-1 text-xs font-semibold text-primary">{bloco.date?'Coleta de '+dataBR(bloco.date)+(bloco.horaColeta?' às '+bloco.horaColeta:'')+' · Editar':'Informar data da coleta'}</summary>
             <div className="grid grid-cols-2 gap-2"><label className="block text-xs font-semibold">Data da coleta {bloco.date?'':'(não identificada)'}<TextInput aria-label={'Data da coleta importada '+(i+1)} type="date" value={bloco.date} onChange={date=>editarBloco(bloco.id,{date})}/></label>
             <label className="block text-xs font-semibold">Horário da coleta (opcional)<input aria-label={'Horário da coleta importada '+(i+1)} type="time" className="block w-full min-w-0 rounded border bg-background p-2" value={bloco.horaColeta||''} onChange={e=>editarBloco(bloco.id,{horaColeta:e.target.value})}/></label></div>
+            </details>
             <ConferenciaLaboratorioP6 bloco={bloco} desabilitado={salvando||lendo} onIncluir={novo=>{
               setBlocosImportados(lista=>lista.map(b=>b.id===novo.id?paraRevisao(novo):b))
             }}/>

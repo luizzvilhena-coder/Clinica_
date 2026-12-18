@@ -28,7 +28,7 @@ async function conferirUnidadeInformada(page:Frame,cnes:UnidadeImagem){
  if(hospital==='ambiguo')throw Error('ambiguo')
  if(hospital&&hospital!==cnes)throw Error('divergente')
 }
-export function resumirDiagnogest(texto:string,p:PacientePortal,hoje:string){
+export function resumirDiagnogest(texto:string,p:PacientePortal,hoje:string,coleta?:{date:string;horaColeta:string}){
  const nome=texto.match(/(?:^|\n)\s*(?:paciente|nome(?: do paciente)?)\s*:[ \t]*([^\n]+)/i)
  const nasc=texto.match(/(?:nascimento|data nasc\.?|d\.?n\.?)\s*:\s*(\d\d\/\d\d\/\d{4})/i)
  if(!nome||normalizar(nome[1])!==normalizar(p.nomeCompleto)||!nasc||nasc[1]!==dataBR(p.dataNascimento))return []
@@ -38,10 +38,16 @@ export function resumirDiagnogest(texto:string,p:PacientePortal,hoje:string){
  if(Array.from(conteudo.matchAll(/(?:nascimento|data nasc\.?|d\.?n\.?)\s*:\s*(\d\d\/\d\d\/\d{4})/gi)).some(m=>m[1]!==dataBR(p.dataNascimento)))return []
  const limpo=conteudo.split(/\r?\n/).filter(l=>!/(?:paciente|nome|nasc(?:imento)?\.?|prontu[aá]rio|endere[cç]o|solicitante|documento|respons[aá]vel|cpf|rg|assinatura|pedido|telefone|conv[eê]nio)\s*:/i.test(l)).join('\n')
  const {blocos}=lerLaboratorioLocalP6(limpo)
- return blocos.filter(b=>dataValida(b.date)&&b.date<=hoje&&(!p.admissaoHospital||b.date>=p.admissaoHospital)&&temResultadosLabGasoP6(b)&&texto.includes(dataBR(b.date))).map(b=>{
+ // A chave vem do campo Coleta do próprio procedimento, antes da leitura
+ // do texto. Aplicá-la somente ao conjunto isolado daquela coleta.
+ return blocos.map(b=>{
+  if(!coleta)return b
+  const horaColeta=coleta.horaColeta||b.horaColeta
+  return {...b,date:coleta.date,horaColeta,gasometrias:b.gasometrias?.map(g=>({...g,data:coleta.date,horaColeta}))}
+ }).filter(b=>dataValida(b.date)&&b.date<=hoje&&(!p.admissaoHospital||b.date>=p.admissaoHospital)&&temResultadosLabGasoP6(b)&&texto.includes(dataBR(b.date))).map(b=>{
   const text=textoResumoLabGasoP6(b,true)
   const id='dg-'+createHash('sha256').update([b.date,b.horaColeta||'',text].join('|')).digest('hex').slice(0,24)
-  return {id,text,date:b.date,horaColeta:b.horaColeta,values:b.values,rotulos:b.rotulos,pendencias:b.pendencias,
+  return {id,text,date:b.date,horaColeta:b.horaColeta,values:b.values,rotulos:b.rotulos,pendencias:b.pendencias?.filter(t=>!/^data (?:da |de )?coleta(?: não identificada)?[.:]?$/i.test(t.trim())),
    gasometrias:b.gasometrias?.map((g,i)=>({...g,id:id+'-g'+i}))}
  })
 }
@@ -57,19 +63,19 @@ export function lerLaudoShift(cabecalho:string,grupos:string[][][],p:PacientePor
  for(const grupo of grupos){
   const linhas=grupo.map(l=>l.map(c=>c.replace(/\s+/g,' ').trim()).filter(Boolean)).filter(l=>l.length)
   const titulo=linhas[0]?.[0]
-  const coleta=linhas.flat().findIndex(t=>/^coleta[.:\s]*$/i.test(t))
   const campos=linhas.flat()
-  const data=coleta>=0&&campos[coleta+1]?.match(/^(\d\d\/\d\d\/\d{4})(?:\s*-?\s*(\d\d:\d\d))?/)
+  const data=campos.join(' ').match(/\bcoleta[.:\s]*(\d\d\/\d\d\/\d{4})(?:\s*(?:[-–]|às)?\s*([01]\d|2[0-3])[:h]([0-5]\d))?/i)
   const liberacao=campos.findIndex(t=>/^libera[cç][aã]o[.:\s]*$/i.test(t))
   if(campos.some(t=>/^(?:pendente|a liberar|em processamento|aguardando liberação)$/i.test(t))){pendentes++;continue}
   if(!titulo||!data||liberacao<0||!/^\d\d\/\d\d\/\d{4}/.test(campos[liberacao+1]||'')){incompletos++;continue}
   const dia=data[1].split('/').reverse().join('-')
   if(!dataValida(dia)||dia>hoje||(p.admissaoHospital&&dia<p.admissaoHospital))continue
-  const chave=dia+' '+(data[2]||'')
+  const hora=data[2]?data[2]+':'+data[3]:''
+  const chave=dia+' '+hora
   const coletaAtual=coletas.get(chave)||{exames:new Set<string>(),originais:new Set<string>()}
   coletas.set(chave,coletaAtual)
   coletaAtual.originais.add(linhas.map(l=>l.join('  ')).join('\n'))
-  const partes=[titulo,'Coleta: '+data[1]+(data[2]?' '+data[2]:'')]
+  const partes=[titulo,'Coleta: '+data[1]+(hora?' '+hora:'')]
   for(const [rotulo,...valores] of linhas.slice(1)){
    if(/^(?:material|m[eé]todo|coleta|liberação|assinatura|responsável|liberad[oa]|valores? de refer[eê]ncia|resultados? anteriores|histórico|observação|nota)\b/i.test(rotulo))continue
    if(!valores.length&&/^(?:eritrograma|leucograma|plaquetograma)$/i.test(rotulo))continue
@@ -87,7 +93,7 @@ export function lerLaudoShift(cabecalho:string,grupos:string[][][],p:PacientePor
   leituras.push(leitura)
   if(!c.exames.size)return []
   try{
-   return resumirDiagnogest('Paciente: '+nome+'\nNascimento: '+nasc+'\n'+[...c.exames].join('\n'),p,hoje)
+   return resumirDiagnogest('Paciente: '+nome+'\nNascimento: '+nasc+'\n'+[...c.exames].join('\n'),p,hoje,{date:chave.slice(0,10),horaColeta:chave.slice(11)})
     .filter(b=>b.date===chave.slice(0,10)).map(b=>({...b,leitura}))
   }catch{incompletos++;return []}
  })
