@@ -55,13 +55,14 @@ async function consultar(req:NextRequest,signal:AbortSignal,emitir?:(item:object
     progresso=setInterval(async()=>{
      if(verificando||vaga.interrompida())return
      const blocos=culturas?culturas.resultados():ctx.conferidos||[]
-     const marca=blocos.map(b=>b.id).join('|')
+     const andamentos=Array.from(ctx.andamentos?.values()||[]).filter(a=>a.situacaoPortal==='pendente')
+     const marca=[...blocos,...andamentos].map(b=>b.id).join('|')
      if(!marca||marca===versao)return
      verificando=true
      try{
       if(!await paciente()){vaga.encerrar();return}
       if(!vaga.interrompida()){
-       emitir({parcial:true,blocos})
+       emitir({parcial:true,blocos,andamentos})
        versao=marca
       }
      }catch{/* A resposta final exige nova conferência. */}finally{verificando=false}
@@ -81,7 +82,12 @@ async function consultar(req:NextRequest,signal:AbortSignal,emitir?:(item:object
     const blocos=culturas.resultados().sort((a,b)=>(b.data+b.hora).localeCompare(a.data+a.hora))
     return resposta({blocos,estado,retomar,pedidos:culturas.pedidos.size,filtro:culturas.filtro,listaVisivel:culturas.listaVisivel,historicoParcial:parcial||culturas.parcial,falhas:[...falhas]})
    }
-   return resposta({...resultado,estado,retomar,historicoParcial:parcial,falhas:[...falhas]})
+   const blocos=[...new Map([...(ctx.conferidos||[]),...resultado.blocos].map(b=>[b.id,b])).values()]
+   const andamento=Array.from(ctx.andamentos?.values()||[])
+   const datas=new Set([...new Set([...blocos,...andamento].map(b=>b.date))].sort().reverse().slice(0,5))
+   const andamentos=andamento.filter(a=>datas.has(a.date))
+   const visiveis=blocos.filter(b=>datas.has(b.date))
+   return resposta({...resultado,blocos:visiveis,andamentos,estado:visiveis.length?'liberado':estado,retomar,historicoParcial:parcial||andamentos.some(a=>a.situacaoPortal==='incompleto'),falhas:[...falhas]})
   }finally{
    clearInterval(progresso)
    vaga.encerrar()

@@ -331,7 +331,10 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
    listaConfirmada=true
    const correspondencias=candidatos.map(l=>({l,exame:conferirLinha(l,p,cnes,hoje)}))
    homonimo=correspondencias.some(({l})=>l.nascimento.replace(/^Nascimento:\s*/i,'').split('/').reverse().join('-')!==p.dataNascimento)
+   const datas=new Set([...new Set(correspondencias.flatMap(x=>x.exame?[x.exame.data]:[]))].sort().reverse().slice(0,5))
+   correspondencias.sort((a,b)=>(b.exame?.data||'').localeCompare(a.exame?.data||''))
    for(const {l,exame} of correspondencias){
+    if(exame&&!datas.has(exame.data))continue
     if(!exame)continue
     const tipo=descreverImagem(exame.tipo,l.indicadores)
     const mesmoId=correspondencias.filter(x=>x.exame?.id===exame.id)

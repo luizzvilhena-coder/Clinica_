@@ -87,7 +87,7 @@ export function PortalCulturas(props:Props){
   <p role="status">{aviso}</p>
   {itens.map(a=>{
    const registro=anterior(s,a)
-   if(registro&&!atualizarRegistro(registro.coleta,a))return null
+   const incluida=registro&&!atualizarRegistro(registro.coleta,a)
    const situacao=a.amostraPendente?'Amostra pendente':a.situacao||a.estado
    const quando=a.data?a.data.split('-').reverse().join('/'):a.solicitacao?'Solicitada em '+a.solicitacao.split('-').reverse().join('/'):''
    return <details key={a.id} className="rounded border bg-background p-2">
@@ -98,7 +98,7 @@ export function PortalCulturas(props:Props){
     {a.detalhe&&<p className="py-1">{a.detalhe}</p>}
     {a.sensibilidade&&<div className="whitespace-pre-wrap break-words">{a.sensibilidade}</div>}
     <details><summary className="cursor-pointer py-2 text-primary">Ver leitura original</summary><div className="whitespace-pre-wrap break-words">{a.leitura}</div></details>
-    <div className="flex justify-end"><button type="button" disabled={salvando} className={botao} onClick={()=>revisar(a)}>{registro?'Atualizar resultado':'Adicionar'}</button></div>
+    {incluida?<span>Já incluída</span>:<div className="flex justify-end"><button type="button" disabled={salvando} className={botao} onClick={()=>revisar(a)}>{registro?'Atualizar resultado':'Adicionar'}</button></div>}
    </details>
   })}
   {edicao&&<div ref={form} className="space-y-2 rounded border bg-background p-2">

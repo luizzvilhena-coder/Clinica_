@@ -2,8 +2,13 @@ import {parAbdomePelve,jaAdicionado,compactarLaudo,textoParaAdicionar,type Estud
 import {criarConsulta,entrarParaRetomar,type LeitoPortal} from './consulta-portais'
 
 type Props=LeitoPortal&{onAdicionar:(e:Estudo,laudo:string,par?:Estudo)=>void}
+function ultimosDias(itens:Estudo[]){
+ const ordenados=[...itens].sort((a,b)=>(b.data+b.hora).localeCompare(a.data+a.hora))
+ const dias=new Set([...new Set(ordenados.map(e=>e.data))].slice(0,5))
+ return ordenados.filter(e=>dias.has(e.data))
+}
 const useImagem=criarConsulta<Estudo>('/api/imagem-mobilemed',r=>({
- itens:r.estudos,
+ itens:ultimosDias(r.estudos),
  aviso:r.listaIncompleta?'A lista de exames de imagem não carregou.':!r.validouUnidade?'Não foi possível conferir a unidade no Mobilemed.':
  r.parcial?'Consulta parcial. Alguns laudos precisam de conferência.':
  r.estudos.length?'':
@@ -29,16 +34,18 @@ export function PortalImagem(props:Props){
  const {s,onAdicionar}=props
  const {chave,cnes,pronto,itens,ocupado,atualizar,aviso,login}=useImagem(props)
  if(!props.numero||!props.setor||!cnes)return null
- const novos=itens.filter(e=>!registrado(s,e))
+ const novos=ultimosDias(itens)
  if(!pronto||ocupado&&!novos.length||(!novos.length&&!aviso))return null
  return <div key={chave} className="min-w-0 space-y-1 text-xs">
   {aviso&&<div className="flex flex-wrap items-center justify-between gap-1">
    <span role="status">{aviso}</span>
    <button type="button" className="ml-auto min-h-8 rounded border px-2" disabled={ocupado} onClick={login?entrarParaRetomar:atualizar}>{login?'Entrar no eClinic':'Tentar novamente'}</button>
   </div>}
+  {!aviso&&!ocupado&&novos.some(x=>x.estado==='pendente')&&<div className="flex justify-end"><button type="button" className="rounded border px-2 py-1" onClick={atualizar}>Atualizar imagens</button></div>}
   {novos.map(e=>{
    const rotulo=e.data.split('-').reverse().join('/')+' '+e.hora+' · '+e.tipo+(e.referencia?' · '+e.referencia:'')
-   const par=parAbdomePelve(e,novos)
+   if(registrado(s,e))return <div key={e.id} className="border-t py-1 font-semibold">{rotulo} · Laudo já incluído</div>
+   const par=parAbdomePelve(e,novos.filter(x=>!registrado(s,x)))
    const texto=textoParaAdicionar(e)
    const original=compactarLaudo(e.leitura||'')
    if(e.estado==='pendente')return <div key={e.id} className="flex flex-wrap justify-between gap-1 border-t pt-1">

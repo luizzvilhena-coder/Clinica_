@@ -13,9 +13,15 @@ export const situacoes:Record<string,string>={
  cabecalho:'O laudo não mostrou nome e nascimento completos para confirmar a identidade.',
  liberado:'Resultado disponível'
 }
-type Coleta=BlocoLabGasoP6&{leitura?:string}
+type Coleta=BlocoLabGasoP6&{leitura?:string;situacaoPortal?:'pendente'|'incompleto';pedido?:boolean;exame?:string}
+function ultimosDias(itens:Coleta[]){
+ const ordenados=[...itens].sort((a,b)=>(b.date+(b.horaColeta||'')).localeCompare(a.date+(a.horaColeta||'')))
+ const dias=new Set([...new Set(ordenados.map(b=>b.date))].slice(0,5))
+ return ordenados.filter(b=>dias.has(b.date))
+}
 const quando=(b:Coleta)=>b.date.split('-').reverse().join('/')+(b.horaColeta?' às '+b.horaColeta:'')
 function repetida(s:LeitoPortal['s'],b:Coleta){
+ if(b.situacaoPortal)return false
  if(labGasoSalvoP6(s,b)||s.labHistory?.some(x=>x.id===b.id||x.partesColeta?.some(p=>p.id===b.id)))return true
  const mesmaHora=(dia:string,hora?:string)=>dia===b.date&&(hora||'')===(b.horaColeta||'')
  const campos=Object.entries(b.values).filter(([,v])=>v!==undefined&&v!=='')
@@ -42,7 +48,7 @@ export function avisoHistorico(r:any){
  if(mensagens.length)return mensagens.join(' ')
  return r.historicoParcial?'Um ou mais pedidos não puderam ser lidos.':''
 }
-const useLab=criarConsulta<Coleta>('/api/lab-diagnogest',r=>({itens:r.blocos,leitura:r.leitura,aviso:[r.leitura&&r.estado==='conferir'?'Resumo automático indisponível. Abra a leitura original.':situacoes[r.estado]??'Consulta incompleta.',r.estado==='liberado'&&r.pendentes?'Há exames pendentes.':'',r.incompletos?'Alguns exames precisam de conferência.':'',avisoHistorico(r)].filter(Boolean).join(' ')}))
+const useLab=criarConsulta<Coleta>('/api/lab-diagnogest',r=>({itens:ultimosDias([...r.blocos,...(r.andamentos||[])]),leitura:r.leitura,aviso:[r.leitura&&r.estado==='conferir'?'Resumo automático indisponível. Abra a leitura original.':situacoes[r.estado]??'Consulta incompleta.',r.estado==='liberado'&&r.pendentes?'Há exames pendentes.':'',r.incompletos?'Alguns exames precisam de conferência.':'',avisoHistorico(r)].filter(Boolean).join(' ')}))
 export function AvisoLab(props:LeitoPortal){
  const {itens,aviso,incompleta}=useLab(props)
  const novo=itens.some(b=>!repetida(props.s,b))
@@ -53,19 +59,22 @@ export function PortalLaboratorio(props:LeitoPortal&{onAdicionar:(b:BlocoLabGaso
  const {s,onAdicionar,ocupadoEditor}=props
  const {cnes,atualizar,leitura,itens,pronto,ocupado,aviso,chave,login}=useLab(props)
  if(!props.numero||!props.setor||!cnes)return null
- const novos=itens.filter(b=>!repetida(s,b))
+ const novos=ultimosDias(itens)
  const nota=aviso?.replace(/^Resultado disponível[ ]*/,'')
  if(!pronto||ocupado&&!novos.length&&!aviso?.includes('Renovando')||(!leitura&&!novos.length&&!nota))return null
  return <div key={chave} className="space-y-2 text-xs">
   {nota&&<div className="flex flex-wrap items-center justify-between gap-1">
    <strong role="status">{nota}</strong>
-   {!ocupado&&nota!==situacoes.pendente&&<button type="button" className="ml-auto min-h-8 rounded border px-2" disabled={ocupadoEditor||ocupado} onClick={login?entrarParaRetomar:atualizar}>{login?'Entrar no eClinic':'Tentar novamente'}</button>}
+   {!ocupado&&<button type="button" className="ml-auto min-h-8 rounded border px-2" disabled={ocupadoEditor||ocupado} onClick={login?entrarParaRetomar:atualizar}>{login?'Entrar no eClinic':'Tentar novamente'}</button>}
   </div>}
   {leitura&&<details className="border-t pt-1"><summary className="cursor-pointer py-2 font-semibold text-primary">Ver leitura original do laboratório</summary>
    <div className="whitespace-pre-wrap break-words rounded bg-background p-2">{leitura}</div>
   </details>}
-  {novos.map(b=><details key={b.id} className="border-t pt-1">
-   <summary className="cursor-pointer py-1 font-semibold">{quando(b)} · Resultado disponível</summary>
+  {novos.some(b=>b.situacaoPortal==='pendente')&&!nota&&!ocupado&&<div className="flex justify-end"><button type="button" className="rounded border px-2 py-1" onClick={atualizar}>Atualizar laboratório</button></div>}
+  {novos.map(b=>b.situacaoPortal?<div key={b.id} className="border-t py-1 font-semibold">
+   Laboratório · {b.pedido?'Pedido de ':''}{quando(b)}{b.exame?' · '+b.exame:''} · {b.situacaoPortal==='pendente'?'Resultado pendente':'Consulta incompleta'}
+  </div>:<details key={b.id} className="border-t pt-1">
+   <summary className="cursor-pointer py-1 font-semibold">Laboratório · {quando(b)} · Resultado disponível{repetida(s,b)?' · Já incluído':''}</summary>
    <p className="whitespace-pre-wrap break-words rounded bg-background p-2">{b.text}</p>
    {b.leitura&&<details><summary className="cursor-pointer py-2 font-semibold text-primary">Ver leitura original do laboratório</summary>
     <div className="whitespace-pre-wrap break-words rounded bg-background p-2">{b.leitura}</div>

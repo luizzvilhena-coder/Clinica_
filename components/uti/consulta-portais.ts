@@ -241,7 +241,7 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
          if(pacote.status&&pacote.dados)return {res:{status:Number(pacote.status),ok:pacote.status===200},r:pacote.dados}
          if(pacote.parcial&&Array.isArray(pacote.blocos)&&atual&&controle===ctrl&&!ctrl.signal.aborted){
           const itens=new Map(conferidos.map(item=>[item.id,item]))
-          for(const b of pacote.blocos)if(b?.id)itens.set(b.id,b)
+          for(const b of [...pacote.blocos,...(pacote.andamentos||[])])if(b?.id)itens.set(b.id,b)
           conferidos=[...itens.values()]
           exibir({itens:conferidos,leitura:original,ocupado:true,aviso:'Resultados conferidos. Consultando os outros pedidos…'})
          }
@@ -292,6 +292,7 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
     if(parcial){
      const conjunto=new Map(leitura.itens.map(x=>[x.id,x]))
      for(const item of conferidos){
+      if(item.id.startsWith('dg-s-')&&r.andamentos?.length!==undefined)continue
       const novo=conjunto.get(item.id)
       if(!novo||item.leitura&&!novo.leitura||item.estado==='liberado'&&novo.estado!=='liberado'||item.estado==='Resultado disponível'&&novo.estado!=='Resultado disponível')conjunto.set(item.id,item)
      }
