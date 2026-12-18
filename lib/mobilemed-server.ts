@@ -18,12 +18,35 @@ export function conferirLinha(l:Linha,p:PacientePortal,cnes:UnidadeImagem,hoje:s
  const id='mm-'+createHash('sha256').update([cnes,dia,hora,normalizar(tipo)].join('|')).digest('hex').slice(0,24)
  return {id,tipo,data:dia,hora}
 }
-export async function abrirPortal(host:string){
+let binario:Promise<string>|undefined
+export type EtapaPortal=(codigo:string)=>void
+export function falhaPortal(erro:unknown,etapa:string){
+ // Nunca transmitir mensagens do navegador, pois podem conter dados da ficha.
+ const texto=erro instanceof Error?erro.message:''
+ const classe=/cannot find module|cannot find package|module not found/i.test(texto)?'modulo':
+  /error while loading shared libraries|libnss|libnspr|libatk|libX11/i.test(texto)?'biblioteca':
+  /not a function|undefined is not|cannot read properties/i.test(texto)?'versao':
+  /EACCES|EPERM|permission denied/i.test(texto)?'permissao':
+  /ENOENT|input directory|does not exist/i.test(texto)?'arquivo':
+  /ECONN|ERR_CONNECTION|net::ERR_FAILED/.test(texto)?'rede':
+  /ERR_CERT|SSL_ERROR/i.test(texto)?'certificado':
+  /ERR_NAME_NOT_RESOLVED/i.test(texto)?'dns':
+  /timeout/i.test(texto)?'tempo':/closed|crash|SIGTRAP|SIGSEGV|exited/i.test(texto)?'fechado':
+  /is not defined/i.test(texto)?'script':
+  /unidade/i.test(texto)?'unidade':'erro'
+ return {erro:'portal',codigo:etapa+'-'+classe}
+}
+export async function abrirPortal(host:string,etapa:EtapaPortal=()=>{}){
+ etapa('modulos')
  const [{chromium},{default:bin}]=await Promise.all([import('playwright-core'),import('@sparticuz/chromium')])
- const executablePath=await bin.executablePath()
+ etapa('arquivos')
+ bin.setGraphicsMode=false
+ const executablePath=await (binario??=bin.executablePath().catch(e=>{binario=undefined;throw e}))
+ etapa('navegador')
  const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>['PATH','LD_LIBRARY_PATH','HOME','TMPDIR','FONTCONFIG_PATH','LANG','TZ','SSL_CERT_FILE','SSL_CERT_DIR'].includes(k)))
- const browser=await chromium.launch({executablePath,env,headless:true,args:['--disable-webgl','--disable-gpu','--no-zygote'],timeout:15000})
+ const browser=await chromium.launch({executablePath,env,headless:true,args:['--disable-webgl','--disable-gpu','--no-zygote','--disable-dev-shm-usage','--no-default-browser-check'],timeout:15000})
  try{
+  etapa('sessao')
   const context=await browser.newContext({locale:'pt-BR',timezoneId:'America/Belem',viewport:{width:1920,height:1080},acceptDownloads:false,serviceWorkers:'block'})
   context.setDefaultTimeout(9000)
   await context.route('**/*',route=>{
@@ -79,26 +102,32 @@ async function lerJanela(page:Page,alvo:ReturnType<Page['locator']>,p:PacientePo
   }
  }
 }
-export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePortal,cnes:UnidadeImagem){
+export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePortal,cnes:UnidadeImagem,etapa:EtapaPortal=()=>{}){
+ etapa('site')
  await page.goto(origem+'/login',{waitUntil:'domcontentloaded',timeout:15000})
+ etapa('entrada')
  const email=page.locator('input[type=email]:visible')
  await email.waitFor()
  if(new URL(page.url()).origin!==origem)throw Error('origem')
  await email.fill(acesso.usuario)
  await page.getByRole('button',{name:/^pr[oó]ximo$/i}).click()
+ etapa('senha')
  const senha=page.locator('input[type=password]:visible')
  await senha.waitFor()
  if(new URL(page.url()).origin!==origem)throw Error('origem')
  await senha.fill(acesso.senha)
  await page.getByRole('button',{name:/^entrar$/i}).click()
+ etapa('autenticacao')
  const campo=page.locator('#nomePaciente')
  await campo.waitFor({timeout:15000})
  if(new URL(page.url()).origin!==origem)throw Error('origem')
+ etapa('unidade')
  const hospital=page.locator('table tbody tr .td-acoes').first()
  await hospital.waitFor({timeout:3000}).catch(()=>{})
  const titulos=await page.locator('table tbody tr img.img-circle[title]').evaluateAll(imgs=>imgs.map(i=>i.getAttribute('title')||''))
  const contaConferida=titulos.some(t=>normalizar(t)===unidades[cnes])
  if(!contaConferida&&titulos.some(t=>Object.values(unidades).includes(normalizar(t))))throw Error('unidade')
+ etapa('filtro')
  await campo.fill(p.nomeCompleto.trim())
  const periodo=page.locator('input[id="30d"]')
  if(await page.locator('label[for="30d"]').isVisible())await page.locator('label[for="30d"]').click()
@@ -107,6 +136,7 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
  const buscar=page.locator('button:visible:has(i.fa-search)')
  if(await buscar.count()===1)await buscar.click()
  else await campo.press('Enter')
+ etapa('lista')
  const linhas=page.locator('table tbody tr:visible:has(td.td-acoes)')
  const vazia=page.getByText(/listagem vazia|nenhum (?:exame|registro|resultado)|n[aã]o (?:foram )?encontrad[oa]s? (?:exames|registros)/i).first()
  const hoje=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Belem'})
@@ -115,6 +145,7 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
  let parcial=false,validouUnidade=contaConferida,homonimo=false
  const limite=Date.now()+9500
  do{
+ etapa('estudos')
   const dados=await linhas.evaluateAll(trs=>trs.map(tr=>{
    const cells=Array.from((tr as HTMLTableRowElement).cells)
    const i=cells.findIndex(td=>/^Nascimento:/i.test(td.title.trim()))

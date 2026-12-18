@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto'
 import type {Page} from 'playwright-core'
 import {normalizar,dataValida,type PacientePortal,type UnidadeImagem} from './portal-imagem'
-import type {AcessoPortal} from './mobilemed-server'
+import type {AcessoPortal,EtapaPortal} from './mobilemed-server'
 import {lerLaboratorioLocalP6} from './importacao-laboratorio-local-p6'
 import {textoResumoLabGasoP6,temResultadosLabGasoP6} from './laboratorio-gasometria-p6'
 
@@ -59,21 +59,26 @@ export function lerLaudoShift(cabecalho:string,grupos:string[][][],p:PacientePor
  const blocos=exames.length?resumirDiagnogest('Paciente: '+nome+'\nNascimento: '+nasc+'\n'+exames.join('\n'),p,hoje):[]
  return {blocos,estado:blocos.length?'liberado':pendentes&&!incompletos?'pendente':'conferir',pendentes,incompletos}
 }
-export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePortal,cnes:UnidadeImagem){
+export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePortal,cnes:UnidadeImagem,etapa:EtapaPortal=()=>{}){
+ etapa('site')
  await page.goto(urlDiagnogest,{waitUntil:'domcontentloaded',timeout:15000})
+ etapa('entrada')
  const usuario=page.locator('#control_42:visible')
  await usuario.waitFor()
  if(new URL(page.url()).origin!==origem)throw Error('origem')
  await usuario.fill(acesso.usuario)
  await page.locator('#control_45[type=password]').fill(acesso.senha)
  await page.getByRole('button',{name:'Entrar',exact:true}).click()
+ etapa('autenticacao')
  const conta=page.locator('#nomeUsuario')
  await conta.waitFor()
  if(new URL(page.url()).origin!==origem||!unidadeLab(await conta.innerText(),cnes))throw Error('unidade')
+ etapa('filtro')
  if(!await page.locator('#input_97').isVisible())await page.locator('#a_41').filter({hasText:/^Paciente$/i}).click()
  const campo=page.locator('#input_97')
  await campo.fill(p.nomeCompleto.trim())
  await campo.press('Enter')
+ etapa('lista')
  const tabela=page.locator('table:visible').filter({has:page.locator('th').filter({hasText:/data nasc/i})}).last()
  await tabela.waitFor()
  if(await page.getByText('Nada encontrado',{exact:true}).isVisible())return {blocos:[],estado:'sem-exames'}
@@ -86,6 +91,7 @@ export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePort
   if(normalizar(campos[0]||'')===normalizar(p.nomeCompleto)&&campos[1]?.trim()===dataBR(p.dataNascimento))exatos.push(linha)
  }
  if(exatos.length!==1)return {blocos:[],estado:'identidade'}
+ etapa('cadastro')
  await exatos[0].locator('td').first().click()
  const hoje=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Belem'})
  const ultimo=page.getByRole('button',{name:/^Último resultado$/i})
@@ -97,12 +103,14 @@ export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePort
  if(await ultimo.isVisible()&&await ultimo.isEnabled()){
   const ficha=await page.locator('body').innerText()
   if(!normalizar(ficha).includes(normalizar(p.nomeCompleto))||!ficha.includes(dataBR(p.dataNascimento)))return {blocos:[],estado:'identidade'}
+ etapa('resultado')
   await ultimo.click()
   await laudo.first().waitFor({state:'visible',timeout:8500}).catch(()=>{})
   if(await laudo.count()){
    await laudo.first().locator('.estiloLinha').first().waitFor()
    const texto=await page.locator('body').innerText()
    const cabecalho=texto.split(/imprimir laudo/i).at(-1)?.slice(0,900)||''
+ etapa('resumo')
    const grupos=await laudo.evaluateAll(gs=>gs.map(g=>Array.from(g.querySelectorAll('.estiloLinha')).map(l=>Array.from(l.querySelectorAll<HTMLElement>('.estiloCampo')).map(c=>c.innerText))))
    return lerLaudoShift(cabecalho,grupos,p,hoje)
   }

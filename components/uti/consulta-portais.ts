@@ -41,7 +41,7 @@ export function criarConsulta<T>(url:string,interpretar:(r:any)=>Resposta<T>){
      const res=await fetch(rotaSetor(url,setor),{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',signal:ctrl.signal,
       body:JSON.stringify({numero,cnes,identidade})})
      const r=await res.json()
-     exibir(res.ok&&!r.erro?interpretar(r):{itens:[],aviso:mensagens[r.erro]??'Consulta indisponível.'})
+     exibir(res.ok&&!r.erro?interpretar(r):{itens:[],aviso:(mensagens[r.erro]??'Consulta indisponível.')+(r.codigo?' ('+r.codigo+')':'')})
     }catch{exibir({itens:[],aviso:'Falha de conexão. Tente atualizar.'})}
     finally{pendente=false}
    })

@@ -4,7 +4,7 @@ import {supabaseServer} from '@/lib/supabase-server'
 import {setorSolicitado} from '@/lib/setor-api'
 import {identidadePortal,pacienteValido} from '@/lib/portal-imagem'
 import {lerDiagnogest} from '@/lib/diagnogest-server'
-import {abrirPortal} from '@/lib/mobilemed-server'
+import {falhaPortal,abrirPortal} from '@/lib/mobilemed-server'
 import {contaDoPortal} from '@/lib/sessao-portal-server'
 
 export const runtime='nodejs'
@@ -26,6 +26,8 @@ async function consultar(req:NextRequest){
  for(const [k,t] of ocupados)if(t<=agora)ocupados.delete(k)
  if(ocupados.has(vinculo))return resposta({erro:'ocupado'},429)
  ocupados.set(vinculo,agora+60000)
+ let etapa='leito'
+ const passo=(nome:string)=>{etapa=nome}
  try{
   const db=supabaseServer()
   async function paciente(){
@@ -37,12 +39,12 @@ async function consultar(req:NextRequest){
   }
   const p=await paciente()
   if(!p)return resposta({erro:'leito'},409)
-  const {browser,page}=await abrirPortal('dgs.shiftcloud.com.br')
+  const {browser,page}=await abrirPortal('dgs.shiftcloud.com.br',passo)
   const fechar=()=>{void browser.close().catch(()=>{})}
   const timer=setTimeout(fechar,41500)
   req.signal.addEventListener('abort',fechar,{once:true})
   try{
-   const resultado=await lerDiagnogest(page,acesso,p,cnes)
+   const resultado=await lerDiagnogest(page,acesso,p,cnes,passo)
    if(!await paciente())return resposta({erro:'leito'},409)
    return resposta(resultado)
   }finally{
@@ -50,7 +52,7 @@ async function consultar(req:NextRequest){
    req.signal.removeEventListener('abort',fechar)
    await browser.close().catch(()=>{})
   }
- }catch{return resposta({erro:'portal'},502)}
+ }catch(erro){return resposta(falhaPortal(erro,etapa),502)}
  finally{ocupados.delete(vinculo)}
 }
 export const POST=comAutorRota(consultar)
