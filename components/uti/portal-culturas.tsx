@@ -9,7 +9,7 @@ import type {SectionProps} from './types'
 const useCulturas=criarConsulta<AmostraPortal>('/api/lab-diagnogest?culturas=1',r=>{
  const qtd=r.blocos.length||0
  const resumo=qtd?(qtd===1?'1 registro encontrado':qtd+' registros encontrados'):
- r.pedidos?'Nenhuma cultura reconhecida nos documentos lidos.':r.estado==='sem-exames'?r.falhas?.length&&!r.listaVisivel?'Consulta incompleta.':r.listaVisivel?'Nenhuma cultura localizada na lista visível.':'Nenhum pedido encontrado.':r.estado==='pendente'?'Há pedido pendente sem identificação da cultura.':situacoes[r.estado]||'Não foi possível consultar as culturas.'
+ r.pedidos?'Nenhuma cultura reconhecida nos documentos lidos.':r.estado==='sem-exames'?r.falhas?.length?'Consulta incompleta.':r.filtro&&r.listaVisivel?'O portal não encontrou culturas com esse filtro.':'Nenhum pedido encontrado.':r.estado==='pendente'?'Há pedido pendente sem identificação da cultura.':situacoes[r.estado]||'Não foi possível consultar as culturas.'
  return {itens:r.blocos,aviso:[r.filtro?'Filtro CULT ·':'',resumo,avisoHistorico(r)].filter(Boolean).join(' ')}
 })
 function anterior(s:LeitoState,id:string){

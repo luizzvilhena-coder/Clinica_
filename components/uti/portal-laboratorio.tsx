@@ -25,7 +25,12 @@ function repetida(s:LeitoPortal['s'],b:Coleta){
  return !!laboratorio&&(b.gasometrias||[]).every(g=>s.gasometriasP6?.some(x=>mesmaHora(x.data,x.horaColeta)&&x.tipo===g.tipo&&JSON.stringify(x.valores)===JSON.stringify(g.valores)&&JSON.stringify(x.complementares)===JSON.stringify(g.complementares)))
 }
 const motivos:Record<string,string>={
- filtroCultura:'O portal não mostrou a lista de procedimentos para conferir as culturas.',
+ abrirFiltros:'Não encontrei o botão Exibir filtros na ficha do paciente.',
+ campoProcedimento:'Não identifiquei a caixa ao lado de Procedimento.',
+ valorProcedimento:'A caixa de Procedimento não manteve o texto CULT.',
+ envioProcedimento:'Não consegui concluir o preenchimento e o envio com Enter.',
+ retornoProcedimento:'Enviei CULT com Enter, mas não consegui ler a resposta do filtro.',
+
  listaCultura:'Filtro CULT indisponível. Busca feita pelos códigos visíveis na ficha.',
  codigos:'Não foi possível reabrir a lista de códigos após o filtro CULT.',
  lista:'O portal não mostrou a lista de pedidos anteriores.',abertura:'Não foi possível abrir um dos pedidos.',
