@@ -38,7 +38,11 @@ export function falhaPortal(erro:unknown,etapa:string){
 }
 export async function abrirPortal(host:string,etapa:EtapaPortal=()=>{}){
  etapa('modulos')
- const [{chromium},{default:bin}]=await Promise.all([import('playwright-core'),import('@sparticuz/chromium')])
+ const carregar=process.getBuiltinModule('node:module').createRequire(process.cwd()+'/portal-runtime/index.cjs')
+ etapa('playwright')
+ const {chromium}=carregar('playwright-core') as typeof import('playwright-core')
+ etapa('chromium')
+ const {default:bin}=carregar('@sparticuz/chromium') as typeof import('@sparticuz/chromium')
  etapa('arquivos')
  bin.setGraphicsMode=false
  const executablePath=await (binario??=bin.executablePath().catch(e=>{binario=undefined;throw e}))
