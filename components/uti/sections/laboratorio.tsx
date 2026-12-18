@@ -86,7 +86,14 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
   }
   const ano=Number(new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'America/Belem'}).format(new Date()))
   const paraRevisao=(b:BlocoLabGasoP6)=>({...b,text:textoResumoLabGasoP6(b,detalhesResumo),resultado:textoResumoLabGasoP6(b,detalhesResumo,'revisao')})
-  const coletaReunida=juntarColetaRevisadaP6(blocosImportados)
+  const revisao=useRef<HTMLDivElement>(null)
+  const portalAtivo=blocosImportados.some(b=>b.id.startsWith('dg-'))
+  const coletaReunida=portalAtivo?undefined:juntarColetaRevisadaP6(blocosImportados)
+  const revisarPortal=(b:BlocoLabGasoP6)=>{
+    setBlocosImportados(lista=>lista.some(x=>x.id===b.id)?lista:[paraRevisao(b),...lista])
+    setAviso('')
+    requestAnimationFrame(()=>revisao.current?.querySelector<HTMLElement>('[data-coleta-id="'+b.id+'"]')?.scrollIntoView({block:'center'}))
+  }
   const separarImportacao=async()=>{
     leitura.current?.abort()
     const controller=new AbortController();leitura.current=controller
@@ -114,7 +121,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
     update(p=>salvarLabGasoP6(p,[bloco]))
     try{
       const ok=await confirmar(dados=>labGasoSalvoP6(dados,bloco),'COLETA DE '+bloco.date.split('-').reverse().join('/')+' SALVA NO BANCO')
-      if(ok){setBlocosImportados(v=>v.filter(x=>x.id!==bloco.id));if(blocosImportados.length===1)set({outrosLaboratorios:''})}
+      if(ok){setBlocosImportados(v=>v.filter(x=>x.id!==bloco.id));if(blocosImportados.length===1&&!bloco.id.startsWith('dg-'))set({outrosLaboratorios:''})}
     }catch{setSalvando(false);setAviso('Falha ao confirmar no banco. A revisão foi preservada.')}
   }
   const salvarTodosBlocos=async()=>{
@@ -221,7 +228,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
       </PainelCulturas>
       {parte!=='culturas'&&<>
       <div className="order-0 rounded-lg border p-3 space-y-3" aria-label="Importar laboratório">
-        <PortalLaboratorio s={s} setor={setor} hospital={hospital} numero={numero} update={update} confirmarSalvamento={confirmarSalvamento}/>
+        <PortalLaboratorio s={s} setor={setor} hospital={hospital} numero={numero} onAdicionar={revisarPortal} ocupadoEditor={salvando||lendo}/>
         <Field label="Laboratório corrido — digite apenas uma vez">
           <textarea value={textoImportacao} rows={3} readOnly={salvando} onChange={e=>{
             requisicao.current++;leitura.current?.abort();setLendo(false);setBlocosImportados([]);setAviso('');set({outrosLaboratorios:e.target.value})
@@ -242,8 +249,8 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
           <div className="flex justify-end gap-2"><button type="button" disabled={cadastroLab.ocupado} onClick={()=>setCadastroLab(null)}>Cancelar</button><button type="button" disabled={cadastroLab.ocupado} className="rounded bg-primary px-3 py-2 text-primary-foreground" onClick={()=>void cadastrarLab()}>Confirmar nome</button></div>
         </div>}
         {aviso&&<p role={aviso.includes('AINDA NÃO')?'alert':'status'} className={'rounded border p-2 text-sm font-bold '+(aviso.includes('AINDA NÃO')?'border-red-600 text-red-700':'border-emerald-600 text-emerald-800')}>{aviso}</p>}
-        {blocosImportados.length>0&&<div className="space-y-2" aria-label="Revisão dos laboratórios importados">
-          {blocosImportados.length>1&&<div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-xs">REVISE AS COLETAS ANTES DE SALVAR</strong><button type="button" disabled={salvando} className="rounded bg-emerald-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50" onClick={()=>void salvarTodosBlocos()}>SALVAR TUDO ({blocosImportados.length})</button></div>}
+        {blocosImportados.length>0&&<div ref={revisao} className="space-y-2" aria-label="Revisão dos laboratórios importados">
+          {!portalAtivo&&blocosImportados.length>1&&<div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-xs">REVISE AS COLETAS ANTES DE SALVAR</strong><button type="button" disabled={salvando} className="rounded bg-emerald-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50" onClick={()=>void salvarTodosBlocos()}>SALVAR TUDO ({blocosImportados.length})</button></div>}
           {coletaReunida&&<div className="flex flex-wrap items-center justify-end gap-2 text-xs">
             <span>Se os resultados forem da mesma coleta, reúna-os e confira o horário.</span>
             <button type="button" disabled={salvando} className="rounded border px-3 py-2 font-semibold" onClick={()=>{
@@ -251,9 +258,9 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
               setAviso('Confira a data e os resultados antes de salvar.'+(coletaReunida.horaColeta?'':' O horário ficou em branco.'))
             }}>Reunir em uma coleta</button>
           </div>}
-          {blocosImportados.map((bloco,i)=><article key={bloco.id} className="space-y-2 rounded border bg-muted/20 p-2">
+          {blocosImportados.map((bloco,i)=><article key={bloco.id} data-coleta-id={bloco.id} className="space-y-2 rounded border bg-muted/20 p-2">
             <div className="flex items-center justify-between gap-2"><b className="text-xs">Coleta{blocosImportados.length>1?' '+(i+1):''}</b><span className="text-[11px] text-muted-foreground">{LAB_FIELDS.filter(([key])=>bloco.values[key]).length+(bloco.values.outrosExames?.length||0)+(bloco.gasometrias||[]).reduce((n,g)=>n+Object.values(g.valores).filter(Boolean).length+Object.values(g.complementares||{}).filter(Boolean).length,0)} valores reconhecidos{bloco.pendencias?.length?' · Conferir '+[...new Set(bloco.pendencias)].join(', '):''}</span></div>
-            <details open={!bloco.date||undefined}>
+            <details open={bloco.id.startsWith('dg-')||!bloco.date||undefined}>
             <summary className="cursor-pointer py-1 text-xs font-semibold text-primary">{bloco.date?'Coleta de '+dataBR(bloco.date)+(bloco.horaColeta?' às '+bloco.horaColeta:'')+' · Editar':'Informar data da coleta'}</summary>
             <div className="grid grid-cols-2 gap-2"><label className="block text-xs font-semibold">Data da coleta {bloco.date?'':'(não identificada)'}<TextInput aria-label={'Data da coleta importada '+(i+1)} type="date" value={bloco.date} onChange={date=>editarBloco(bloco.id,{date})}/></label>
             <label className="block text-xs font-semibold">Horário da coleta (opcional)<input aria-label={'Horário da coleta importada '+(i+1)} type="time" className="block w-full min-w-0 rounded border bg-background p-2" value={bloco.horaColeta||''} onChange={e=>editarBloco(bloco.id,{horaColeta:e.target.value})}/></label></div>
@@ -262,7 +269,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
               setBlocosImportados(lista=>lista.map(b=>b.id===novo.id?paraRevisao(novo):b))
             }}/>
             <label className="block min-w-0 text-xs font-semibold [&_textarea]:whitespace-pre [&_textarea]:overflow-x-auto">Resultado do laboratório<TextArea compact value={bloco.resultado} onChange={resultado=>editarBloco(bloco.id,{resultado})} /></label>
-            <div className="flex justify-end"><button type="button" disabled={salvando} className="rounded bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground disabled:opacity-50" onClick={()=>void salvarBloco(bloco)}>CONFIRMAR E SALVAR ESTA COLETA</button></div>
+            <div className="flex justify-end gap-2">{bloco.id.startsWith('dg-')&&<button type="button" disabled={salvando} className="rounded border px-3 py-1.5 text-xs" onClick={()=>{setBlocosImportados(v=>v.filter(x=>x.id!==bloco.id));setAviso('')}}>Cancelar</button>}<button type="button" disabled={salvando} className="rounded bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground disabled:opacity-50" onClick={()=>void salvarBloco(bloco)}>{bloco.id.startsWith('dg-')?'Salvar alterações':'CONFIRMAR E SALVAR ESTA COLETA'}</button></div>
           </article>)}
         </div>}
         <p className="text-[11px] text-muted-foreground">Confira os valores identificados antes de salvar. As setas indicam apenas aumento, redução ou estabilidade.</p>

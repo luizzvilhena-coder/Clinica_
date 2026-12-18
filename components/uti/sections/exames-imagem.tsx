@@ -1,6 +1,6 @@
-import {compactarLaudo} from '@/lib/portal-imagem'
+import {compactarLaudo,identidadePortal,jaAdicionado,type Estudo} from '@/lib/portal-imagem'
 import {PortalImagem} from '../portal-imagem'
-import {useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
 import {InclusaoRegistroP6} from '../inclusao-registro-p6'
 import {imagensPorDataP6,FaixaPreviasP6,PreviaRegistroP6} from '../previas-registros-p6'
 import {useFecharEdicaoAoRecolherP6} from '../fechar-edicao-ao-recolher'
@@ -28,17 +28,22 @@ export function ExamesImagem({s,update,confirmarSalvamento,hoje,hospital,numero,
  const [laudo,setLaudo]=useState('')
  const [outro,setOutro]=useState('')
  const [editId,setEditId]=useState<string|null>(null)
+ const [origem,setOrigem]=useState<Estudo|null>(null)
+ const [aviso,setAviso]=useState('')
+ const formulario=useRef<HTMLDivElement>(null)
+ const identidade=identidadePortal(s)
  const temRegiao=tipo in REGIOES
  const local=regiao==='Outro local'?regiaoLivre.trim():regiao.trim()
  const podeSalvar=!!tipo&&!!laudo.trim()&&(tipo==='Outro'?!!outro.trim():!temRegiao||!!local)
- const limpar=()=>{setEditId(null);setTipo('');setRegiao('');setRegiaoLivre('');setLado('');setContraste(false);setData('');setLaudo('');setOutro('');setAberto(false)}
+ const limpar=()=>{setOrigem(null);setEditId(null);setTipo('');setRegiao('');setRegiaoLivre('');setLado('');setContraste(false);setData('');setLaudo('');setOutro('');setAberto(false)}
+ useEffect(()=>{limpar();setAviso('')},[identidade,numero,setor,hospital])
  const editorRef=useFecharEdicaoAoRecolherP6(()=>{
    limpar()
  })
  const editar=(item:NonNullable<typeof s.examesImagem>[number])=>{
-  setEditId(item.id);setAberto(true);setData(item.data||'');setLaudo(compactarLaudo(item.laudo||''));setOutro('')
+  setOrigem(null);setAviso('');setEditId(item.id);setAberto(true);setData(item.data||'');setLaudo(compactarLaudo(item.laudo||''));setOutro('')
   const contrastado=/\s*(?:·\s*)?com contraste$/i.test(item.tipo)
-  const nome=item.tipo.replace(/\s*(?:·\s*)?(?:com contraste|sem contraste|contraste não informado|conferir contraste)$/i,'').trim().replace(/^Raio-X de /i,'RX DE ')
+  const nome=item.tipo.replace(/\s*(?:·\s*)?(?:com contraste|sem contraste|contraste não informado|conferir contraste)$/i,'').trim().replace(/^(?:Raio[s]?[ -]?X|RX|Radiografia)\s+(?:(?:de|do|da)\s+)?/i,'RX DE ').replace(/^(?:TC|Tomografia(?: computadorizada)?)\s+(?:(?:de|do|da)\s+)?/i,'TC DE ').replace(/^(?:RM|Ressonância magnética)\s+(?:(?:de|do|da)\s+)?/i,'RM DE ').replace(/^(?:USG|Ultrassonografia)\s+(?:(?:de|do|da)\s+)?/i,'USG DE ')
   setContraste(contrastado)
   const modalidade=(['TC','RX','USG','RM','Doppler venoso'] as const).find(t=>nome.toLocaleUpperCase('pt-BR').startsWith(t.toLocaleUpperCase('pt-BR')+' DE ')||(t==='TC'&&/^Angio-TC\b/i.test(nome))||(t==='RM'&&/^Angio-RM\b/i.test(nome)))
   if(modalidade){
@@ -52,21 +57,32 @@ export function ExamesImagem({s,update,confirmarSalvamento,hoje,hospital,numero,
    setTipo(nome as Modalidade);setRegiao('');setRegiaoLivre('');setLado('')
   }else{setTipo('Outro');setOutro(item.tipo);setRegiao('');setRegiaoLivre('');setLado('');setContraste(false)}
  }
+ const revisar=(e:Estudo,texto:string)=>{
+  if(aberto&&laudo.trim()&&!window.confirm('Descartar a edição em andamento e abrir este exame?'))return
+  editar({...e,laudo:texto})
+  setEditId(null);setOrigem(e)
+  requestAnimationFrame(()=>formulario.current?.scrollIntoView({block:'center'}))
+ }
  const salvar=()=>{
-  const anterior=editId?.startsWith('mm-')?s.examesImagem?.find(e=>e.id===editId)?.tipo:''
+  const anterior=origem?.tipo||(editId?.startsWith('mm-')?s.examesImagem?.find(e=>e.id===editId)?.tipo:'')
   const sufixo=anterior?.match(/ · (?:sem contraste|contraste não informado|conferir contraste)$/i)?.[0]||''
   const projecao=tipo==='RX'&&local==='Tórax'?anterior?.match(/ \((?:AP|PA)\)$/i)?.[0]||'':''
   const nome=tipo==='Outro'?outro.trim():temRegiao?`${/^Angio-(?:TC|RM)\b/i.test(local)?local:`${tipo} DE ${local}`}${projecao}${lado&&LATERAIS.test(local)?` (${lado})`:''}${(tipo==='TC'||tipo==='RM')?(contraste?' · com contraste':sufixo):''}`:tipo
   const texto=compactarLaudo(laudo)
   if(!podeSalvar||!texto||!nome.trim())return
-  const id=editId||crypto.randomUUID()
-  update(st=>({
+  const id=origem?.id||editId||crypto.randomUUID()
+  if(origem&&jaAdicionado(s.examesImagem,origem)){setAviso('Este exame já está registrado.');return}
+  update(st=>identidadePortal(st)!==identidade||origem&&jaAdicionado(st.examesImagem,origem)?st:({
    ...st,
    examesImagem:editId
     ?(st.examesImagem||[]).map(item=>item.id===editId?{...item,tipo:nome,data,laudo:texto}:item)
-    :[...(st.examesImagem||[]),{id,tipo:nome,data,laudo:texto,solicitado:false}],
+    :[...(st.examesImagem||[]),{id,tipo:nome,data,hora:origem?.hora,laudo:texto,solicitado:false}],
    p6Pendencias:(st.p6Pendencias||[]).map(item=>item.id==='imagem:'+id?{...item,status:'Concluída'}:item)
   }))
+  if(origem){
+   setAviso('Salvando…')
+   void confirmarSalvamento?.(st=>identidadePortal(st)===identidade&&!!st.examesImagem?.some(x=>x.id===id&&x.data===data&&x.tipo===nome&&x.laudo===texto)).then(ok=>setAviso(ok?'Exame adicionado.':'Gravação ainda não confirmada.')).catch(()=>setAviso('Gravação ainda não confirmada.'))
+  }
   limpar()
  }
  const exames=imagensPorDataP6(s).filter(x=>!!x.laudo?.trim())
@@ -77,11 +93,13 @@ export function ExamesImagem({s,update,confirmarSalvamento,hoje,hospital,numero,
   limpar()
  }
  const adicionar=()=>{
+  if(origem)limpar()
   if(editId){setEditId(null);setData('');setLaudo('');setOutro('');setRegiao('');setRegiaoLivre('');setLado('');setContraste(false)}
   setAberto(true)
  }
  return <div ref={editorRef} data-p6-frame="none" className="space-y-2 px-2 pb-2 pt-1">
-  <PortalImagem s={s} update={update} confirmarSalvamento={confirmarSalvamento} numero={numero} setor={setor} hospital={hospital}/>
+  <PortalImagem s={s} onAdicionar={revisar} numero={numero} setor={setor} hospital={hospital}/>
+  {aviso&&<p role="status" className="text-xs">{aviso}</p>}
   <InclusaoRegistroP6 rotulo="Adicionar exame de imagem" aberto={aberto} onAdicionar={adicionar}>
    <select aria-label="Selecionar exame de imagem" value={tipo} onChange={e=>{setTipo(e.target.value as Modalidade);setRegiao('');setRegiaoLivre('');setLado('');setContraste(false)}} className="w-full min-w-0 rounded border bg-background px-2 text-xs"><option value="">Selecionar...</option>{TIPOS.map(x=><option key={x} value={x}>{({TC:'Tomografia computadorizada',RX:'Radiografia',USG:'Ultrassonografia',RM:'Ressonância magnética'} as Record<string,string>)[x]||x}</option>)}</select>
   </InclusaoRegistroP6>
@@ -89,7 +107,8 @@ export function ExamesImagem({s,update,confirmarSalvamento,hoje,hospital,numero,
    {exames.map(x=><PreviaRegistroP6 key={x.id} nome={x.id.startsWith('mm-')?x.tipo+(x.hora?' · '+x.hora:'')+' · Mobilemed':x.tipo} data={x.data} texto={compactarLaudo(x.laudo||'')}
     expandido={editId===x.id} leitura onClick={()=>editar(x)}/>)}
   </FaixaPreviasP6>}
-  {aberto&&<div data-p6-frame="none" className="space-y-3 p-2">
+  {aberto&&<div ref={formulario} data-p6-frame="none" className="space-y-3 p-2">
+   {origem&&<b className="text-xs">{origem.tipo} · {origem.hora} · Mobilemed</b>}
    <div className="p6-imagem-dados-linha grid min-w-0 grid-cols-3 items-end gap-3">
     <label className="min-w-0 text-xs font-semibold">Data<input aria-label="Data do exame" type="date" value={data} onChange={e=>setData(e.target.value)} className="mt-1 w-full min-w-0 rounded border bg-background p-2"/></label>
     {temRegiao&&<label className="min-w-0 text-xs font-semibold">Localização<select aria-label="Localização do exame" value={regiao} onChange={e=>{setRegiao(e.target.value);setLado('')}} className="mt-1 w-full min-w-0 rounded border bg-background p-2"><option value="">Selecione a localização</option>{REGIOES[tipo as keyof typeof REGIOES].map(x=><option key={x}>{x}</option>)}<option>Outro local</option></select></label>}
@@ -100,8 +119,9 @@ export function ExamesImagem({s,update,confirmarSalvamento,hoje,hospital,numero,
    {tipo==='Outro'&&<label className="block text-xs font-semibold">Qual exame?<input aria-label="Nome do exame" value={outro} onChange={e=>setOutro(e.target.value)} className="mt-1 w-full rounded border bg-background p-2" placeholder="Escreva o exame"/></label>}
    <label className="block text-xs font-semibold">Laudo<textarea aria-label="Laudo" value={laudo} onChange={e=>setLaudo(e.target.value)} rows={5} className="mt-1 w-full rounded border bg-background p-2" placeholder="Descreva o laudo do exame"/></label>
    <div className="p6-acoes-registro">
+    {origem&&<button type="button" className="rounded border px-3 py-2 text-sm" onClick={limpar}>Cancelar</button>}
     {editId&&<button type="button" className="p6-acao-excluir rounded border border-red-500/50 px-3 py-2 text-sm text-red-700" onClick={excluir}>Excluir</button>}
-    <button type="button" disabled={!podeSalvar} className="rounded bg-primary px-3 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50" onClick={salvar}>{editId?'Salvar alterações':'Salvar exame'}</button></div>
+    <button type="button" disabled={!podeSalvar} className="rounded bg-primary px-3 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50" onClick={salvar}>{editId||origem?'Salvar alterações':'Salvar exame'}</button></div>
   </div>}
   {!exames.length&&<p className="text-sm text-muted-foreground">Nenhum exame com laudo salvo.</p>}
  </div>

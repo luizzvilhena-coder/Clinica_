@@ -1,7 +1,4 @@
-import {useRef,useState} from 'react'
-import {identidadePortal} from '@/lib/portal-imagem'
-import {salvarLabGasoP6,labGasoSalvoP6,type BlocoLabGasoP6} from '@/lib/laboratorio-gasometria-p6'
-import type {SectionProps} from './types'
+import {labGasoSalvoP6,type BlocoLabGasoP6} from '@/lib/laboratorio-gasometria-p6'
 import {criarConsulta,type LeitoPortal} from './consulta-portais'
 
 const situacoes:Record<string,string>={
@@ -17,7 +14,7 @@ const situacoes:Record<string,string>={
 type Coleta=BlocoLabGasoP6&{leitura?:string}
 const quando=(b:Coleta)=>b.date.split('-').reverse().join('/')+(b.horaColeta?' às '+b.horaColeta:'')
 function repetida(s:LeitoPortal['s'],b:Coleta){
- if(labGasoSalvoP6(s,b))return true
+ if(labGasoSalvoP6(s,b)||s.labHistory?.some(x=>x.id===b.id||x.partesColeta?.some(p=>p.id===b.id)))return true
  const mesmaHora=(dia:string,hora?:string)=>dia===b.date&&(hora||'')===(b.horaColeta||'')
  const campos=Object.entries(b.values).filter(([,v])=>v!==undefined&&v!=='')
  const laboratorio=!campos.length||s.labHistory?.some(l=>mesmaHora(l.date,l.horaColeta)&&campos.every(([k,v])=>
@@ -32,28 +29,17 @@ export function AvisoLab(props:LeitoPortal){
  if(!novo&&aviso!==situacoes.pendente)return null
  return <span className="text-xs font-bold text-primary">Laboratório · {aviso}</span>
 }
-export function PortalLaboratorio(props:LeitoPortal&Pick<SectionProps,'update'|'confirmarSalvamento'>){
- const {s,update,confirmarSalvamento}=props
- const {cnes,atualizar,leitura,itens,pronto,ocupado,aviso,identidade,chave}=useLab(props)
- const gravando=useRef(false)
- const [status,definir]=useState({chave:'',texto:'',salvando:false})
+export function PortalLaboratorio(props:LeitoPortal&{onAdicionar:(b:BlocoLabGasoP6)=>void;ocupadoEditor:boolean}){
+ const {s,onAdicionar,ocupadoEditor}=props
+ const {cnes,atualizar,leitura,itens,pronto,ocupado,aviso,chave}=useLab(props)
  if(!props.numero||!props.setor||!cnes)return null
- async function confirmar(b:BlocoLabGasoP6){
-  if(gravando.current||repetida(s,b))return
-  gravando.current=true
-  definir({chave,texto:'Salvando…',salvando:true})
-  update(st=>identidadePortal(st)===identidade&&!repetida(st,b)?salvarLabGasoP6(st,[b]):st)
-  const ok=await confirmarSalvamento?.(st=>identidadePortal(st)===identidade&&labGasoSalvoP6(st,b)).catch(()=>false)
-  gravando.current=false
-  definir({chave,texto:ok?'Coleta de '+quando(b)+' salva.':'Gravação ainda não confirmada.',salvando:false})
- }
  const novos=itens.filter(b=>!repetida(s,b))
  const nota=aviso?.replace(/^Resultado disponível[ ]*/,'')
- if(!pronto||ocupado||(!leitura&&!novos.length&&!nota&&status.chave!==chave))return null
+ if(!pronto||ocupado||(!leitura&&!novos.length&&!nota))return null
  return <div key={chave} className="space-y-2 text-xs">
   {nota&&<div className="flex flex-wrap items-center justify-between gap-1">
    <strong role="status">{nota}</strong>
-   {nota!==situacoes.pendente&&<button type="button" className="ml-auto min-h-8 rounded border px-2" disabled={status.salvando} onClick={atualizar}>Tentar novamente</button>}
+   {nota!==situacoes.pendente&&<button type="button" className="ml-auto min-h-8 rounded border px-2" disabled={ocupadoEditor} onClick={atualizar}>Tentar novamente</button>}
   </div>}
   {leitura&&<details className="border-t pt-1"><summary className="cursor-pointer py-2 font-semibold text-primary">Ver leitura original do laboratório</summary>
    <div className="whitespace-pre-wrap break-words rounded bg-background p-2">{leitura}</div>
@@ -65,8 +51,8 @@ export function PortalLaboratorio(props:LeitoPortal&Pick<SectionProps,'update'|'
     <div className="whitespace-pre-wrap break-words rounded bg-background p-2">{b.leitura}</div>
    </details>}
    {b.pendencias?.length?<p>Conferir antes de salvar · {b.pendencias.join(', ')}</p>:null}
-   {!repetida(s,b)&&<div className="flex justify-end"><button type="button" disabled={status.salvando} className="rounded bg-primary px-3 py-2 text-primary-foreground" onClick={()=>void confirmar(b)}>Salvar coleta de {quando(b)}</button></div>}
+   {!repetida(s,b)&&<div className="flex justify-end"><button type="button" disabled={ocupadoEditor} className="rounded bg-primary px-3 py-2 text-primary-foreground" onClick={()=>onAdicionar(b)}>Adicionar</button></div>}
   </details>)}
-  {status.chave===chave&&<p>{status.texto}</p>}
+
  </div>
 }

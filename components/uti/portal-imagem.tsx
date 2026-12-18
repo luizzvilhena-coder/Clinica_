@@ -1,9 +1,7 @@
-import {useState} from 'react'
-import {identidadePortal,incorporarEstudos,jaAdicionado,compactarLaudo,textoParaAdicionar,type Estudo} from '@/lib/portal-imagem'
+import {jaAdicionado,compactarLaudo,textoParaAdicionar,type Estudo} from '@/lib/portal-imagem'
 import {criarConsulta,type LeitoPortal} from './consulta-portais'
-import type {SectionProps} from './types'
 
-type Props=LeitoPortal&Pick<SectionProps,'update'|'confirmarSalvamento'>
+type Props=LeitoPortal&{onAdicionar:(e:Estudo,laudo:string)=>void}
 const useImagem=criarConsulta<Estudo>('/api/imagem-mobilemed',r=>({
  itens:r.estudos,
  aviso:!r.validouUnidade?'Não foi possível conferir a unidade no Mobilemed.':
@@ -28,21 +26,11 @@ export function AvisoImagem(props:LeitoPortal){
  ].filter(Boolean).join(' · ')}</span>
 }
 export function PortalImagem(props:Props){
- const {s,update,confirmarSalvamento}=props
- const {chave,cnes,pronto,identidade,itens,ocupado,atualizar,aviso}=useImagem(props)
- const [salvo,setSalvo]=useState<{chave:string;texto:string;ocupado?:boolean}>()
+ const {s,onAdicionar}=props
+ const {chave,cnes,pronto,itens,ocupado,atualizar,aviso}=useImagem(props)
  if(!props.numero||!props.setor||!cnes)return null
- const mensagem=salvo?.chave===chave?salvo:undefined
- async function confirmar(e:Estudo){
-  const texto=textoParaAdicionar(e)
-  if(!texto||mensagem?.ocupado||registrado(s,e))return
-  setSalvo({chave,texto:'Adicionando…',ocupado:true})
-  update(st=>incorporarEstudos(st,identidade,[e]))
-  const ok=await confirmarSalvamento?.(st=>identidadePortal(st)===identidade&&!!st.examesImagem?.some(x=>x.id===e.id&&x.laudo===texto)).catch(()=>false)
-  setSalvo({chave,texto:ok?'Exame adicionado.':'Gravação no banco ainda não confirmada.'})
- }
  const novos=itens.filter(e=>!registrado(s,e))
- if(!pronto||ocupado||(!novos.length&&!mensagem&&!aviso))return null
+ if(!pronto||ocupado||(!novos.length&&!aviso))return null
  return <div key={chave} className="min-w-0 space-y-1 text-xs">
   {aviso&&<div className="flex flex-wrap items-center justify-between gap-1">
    <span role="status">{aviso}</span>
@@ -60,9 +48,9 @@ export function PortalImagem(props:Props){
     {e.motivo&&<p>{e.motivo}</p>}
     <div className="whitespace-pre-line break-words rounded bg-background p-2 leading-tight">{texto||original||(!e.motivo&&'O texto do laudo não foi recebido.')}</div>
     {texto&&original&&texto!==original&&<details><summary className="cursor-pointer py-2 text-primary">Ver documento completo</summary><div className="whitespace-pre-line break-words rounded bg-background p-2 leading-tight">{original}</div></details>}
-    {texto&&<div className="flex justify-end pt-1"><button type="button" className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground" disabled={mensagem?.ocupado} onClick={()=>void confirmar(e)}>Adicionar</button></div>}
+    {texto&&<div className="flex justify-end pt-1"><button type="button" className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground" onClick={()=>onAdicionar(e,texto)}>Adicionar</button></div>}
    </details>
   })}
-  <p role="status">{mensagem?.texto}</p>
+
  </div>
 }
