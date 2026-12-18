@@ -16,7 +16,7 @@ async function consultar(req:NextRequest){
  const setor=setorSolicitado(req)
  if(!setor||autor?.modo!=='profissional'||!autor.autor?.id||req.headers.get('origin')!==req.nextUrl.origin)return resposta({erro:'acesso'},403)
  if(!req.headers.get('content-type')?.includes('application/json')||Number(req.headers.get('content-length'))>5000)return resposta({erro:'dados'},400)
- const {numero,cnes,identidade,aba}=await req.json().catch(()=>null)||{}
+ const {numero,cnes,identidade,aba,concluidos}=await req.json().catch(()=>null)||{}
  if(!Number.isInteger(numero)||numero<1||numero>10||(cnes!=='2694778'&&cnes!=='2337339'))return resposta({erro:'dados'},400)
  if(!autor.administrador)return resposta({erro:'acesso'},403)
  const vinculo=cnes+':'+autor.autor.id
@@ -44,12 +44,15 @@ async function consultar(req:NextRequest){
   if(vaga.interrompida())return resposta({erro:'rede'},408)
   try{
    const estudos:Estudo[]=[]
-   const resultado=await lerMobilemed(page,acesso,p,cnes,passo,estudos).catch(e=>{
+   const anteriores=new Set<string>(Array.isArray(concluidos)?concluidos.filter(k=>typeof k==='string'&&/^mm-p-[a-f0-9-]{24,50}$/.test(k)).slice(0,48):[])
+   const resultado=await lerMobilemed(page,acesso,p,cnes,passo,estudos,anteriores).catch(e=>{
     if(!estudos.length||e instanceof Error&&['origem','unidade','divergente','ambiguo'].includes(e.message))throw e
-    return {estudos,validouUnidade:true,parcial:true}
+    return {estudos,validouUnidade:true,parcial:true,retomar:true}
    })
    if(!await paciente())return resposta({erro:'leito'},409)
-   return resposta(resultado)
+   const res=resposta(resultado)
+   res.headers.set('x-eclinic-autor',autor.autor.id)
+   return res
   }finally{
    vaga.encerrar()
   }

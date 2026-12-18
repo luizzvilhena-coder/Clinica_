@@ -1,5 +1,5 @@
 import {labGasoSalvoP6,type BlocoLabGasoP6} from '@/lib/laboratorio-gasometria-p6'
-import {criarConsulta,entrarParaRetomar,type LeitoPortal} from './consulta-portais'
+import {criarConsulta,type LeitoPortal} from './consulta-portais'
 
 export const situacoes:Record<string,string>={
  'sem-exames':'',
@@ -57,22 +57,25 @@ export function AvisoLab(props:LeitoPortal){
 }
 export function PortalLaboratorio(props:LeitoPortal&{onAdicionar:(b:BlocoLabGasoP6)=>void;ocupadoEditor:boolean}){
  const {s,onAdicionar,ocupadoEditor}=props
- const {cnes,atualizar,leitura,itens,pronto,ocupado,aviso,chave,login}=useLab(props)
+ const {cnes,atualizar,leitura,itens,pronto,ocupado,aviso,chave,automatico,alterarAutomatico,podeConsultar}=useLab(props)
  if(!props.numero||!props.setor||!cnes)return null
  const novos=ultimosDias(itens)
  const nota=aviso?.replace(/^Resultado disponível[ ]*/,'')
- if(!pronto||ocupado&&!novos.length&&!aviso?.includes('Renovando')||(!leitura&&!novos.length&&!nota))return null
+ if(!pronto||!podeConsultar&&!novos.length&&!nota)return null
  return <div key={chave} className="space-y-2 text-xs">
+  {podeConsultar&&<div className="flex flex-wrap items-center justify-between gap-1">
+   <label className="flex items-center gap-1"><input type="checkbox" checked={automatico} onChange={e=>alterarAutomatico(e.target.checked)}/>Consultar laboratório e culturas ao abrir o leito</label>
+   {!nota&&<button type="button" disabled={ocupadoEditor||ocupado} className="rounded border px-2 py-1" onClick={atualizar}>Atualizar laboratório</button>}
+  </div>}
   {nota&&<div className="flex flex-wrap items-center justify-between gap-1">
    <strong role="status">{nota}</strong>
-   {!ocupado&&<button type="button" className="ml-auto min-h-8 rounded border px-2" disabled={ocupadoEditor||ocupado} onClick={login?entrarParaRetomar:atualizar}>{login?'Entrar no eClinic':'Tentar novamente'}</button>}
+   {!ocupado&&<button type="button" className="ml-auto min-h-8 rounded border px-2" disabled={ocupadoEditor||ocupado} onClick={atualizar}>{'Tentar novamente'}</button>}
   </div>}
   {leitura&&<details className="border-t pt-1"><summary className="cursor-pointer py-2 font-semibold text-primary">Ver leitura original do laboratório</summary>
    <div className="whitespace-pre-wrap break-words rounded bg-background p-2">{leitura}</div>
   </details>}
-  {novos.some(b=>b.situacaoPortal==='pendente')&&!nota&&!ocupado&&<div className="flex justify-end"><button type="button" className="rounded border px-2 py-1" onClick={atualizar}>Atualizar laboratório</button></div>}
   {novos.map(b=>b.situacaoPortal?<div key={b.id} className="border-t py-1 font-semibold">
-   Laboratório · {b.pedido?'Pedido de ':''}{quando(b)}{b.exame?' · '+b.exame:''} · {b.situacaoPortal==='pendente'?'Resultado pendente':'Consulta incompleta'}
+   Laboratório · {b.pedido?'Pedido de ':''}{quando(b)}{b.exame?' · '+b.exame:''} · {b.situacaoPortal==='pendente'?'Resultado pendente':'O pedido não abriu no laboratório'}
   </div>:<details key={b.id} className="border-t pt-1">
    <summary className="cursor-pointer py-1 font-semibold">Laboratório · {quando(b)} · Resultado disponível{repetida(s,b)?' · Já incluído':''}</summary>
    <p className="whitespace-pre-wrap break-words rounded bg-background p-2">{b.text}</p>

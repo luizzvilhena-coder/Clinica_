@@ -204,7 +204,7 @@ export async function aguardarPainel(inicio:Page,host:string,localizar:(f:Frame)
  }
  throw Error(estado)
 }
-export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePortal,cnes:UnidadeImagem,etapa:EtapaPortal=()=>{},estudos:Estudo[]=[]){
+export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePortal,cnes:UnidadeImagem,etapa:EtapaPortal=()=>{},estudos:Estudo[]=[],concluidos=new Set<string>()){
  etapa('site')
  // A página de entrada mostra o formulário antes de ligar os eventos.
  // Observar apenas o tipo de falha, nunca a URL, os campos ou o corpo.
@@ -300,7 +300,8 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
  const linhas=tela.locator('table tbody tr:visible:has(td.td-acoes)')
  const vazia=tela.getByText(/listagem vazia|nenhum (?:exame|registro|resultado)|n[aã]o (?:foram )?encontrad[oa]s? (?:exames|registros)/i).first()
  const hoje=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Belem'})
- let listaConfirmada=false
+ let listaConfirmada=false,retomar=false,retomados=0
+ const lidos=new Set<string>()
 
  let parcial=false,validouUnidade=contaConferida,homonimo=false
  const limite=Date.now()+9500
@@ -341,6 +342,7 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
     const iguais=mesmoId.filter(x=>x.exame?.hora===exame.hora&&x.exame?.data===exame.data&&normalizar(x.exame.tipo)===normalizar(exame.tipo))
     const mesmas=iguais.length,sequencia=iguais.findIndex(x=>x.l===l)
     const idLinha=mesmoId.length===1?exame.id:exame.id+'-'+createHash('sha256').update([exame.data,exame.hora,normalizar(exame.tipo),sequencia].join('|')).digest('hex').slice(0,12)
+    if(mesmas===1&&l.identificador&&concluidos.has(idLinha)){retomados++;continue}
     const base:Estudo={...exame,id:idLinha,tipo,estado:'conferir',referencia:mesmas>1?'Exame '+(sequencia+1)+' de '+mesmas:undefined}
     if(mesmas>1){
      estudos.push({...base,motivo:'Há registros indistinguíveis no portal. Confira o exame antes de adicionar.'})
@@ -388,6 +390,7 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
     }
     const alvo=await obter().catch(e=>{if(e instanceof Error&&e.message==='origem')throw e;return null})
     if(!alvo){
+     retomar=true
      estudos.push({...base,motivo:'O portal não manteve este exame na lista após a atualização.'})
      parcial=true;continue
     }
@@ -397,13 +400,13 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
     const pendente=status.some(t=>/^(aguardando(?: laudo| assinatura)?|pendente|sem laudo|em (?:laudo|digitação|análise)|não assinado)$/i.test(t.trim()))
     if(!quantidade){
      if(!assinado&&pendente)estudos.push({...base,estado:'pendente'})
-     else{estudos.push({...base,motivo:'O portal não mostrou um laudo legível nem confirmou a pendência.'});parcial=true}
+     else{retomar=true;estudos.push({...base,motivo:'O portal não mostrou um laudo legível nem confirmou a pendência.'});parcial=true}
      continue
     }
     for(let d=0;d<quantidade;d++){
      const item:Estudo={...base,id:d?idLinha+'-d'+(d+1):idLinha,referencia:[base.referencia,quantidade>1?'Documento '+(d+1)+' de '+quantidade:''].filter(Boolean).join(' · ')}
      estudos.push(item)
-     if(Date.now()>limite+26000){item.motivo='O tempo da consulta terminou antes de abrir este laudo.';parcial=true;break}
+     if(Date.now()>limite+26000){retomar=true;item.motivo='O tempo da consulta terminou antes de abrir este laudo.';parcial=true;break}
      item.motivo='O portal não retornou o texto da janela do laudo.'
      const conclusao=await lerJanela(tela,async()=>{
       if(!await obter(d,quantidade)){
@@ -421,13 +424,14 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
        if(conclusao)item.conclusao=conclusao
        const legivel=textoParaAdicionar(item)
        if(!legivel){item.estado='conferir';item.motivo='Não foi possível ler o texto do laudo final.';parcial=true}
+       else if(l.identificador&&quantidade===1)lidos.add(idLinha)
        else if(!l.identificador||quantidade>1){
         const sufixo=createHash('sha256').update([idLinha,normalizar(legivel)].join('|')).digest('hex').slice(0,24)
         item.id=(l.identificador?'mm-p-':'mm-r-')+sufixo+(quantidade>1?'-'+(d+1):'')
        }
       }else{item.motivo='Confira a leitura. O portal não identificou o documento como final.';parcial=true}
      }else if(pendente)item.estado='pendente'
-     else parcial=true
+     else{parcial=true;retomar=true}
     }
    }
    break
@@ -436,7 +440,7 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
   await tela.waitForTimeout(300)
  }while(Date.now()<limite)
  if(!listaConfirmada)parcial=true
- return {estudos,dias,parcial,validouUnidade,homonimo:homonimo&&!estudos.length,listaIncompleta:!listaConfirmada,retomar:!listaConfirmada}
+ return {estudos,dias,parcial,validouUnidade,homonimo:homonimo&&!estudos.length&&!retomados,listaIncompleta:!listaConfirmada,concluidos:[...lidos],retomados,retomar:retomar||!listaConfirmada}
 }
 
 

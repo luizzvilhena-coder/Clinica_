@@ -18,7 +18,7 @@ async function consultar(req:NextRequest,signal:AbortSignal,emitir?:(item:object
  const setor=setorSolicitado(req)
  if(!setor||autor?.modo!=='profissional'||!autor.autor?.id||req.headers.get('origin')!==req.nextUrl.origin)return resposta({erro:'acesso'},403)
  if(!req.headers.get('content-type')?.includes('application/json')||Number(req.headers.get('content-length'))>5000)return resposta({erro:'dados'},400)
- const {numero,cnes,identidade,aba}=await req.json().catch(()=>null)||{}
+ const {numero,cnes,identidade,aba,concluidos}=await req.json().catch(()=>null)||{}
  if(!Number.isInteger(numero)||numero<1||numero>10||(cnes!=='2694778'&&cnes!=='2337339'))return resposta({erro:'dados'},400)
  if(!autor.administrador)return resposta({erro:'acesso'},403)
  const vinculo=cnes+':'+autor.autor.id
@@ -49,7 +49,8 @@ async function consultar(req:NextRequest,signal:AbortSignal,emitir?:(item:object
   try{
    const culturas=req.nextUrl.searchParams.get('culturas')==='1'?new BuscaCulturas(cnes):undefined
    const falhas=new Set<string>()
-   const ctx:RevisaoPortal={culturas,falhas}
+   const anteriores=new Set<string>(!culturas&&Array.isArray(concluidos)?concluidos.filter(k=>typeof k==='string'&&/^[a-f0-9]{24}$/.test(k)).slice(0,48):[])
+   const ctx:RevisaoPortal={culturas,falhas,anteriores,concluidos:new Set()}
    if(emitir){
     let versao='',verificando=false
     progresso=setInterval(async()=>{
@@ -62,7 +63,7 @@ async function consultar(req:NextRequest,signal:AbortSignal,emitir?:(item:object
      try{
       if(!await paciente()){vaga.encerrar();return}
       if(!vaga.interrompida()){
-       emitir({parcial:true,blocos,andamentos})
+       emitir({parcial:true,blocos,andamentos,concluidos:[...ctx.concluidos!]})
        versao=marca
       }
      }catch{/* A resposta final exige nova conferência. */}finally{verificando=false}
@@ -77,7 +78,9 @@ async function consultar(req:NextRequest,signal:AbortSignal,emitir?:(item:object
    if(!await paciente())return resposta({erro:'leito'},409)
    const parcial=!!(falhas.size||culturas?.parcial||'historicoParcial' in resultado&&resultado.historicoParcial||'incompletos' in resultado&&resultado.incompletos)
    const estado=parcial&&['pendente','sem-exames'].includes(resultado.estado)?'conferir':resultado.estado
-   const retomar=parcial&&[...falhas].some(k=>['tempo','lista','abertura','troca','retornoProcedimento'].includes(k))
+   const retomar=parcial&&![...falhas].some(k=>['nome','nascimento','cabecalho'].includes(k))&&(
+    [...falhas].some(k=>['tempo','lista','abertura','troca','retornoProcedimento','envioProcedimento','campoProcedimento','abrirFiltros'].includes(k))||
+    !!('historicoParcial' in resultado&&resultado.historicoParcial&&!falhas.size))
    if(culturas){
     const blocos=culturas.resultados().sort((a,b)=>(b.data+b.hora).localeCompare(a.data+a.hora))
     return resposta({blocos,estado,retomar,pedidos:culturas.pedidos.size,filtro:culturas.filtro,listaVisivel:culturas.listaVisivel,historicoParcial:parcial||culturas.parcial,falhas:[...falhas]})
@@ -87,7 +90,7 @@ async function consultar(req:NextRequest,signal:AbortSignal,emitir?:(item:object
    const datas=new Set([...new Set([...blocos,...andamento].map(b=>b.date))].sort().reverse().slice(0,5))
    const andamentos=andamento.filter(a=>datas.has(a.date))
    const visiveis=blocos.filter(b=>datas.has(b.date))
-   return resposta({...resultado,blocos:visiveis,andamentos,estado:visiveis.length?'liberado':estado,retomar,historicoParcial:parcial||andamentos.some(a=>a.situacaoPortal==='incompleto'),falhas:[...falhas]})
+   return resposta({...resultado,concluidos:[...ctx.concluidos!],retomados:ctx.retomados,blocos:visiveis,andamentos,estado:visiveis.length?'liberado':estado,retomar,historicoParcial:parcial||andamentos.some(a=>a.situacaoPortal==='incompleto'),falhas:[...falhas]})
   }finally{
    clearInterval(progresso)
    vaga.encerrar()
@@ -101,7 +104,12 @@ async function consultar(req:NextRequest,signal:AbortSignal,emitir?:(item:object
 // Manter o JSON para clientes antigos. Na leitura progressiva, cada linha
 // completa é independente e somente o último pacote encerra a consulta.
 export const POST=comAutorRota(async(req:NextRequest)=>{
- if(req.headers.get('accept')!=='application/x-ndjson')return consultar(req,req.signal)
+ const autor=contextoAutorAtual()?.autor?.id||''
+ if(req.headers.get('accept')!=='application/x-ndjson'){
+  const res=await consultar(req,req.signal)
+  if(res.ok)res.headers.set('x-eclinic-autor',autor)
+  return res
+ }
  const cancelar=new AbortController()
  const parar=()=>cancelar.abort()
  req.signal.addEventListener('abort',parar,{once:true})
@@ -127,5 +135,5 @@ export const POST=comAutorRota(async(req:NextRequest)=>{
   },
   cancel:parar
  })
- return new Response(stream,{headers:{'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'private, no-store, no-transform','X-Accel-Buffering':'no'}})
+ return new Response(stream,{headers:{'x-eclinic-autor':autor,'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'private, no-store, no-transform','X-Accel-Buffering':'no'}})
 })

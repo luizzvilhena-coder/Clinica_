@@ -1,5 +1,5 @@
 import {parAbdomePelve,jaAdicionado,compactarLaudo,textoParaAdicionar,type Estudo} from '@/lib/portal-imagem'
-import {criarConsulta,entrarParaRetomar,type LeitoPortal} from './consulta-portais'
+import {criarConsulta,type LeitoPortal} from './consulta-portais'
 
 type Props=LeitoPortal&{onAdicionar:(e:Estudo,laudo:string,par?:Estudo)=>void}
 function ultimosDias(itens:Estudo[]){
@@ -32,16 +32,19 @@ export function AvisoImagem(props:LeitoPortal){
 }
 export function PortalImagem(props:Props){
  const {s,onAdicionar}=props
- const {chave,cnes,pronto,itens,ocupado,atualizar,aviso,login}=useImagem(props)
+ const {chave,cnes,pronto,itens,ocupado,atualizar,aviso,automatico,alterarAutomatico,podeConsultar}=useImagem(props)
  if(!props.numero||!props.setor||!cnes)return null
  const novos=ultimosDias(itens)
- if(!pronto||ocupado&&!novos.length||(!novos.length&&!aviso))return null
+ if(!pronto||!podeConsultar&&!novos.length&&!aviso)return null
  return <div key={chave} className="min-w-0 space-y-1 text-xs">
+  {podeConsultar&&<div className="flex flex-wrap items-center justify-between gap-1">
+   <label className="flex items-center gap-1"><input type="checkbox" checked={automatico} onChange={e=>alterarAutomatico(e.target.checked)}/>Consultar imagens ao abrir o leito</label>
+   {!aviso&&<button type="button" disabled={ocupado} className="rounded border px-2 py-1" onClick={atualizar}>Atualizar imagens</button>}
+  </div>}
   {aviso&&<div className="flex flex-wrap items-center justify-between gap-1">
    <span role="status">{aviso}</span>
-   <button type="button" className="ml-auto min-h-8 rounded border px-2" disabled={ocupado} onClick={login?entrarParaRetomar:atualizar}>{login?'Entrar no eClinic':'Tentar novamente'}</button>
+   <button type="button" className="ml-auto min-h-8 rounded border px-2" disabled={ocupado} onClick={atualizar}>{'Tentar novamente'}</button>
   </div>}
-  {!aviso&&!ocupado&&novos.some(x=>x.estado==='pendente')&&<div className="flex justify-end"><button type="button" className="rounded border px-2 py-1" onClick={atualizar}>Atualizar imagens</button></div>}
   {novos.map(e=>{
    const rotulo=e.data.split('-').reverse().join('/')+' '+e.hora+' · '+e.tipo+(e.referencia?' · '+e.referencia:'')
    if(registrado(s,e))return <div key={e.id} className="border-t py-1 font-semibold">{rotulo} · Laudo já incluído</div>

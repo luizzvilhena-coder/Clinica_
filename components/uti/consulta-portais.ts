@@ -1,5 +1,6 @@
-import {createContext,useContext,useEffect,useState} from 'react'
+import {createContext,useContext,useEffect,useState,useSyncExternalStore} from 'react'
 import {identidadePortal,pacienteValido,unidadePlantao} from '@/lib/portal-imagem'
+import {profissionalDaSessao} from '@/lib/profissional-cliente'
 import {rotaSetor} from '@/lib/setores-p6'
 import type {SectionProps} from './types'
 
@@ -103,9 +104,15 @@ function renovarSessao(forcar=false):Promise<AcessoConsulta>{
 let aba=''
 const filaLaboratorio={atual:Promise.resolve()}
 const pendenciasLogin=new Set<()=>void>()
-const expirada='Sessão do eClinic expirada. Entre novamente para retomar os pedidos desta aba.'
-export function entrarParaRetomar(){
- window.location.assign('/login?next='+encodeURIComponent(window.location.pathname+window.location.search))
+const expirada='O eClinic não confirmou sua sessão. A consulta será retomada quando o acesso voltar.'
+// Só a preferência é local. O servidor continua escolhendo a conta pelo CNES.
+const alterou='p6:consulta-automatica'
+function observarPreferencia(fn:()=>void){
+ window.addEventListener(alterou,fn);window.addEventListener('storage',fn)
+ return ()=>{window.removeEventListener(alterou,fn);window.removeEventListener('storage',fn)}
+}
+function opcao(chave:string){
+ try{return localStorage.getItem(chave)!=='0'}catch{return true}
 }
 let leitores=0,manutencao:number|undefined
 function manterSessao(){
@@ -143,9 +150,12 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
  const memoria=new Map<string,{autor:string;dados:Resposta<T>;ate:number}>()
  const lab=url.includes('lab-diagnogest')
  const fila=lab?filaLaboratorio:{atual:Promise.resolve()}
- function iniciar(chave:string,setor:string,numero:number,cnes:string,identidade:string,slot:string,hash:string){
+ const preferencia=(cnes:string)=>'p6:consultar-ao-abrir:'+(lab?'lab:':'imagem:')+cnes
+ function iniciar(chave:string,setor:string,numero:number,cnes:string,identidade:string,slot:string,hash:string,aberto:boolean){
   let atual=true,pendente=false,esperandoLogin=false,retomarAoVoltar=false,tentativas=0,renovacoes=0
   let retomada:number|undefined,controle:AbortController|undefined
+  let convencional=false
+  const concluidos=new Set<string>()
   const parar=manterSessao()
   const salvo=memoria.get(chave)
   const anterior=lerPendente(slot)
@@ -168,7 +178,7 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
    for(const [k,v] of memoria)if(v.ate<=Date.now()||autor&&v.autor&&v.autor!==autor)memoria.delete(k)
    memoria.set(chave,{autor,dados,ate:Date.now()+3600000})
   }
-  function limpar(){memoria.delete(chave);conferidos=[];original=undefined;autor=''}
+  function limpar(){concluidos.clear();memoria.delete(chave);conferidos=[];original=undefined;autor=''}
   function exibir(r:Resposta<T>){
    if(!atual)return
    estado.dados=r
@@ -178,7 +188,7 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
    if(!atual)return
    const retomar=repetir&&tentativas<2
    if(retomar)retomada=window.setTimeout(()=>consultar(true),[2200,6500][tentativas++])
-   const dados={itens:conferidos,leitura:original,incompleta:true,aviso:['Consulta incompleta.',conferidos.length?'Resultado parcial preservado.':'',aviso,retomar?'Tentando novamente…':''].filter(Boolean).join(' ')}
+   const dados={itens:esperandoLogin?[]:conferidos,leitura:esperandoLogin?undefined:original,incompleta:true,aviso:[aviso,retomar?'Retomando a consulta…':conferidos.length?'Os resultados conferidos foram mantidos.':''].filter(Boolean).join(' ')}
    guardar(dados);exibir(dados)
   }
   function aposLogin(){if(atual&&esperandoLogin&&!pendente)consultar(true)}
@@ -207,7 +217,7 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
   }
   function consultar(automatica=false){
    if(!atual||pendente)return
-   if(!automatica){tentativas=0;renovacoes=0}
+   if(!automatica){tentativas=0;renovacoes=0;concluidos.clear();convencional=false}
    window.clearTimeout(retomada);retomada=undefined
    if(estaOculto()){retomarAoVoltar=true;return}
    retomarAoVoltar=false
@@ -218,13 +228,21 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
    exibir({itens:conferidos,leitura:original,aviso:'Aguardando consulta…',ocupado:true})
    let fase='sessao'
    async function executar(){
-    if(!await autorizar(esperandoLogin,ctrl.signal)||ctrl.signal.aborted)return
+    // O próprio POST confere a sessão, o administrador, a unidade e o paciente.
+    // Uma pré-consulta /auth indisponível não deve impedir um POST autorizado.
+    if(esperandoLogin&&!await autorizar(true,ctrl.signal)||ctrl.signal.aborted)return
+    if(!autor)autor=profissionalDaSessao()?.perfil?.id||''
     exibir({itens:conferidos,leitura:original,aviso:url.includes('culturas=1')?'Buscando culturas no laboratório…':'Consultando exames…',ocupado:true})
     const buscar=async()=>{
      fase='envio'
-     const res=await fetch(rotaSetor(url,setor),{method:'POST',headers:{'Content-Type':'application/json',Accept:lab?'application/x-ndjson':'application/json'},cache:'no-store',credentials:'same-origin',signal:ctrl.signal,
-      body:JSON.stringify({numero,cnes,identidade,aba:aba||=crypto.randomUUID()})})
+     const res=await fetch(rotaSetor(url,setor),{method:'POST',headers:{'Content-Type':'application/json',Accept:lab&&!convencional?'application/x-ndjson':'application/json'},cache:'no-store',credentials:'same-origin',signal:ctrl.signal,
+      body:JSON.stringify({numero,cnes,identidade,aba:aba||=crypto.randomUUID(),concluidos:automatica?[...concluidos].slice(0,48):[]})})
      fase='recebimento'
+     const responsavel=res.headers.get('x-eclinic-autor')
+     if(res.ok&&responsavel){
+      if(autor&&autor!==responsavel)return {res:{status:403,ok:false},r:{erro:'acesso'}}
+      autor=responsavel
+     }
      if(lab&&res.ok&&res.body&&res.headers.get('content-type')?.includes('application/x-ndjson')){
       const leitor=res.body.getReader(),decoder=new TextDecoder()
       let buffer=''
@@ -240,6 +258,7 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
          const pacote=JSON.parse(linha)
          if(pacote.status&&pacote.dados)return {res:{status:Number(pacote.status),ok:pacote.status===200},r:pacote.dados}
          if(pacote.parcial&&Array.isArray(pacote.blocos)&&atual&&controle===ctrl&&!ctrl.signal.aborted){
+          for(const id of pacote.concluidos||[])concluidos.add(id)
           const itens=new Map(conferidos.map(item=>[item.id,item]))
           for(const b of [...pacote.blocos,...(pacote.andamentos||[])])if(b?.id)itens.set(b.id,b)
           conferidos=[...itens.values()]
@@ -285,11 +304,12 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
     if(!Array.isArray(lab?r?.blocos:r?.estudos)){falha(avisoFalha(url,0,'formato'),true);return}
     fase='leitura'
     const leitura=interpretar(r)
+    for(const id of r.concluidos||[])concluidos.add(id)
     const parcial=!!(r.historicoParcial||r.parcial||r.incompletos||r.falhas?.length||r.estado==='conferir')
     if((r.validouUnidade===false&&!r.listaIncompleta)||r.homonimo||['duplicado','nomeCadastro','nascimentoCadastro'].includes(r.estado)){
      limpar();exibir({...leitura,itens:[],leitura:undefined});return
     }
-    if(parcial){
+    if(parcial||r.retomados||automatica&&conferidos.length&&leitura.itens.length){
      const conjunto=new Map(leitura.itens.map(x=>[x.id,x]))
      for(const item of conferidos){
       if(item.id.startsWith('dg-s-')&&r.andamentos?.length!==undefined)continue
@@ -302,7 +322,7 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
     conferidos=leitura.itens;original=leitura.leitura
     if(parcial){
      leitura.incompleta=true
-     if(r.retomar===true&&(!conferidos.length||r.falhas?.includes('tempo'))){falha(leitura.aviso,true);return}
+     if(r.retomar===true&&tentativas<2){falha(leitura.aviso,true);return}
      if(!leitura.aviso.includes('Consulta parcial'))leitura.aviso=(conferidos.length?'Consulta parcial. ':'Consulta incompleta. ')+leitura.aviso
     }
     guardar(leitura);exibir(leitura)
@@ -315,8 +335,9 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
      if(!atual||controle!==ctrl)return
      const motivo=ctrl.signal.aborted?'tempo':!navigator.onLine?'offline':fase==='envio'?'rede':
       fase==='sessao'?'servico':fase==='leitura'||erro instanceof SyntaxError?'formato':'interrompida'
+     if(lab&&['formato','interrompida','tempo','rede'].includes(motivo))convencional=true
      if(motivo==='offline')retomarAoVoltar=true
-     falha(avisoFalha(url,0,motivo),motivo!=='offline'&&motivo!=='formato')
+     falha(avisoFalha(url,0,motivo),motivo!=='offline'&&(lab||motivo!=='formato'))
     }
     finally{window.clearTimeout(limite);pendente=false;ctrl.abort()}
    }
@@ -324,18 +345,22 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
   }
   const reabrir=()=>{
    if(document.visibilityState!=='visible')return
-   if(esperandoLogin||retomarAoVoltar&&navigator.onLine){validaAte=0;consultar(true)}
+   if(!navigator.onLine||pendente||retomada!==undefined)return
+   if(esperandoLogin||retomarAoVoltar){validaAte=0;consultar(true)}
+   else if(aberto&&opcao(preferencia(cnes)))consultar()
   }
   const inicio=window.setTimeout(async()=>{
    if(!atual)return
    if(restaurar){marcarLogin(true);consultar(true);return}
-   if(salvo&&salvo.ate>Date.now()){
-    if(!await autorizar(true).catch(()=>false)||!atual)return
+   if(!aberto||!opcao(preferencia(cnes)))return
+   if(salvo&&salvo.ate>Date.now()&&salvo.autor&&salvo.autor===profissionalDaSessao()?.perfil?.id){
     conferidos=salvo.dados.itens;original=salvo.dados.leitura
-    exibir(salvo.dados);return
    }
    consultar()
-  },salvo||restaurar?0:url.includes('culturas=1')?1000:lab?550:350)
+  },restaurar?0:url.includes('culturas=1')?1700:lab?450:300)
+  const hora=window.setInterval(()=>{
+   if(aberto&&opcao(preferencia(cnes))&&!document.hidden&&!esperandoLogin&&!retomada)consultar()
+  },3600000)
   window.addEventListener('online',reabrir)
   window.addEventListener('pageshow',reabrir)
   document.addEventListener('visibilitychange',reabrir)
@@ -343,14 +368,12 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
    if(!atual)return
    atual=false
    parar()
-   if(!esperandoLogin&&(pendente||retomada!==undefined||retomarAoVoltar)){
-    const dados={itens:conferidos,leitura:original,aviso:'Consulta incompleta. '+(conferidos.length?'Resultado parcial preservado.':''),incompleta:true}
-    if(autor)guardar(dados)
-    else memoria.set(chave,{autor:'',dados,ate:Date.now()+3600000})
+   if(!esperandoLogin&&conferidos.length&&(pendente||retomada!==undefined||retomarAoVoltar)){
+    guardar({itens:conferidos,leitura:original,aviso:'Consulta interrompida ao trocar de leito.',incompleta:true})
    }
    pendenciasLogin.delete(aposLogin)
    controle?.abort()
-   window.clearTimeout(inicio);window.clearTimeout(retomada)
+   window.clearInterval(hora);window.clearTimeout(inicio);window.clearTimeout(retomada)
    window.removeEventListener('online',reabrir)
    window.removeEventListener('pageshow',reabrir)
    document.removeEventListener('visibilitychange',reabrir)
@@ -373,7 +396,7 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
    const ouvir=()=>{if(vivo)definir({chave,dados:estado?.dados})}
    void referencia(chave).then(hash=>{
     if(!vivo||!aberto&&pedido?.hash!==hash)return
-    estado=ativos.get(chave)||iniciar(chave,setor,numero,cnes,identidade,slot,hash)
+    estado=ativos.get(chave)||iniciar(chave,setor,numero,cnes,identidade,slot,hash,aberto)
     estado.ouvintes.add(ouvir);ouvir()
    }).catch(()=>{if(vivo)definir({chave,dados:{itens:[],aviso:'Não foi possível validar o leito para a consulta.'}})})
    return ()=>{
@@ -383,7 +406,16 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
    }
   },[chave,pronto,cnes,setor,numero,identidade,aberto])
   const dados=resposta?.chave===chave?resposta.dados:undefined
-  return {chave,cnes,pronto,identidade,leitura:dados?.leitura,itens:dados?.itens||[],ocupado:dados?.ocupado,incompleta:dados?.incompleta,login:dados?.login,
+  const chaveOpcao=preferencia(cnes||'')
+  const automatico=useSyncExternalStore(observarPreferencia,()=>opcao(chaveOpcao),()=>true)
+  const alterarAutomatico=(ligar:boolean)=>{
+   try{localStorage.setItem(chaveOpcao,ligar?'1':'0')}catch{return}
+   window.dispatchEvent(new Event(alterou))
+   if(ligar)ativos.get(chave)?.consultar()
+  }
+  const podeConsultar=!!profissionalDaSessao()?.administrador||!!(dados?.itens.length||dados?.aviso&&ultima?.estado==='ok')
+
+  return {chave,cnes,pronto,identidade,automatico,alterarAutomatico,podeConsultar,leitura:dados?.leitura,itens:dados?.itens||[],ocupado:dados?.ocupado,incompleta:dados?.incompleta,login:dados?.login,
    atualizar:()=>ativos.get(chave)?.consultar(),aviso:pronto?dados?.aviso:'Informe o nome completo e a data de nascimento para conferir a identidade.'}
  }
 }

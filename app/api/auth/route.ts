@@ -2,7 +2,7 @@ import {conferirSenhaPremium,premiumSecret,gravarAcessoPremium} from '@/lib/prem
 import {lerConfirmacaoEmail} from '@/lib/confirmacao-email'
 import {NextRequest,NextResponse} from 'next/server'
 import {assinarAcesso,conferirSenhaAplicativo,lerAcesso,loginIndividualObrigatorio,mesmaOrigem,type ContextoProfissional} from '@/lib/acesso-assinado'
-import {manterConectado,clienteAutenticacao,COOKIES_PROFISSIONAL,contextoSessao,cookieCadastro,gravarSessao,limparSessao,sessaoProfissional,perfilDaLinha} from '@/lib/autenticacao-profissional'
+import {clienteAutenticacao,COOKIES_PROFISSIONAL,contextoSessao,cookieCadastro,gravarSessao,limparSessao,sessaoProfissional,perfilDaLinha} from '@/lib/autenticacao-profissional'
 import {validarPerfilProfissional,validarSenhaProfissional} from '@/lib/profissionais'
 type Bilhete={email:string;finalidade:'cadastro'|'recuperar';metodo?:'senha-existente';exp:number}
 const resposta=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'no-store'}})
@@ -26,16 +26,16 @@ export async function GET(req:NextRequest){
   if(req.headers.get('x-eclinic-consulta')==='1'){
    if(!s)return resposta({ok:false},401)
    const r=resposta({ok:true,modo:s.contexto.modo,administrador:s.contexto.administrador===true,autor:s.contexto.autor?.id})
-   if(s.sessao)gravarSessao(r,s.sessao,manterConectado(req))
+   if(s.sessao)gravarSessao(r,s.sessao)
    return r
   }
-  if(s){const r=resposta({ok:true,modo:s.contexto.modo,administrador:s.contexto.administrador===true,perfil:s.contexto.autor,profissional:s.contexto.autor?.nomeProfissional||s.contexto.nomeLegado||''});if(s.sessao)gravarSessao(r,s.sessao,manterConectado(req));return r}
+  if(s){const r=resposta({ok:true,modo:s.contexto.modo,administrador:s.contexto.administrador===true,perfil:s.contexto.autor,profissional:s.contexto.autor?.nomeProfissional||s.contexto.nomeLegado||''});if(s.sessao)gravarSessao(r,s.sessao);return r}
   const parcial=await sessaoProfissional(req)
   if(parcial){
    const bilhete=await lerAcesso<Bilhete>(req.cookies.get(COOKIES_PROFISSIONAL.cadastro)?.value,'cadastro-profissional')
    if(bilhete&&bilhete.email===parcial.usuario.email){
     const r=resposta({ok:true,completarPerfil:!parcial.perfil,redefinirSenha:bilhete.finalidade==='recuperar',senhaExistente:bilhete.metodo==='senha-existente',email:bilhete.email})
-    if(parcial.sessao)gravarSessao(r,parcial.sessao,manterConectado(req))
+    if(parcial.sessao)gravarSessao(r,parcial.sessao)
     return r
    }
    if(!parcial.perfil&&parcial.usuario.email){
@@ -75,7 +75,7 @@ export async function POST(req:NextRequest){
    const automatico=perfil.data.premium_automatico===true
    if(abrirPremium&&!automatico&&!premiumSecret())return resposta({error:'Acesso Premium não configurado no servidor.'},503)
    if(abrirPremium&&!automatico&&!conferirSenhaPremium(body.premiumPassword))return resposta({error:'Confira a senha da área Premium.'},401)
-   const r=resposta({ok:true,modo:'profissional',perfil:perfilDaLinha(perfil.data),premium:automatico||abrirPremium,premiumAutomatico:automatico});gravarSessao(r,data.session,body.manterConectado===true)
+   const r=resposta({ok:true,modo:'profissional',perfil:perfilDaLinha(perfil.data),premium:automatico||abrirPremium,premiumAutomatico:automatico});gravarSessao(r,data.session)
    if(abrirPremium&&!automatico)gravarAcessoPremium(r)
    else r.cookies.set('p6_premium','',{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',maxAge:0})
    return r

@@ -13,7 +13,6 @@ import {atualizarProfissionalDaSessao} from '@/lib/profissional-cliente'
 type Etapa='login'|'premium'|'recebido'|'login-codigo'|'codigo-login'|'retomar'|'recuperar-admin'|'cadastro'|'codigo'|'perfil'|'recuperar'|'nova-senha'|'visualizacao'|'legado'
 const campo='mt-1 w-full min-w-0 rounded-lg border border-blue-400 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-blue-500'
 export default function LoginPage(){
- const [manterConectado,setManterConectado]=useState(false)
  const [administracao,setAdministracao]=useState(false)
  const [etapa,setEtapa]=useState<Etapa>('login'),[hospital,setHospital]=useState<string>(config.hospitalPadrao),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[premiumPassword,setPremiumPassword]=useState(''),[metodoRecebido,setMetodoRecebido]=useState<'codigo'|'confirmado'>('codigo'),[confirmacao,setConfirmacao]=useState(''),[codigo,setCodigo]=useState(''),[codigoCadastro,setCodigoCadastro]=useState(''),[nomeCompleto,setNomeCompleto]=useState(''),[nomeProfissional,setNomeProfissional]=useState(''),[crmNumero,setCrmNumero]=useState(''),[crmUf,setCrmUf]=useState('PA'),[nascimento,setNascimento]=useState(''),[cpf,setCpf]=useState(''),[cns,setCns]=useState(''),[finalidade,setFinalidade]=useState<'cadastro'|'recuperar'>('cadastro'),[busy,setBusy]=useState(false),[error,setError]=useState(''),[legado,setLegado]=useState(false),[perfilComSenhaExistente,setPerfilComSenhaExistente]=useState(false)
  useEffect(()=>{try{sessionStorage.removeItem('p6:boas-vindas-concluidas')}catch{}setAdministracao(destinoAposLogin(new URLSearchParams(location.search).get('next'))==='/admin');fetch('/api/auth?config=1',{cache:'no-store'}).then(r=>r.json()).then(d=>setLegado(!d.individualObrigatorio)).catch(()=>{});fetch('/api/auth',{cache:'no-store'}).then(r=>r.json()).then(d=>{if(d.aguardandoCodigo){setEmail(d.email||'');setFinalidade(d.finalidade==='recuperar'?'recuperar':'cadastro');setEtapa(d.finalidade==='login'?'codigo-login':'codigo')}if(d.completarPerfil||d.redefinirSenha){setEmail(d.email||'');setPerfilComSenhaExistente(!!d.senhaExistente);setEtapa(d.redefinirSenha?'nova-senha':'perfil')}}).catch(()=>{});if(config.localEditavel)setHospital(sessionStorage.getItem(CHAVE_LOCAL_PLANTAO)||'')},[])
@@ -49,7 +48,7 @@ export default function LoginPage(){
   }else if(etapa==='codigo-login'){
    await enviar({acao:'verificar-codigo',codigo});setCodigo('');await entrar()
   }else if(['login','premium','visualizacao','legado'].includes(etapa)){
-   const login=await enviar({acao:etapa==='premium'?'login':etapa,email:email.trim().toLowerCase(),password,manterConectado,profissional:nomeProfissional,...(etapa==='premium'?{abrirPremium:true,premiumPassword}:{})})
+   const login=await enviar({acao:etapa==='premium'?'login':etapa,email:email.trim().toLowerCase(),password,profissional:nomeProfissional,...(etapa==='premium'?{abrirPremium:true,premiumPassword}:{})})
    setPremiumPassword('')
    if(login.completarPerfil){setEmail(login.email||email);setPerfilComSenhaExistente(!!login.senhaExistente);setEtapa('perfil');setPassword('');return}
    await entrar()
@@ -104,10 +103,6 @@ export default function LoginPage(){
  {etapa==='premium'&&<label className="block text-sm font-semibold">Senha da área Premium<input className={campo} type="password" required autoComplete="off" maxLength={1024} value={premiumPassword} onChange={e=>setPremiumPassword(e.target.value)}/></label>}
  {senhaNova&&<label className="block text-sm font-semibold">Confirmar senha<input className={campo} type="password" required minLength={10} maxLength={128} autoComplete="new-password" value={confirmacao} onChange={e=>setConfirmacao(e.target.value)}/></label>}
  {error&&<p role="status" className="rounded-lg border border-blue-300 bg-blue-50 p-3 text-sm">{error}</p>}
- {(etapa==='login'||etapa==='premium')&&<label className="flex items-start gap-2 text-sm font-semibold text-slate-900">
-  <input type="checkbox" className="mt-1" checked={manterConectado} onChange={e=>setManterConectado(e.target.checked)}/>
-  <span>Manter conectado neste dispositivo<span className="block text-xs font-normal text-slate-600">Inclui laboratório e imagem. Use apenas em dispositivo pessoal.</span></span>
- </label>}
  <button type="submit" disabled={busy} className="w-full rounded-lg bg-blue-700 px-4 py-3 font-semibold text-white disabled:opacity-50">{busy?'Aguarde…':etapa==='premium'?'Entrar no aplicativo + Premium':etapa==='recebido'?'Continuar':etapa==='login-codigo'?'Enviar código':etapa==='codigo-login'?'Entrar com código':etapa==='recuperar-admin'?'Validar código e continuar':etapa==='retomar'?'Concluir cadastro':etapa==='codigo'?'Confirmar código':etapa==='cadastro'||etapa==='recuperar'?'Enviar código':etapa==='perfil'?'Finalizar cadastro profissional':senhaNova?'Salvar cadastro / senha':'Entrar'}</button>
  <nav aria-label="Opções de acesso" className="grid grid-cols-2 gap-2 text-center text-sm text-blue-800">
   {etapa==='login'?<>
