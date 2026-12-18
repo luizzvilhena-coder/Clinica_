@@ -69,7 +69,7 @@ export function PortalLaboratorio(props:LeitoPortal&{onAdicionar:(b:BlocoLabGaso
   </div>}
   {nota&&<div className="flex flex-wrap items-center justify-between gap-1">
    <strong role="status">{nota}</strong>
-   {!ocupado&&<button type="button" className="ml-auto min-h-8 rounded border px-2" disabled={ocupadoEditor||ocupado} onClick={atualizar}>{'Tentar novamente'}</button>}
+   {!ocupado&&<button type="button" className="ml-auto min-h-8 rounded border px-2" disabled={ocupadoEditor||ocupado} onClick={atualizar}>Atualizar</button>}
   </div>}
   {leitura&&<details className="border-t pt-1"><summary className="cursor-pointer py-2 font-semibold text-primary">Ver leitura original do laboratório</summary>
    <div className="whitespace-pre-wrap break-words rounded bg-background p-2">{leitura}</div>

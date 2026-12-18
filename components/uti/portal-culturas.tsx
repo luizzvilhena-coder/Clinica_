@@ -28,7 +28,7 @@ const campo='block w-full min-w-0 rounded border bg-background p-2 text-sm'
 const botao='rounded bg-primary px-3 py-2 font-bold text-primary-foreground disabled:opacity-50'
 export function PortalCulturas(props:Props){
  const {s,update,confirmarSalvamento}=props
- const {itens,identidade,chave,cnes,pronto,ocupado,atualizar,aviso,incompleta}=useCulturas(props)
+ const {itens,identidade,chave,cnes,pronto,ocupado,atualizar,aviso}=useCulturas(props)
  const [edicao,editar]=useState<AmostraPortal>()
  const [mensagem,avisar]=useState('')
  const [salvando,gravar]=useState(false)
@@ -82,7 +82,7 @@ export function PortalCulturas(props:Props){
  }
  return <div className="min-w-0 space-y-2 text-xs">
   <div className="flex flex-wrap items-center gap-2"><b>Culturas · pesquisa por procedimento</b>
-   <button type="button" className="ml-auto rounded border px-2 py-1" disabled={ocupado||salvando} onClick={atualizar}>{incompleta?'Tentar novamente':'Atualizar'}</button>
+   <button type="button" className="ml-auto rounded border px-2 py-1" disabled={ocupado||salvando} onClick={atualizar}>Atualizar</button>
   </div>
   <p role="status">{aviso}</p>
   {itens.map(a=>{

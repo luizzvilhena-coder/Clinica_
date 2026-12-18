@@ -43,7 +43,7 @@ export function PortalImagem(props:Props){
   </div>}
   {aviso&&<div className="flex flex-wrap items-center justify-between gap-1">
    <span role="status">{aviso}</span>
-   <button type="button" className="ml-auto min-h-8 rounded border px-2" disabled={ocupado} onClick={atualizar}>{'Tentar novamente'}</button>
+   <button type="button" className="ml-auto min-h-8 rounded border px-2" disabled={ocupado} onClick={atualizar}>Atualizar</button>
   </div>}
   {novos.map(e=>{
    const rotulo=e.data.split('-').reverse().join('/')+' '+e.hora+' · '+e.tipo+(e.referencia?' · '+e.referencia:'')

@@ -118,7 +118,7 @@ let leitores=0,manutencao:number|undefined
 function manterSessao(){
  if(++leitores===1)manutencao=window.setInterval(()=>{
   if(document.hidden||!navigator.onLine)return
-  if(ultima?.estado==='ok'||pendenciasLogin.size)void renovarSessao().then(a=>{
+  if(leitores>0)void renovarSessao().then(a=>{
    if(a.estado==='ok')for(const retomar of pendenciasLogin)retomar()
   })
  },60000)
@@ -154,7 +154,10 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
  function iniciar(chave:string,setor:string,numero:number,cnes:string,identidade:string,slot:string,hash:string,aberto:boolean){
   let atual=true,pendente=false,esperandoLogin=false,retomarAoVoltar=false,tentativas=0,renovacoes=0
   let retomada:number|undefined,controle:AbortController|undefined
-  let convencional=false
+  let convencional=false,recuperando=false
+  const automatico=()=>aberto&&opcao(preferencia(cnes))
+  // Duas tentativas rápidas. Depois, aguardar fora da fila entre consultas.
+  const intervalos=[2200,6500,30000,120000,300000,900000]
   const concluidos=new Set<string>()
   const parar=manterSessao()
   const salvo=memoria.get(chave)
@@ -186,12 +189,30 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
   }
   function falha(aviso:string,repetir:boolean){
    if(!atual)return
-   const retomar=repetir&&tentativas<2
-   if(retomar)retomada=window.setTimeout(()=>consultar(true),[2200,6500][tentativas++])
-   const dados={itens:esperandoLogin?[]:conferidos,leitura:esperandoLogin?undefined:original,incompleta:true,aviso:[aviso,retomar?'Retomando a consulta…':conferidos.length?'Os resultados conferidos foram mantidos.':''].filter(Boolean).join(' ')}
+   recuperando=repetir
+   const atraso=intervalos[tentativas]
+   const rapida=tentativas<2
+   const programada=repetir&&atraso!==undefined&&(rapida||automatico())
+   if(programada){
+    tentativas++
+    window.clearTimeout(retomada)
+    retomada=window.setTimeout(()=>{
+     retomada=undefined
+     if(!atual||!recuperando||!rapida&&!automatico())return
+     if(document.hidden||!navigator.onLine){retomarAoVoltar=true;return}
+     consultar(true)
+    },atraso)
+   }
+   const proxima=programada?(rapida?'Retomando automaticamente…':atraso<60000?'Nova consulta automática em 30 segundos.':'Nova consulta automática em '+atraso/60000+' minutos.'):
+    repetir&&automatico()?'A consulta será retomada na próxima atualização automática.':''
+   const dados={itens:esperandoLogin?[]:conferidos,leitura:esperandoLogin?undefined:original,incompleta:true,aviso:[aviso,proxima,conferidos.length&&!esperandoLogin?'Resultados conferidos preservados.':''].filter(Boolean).join(' ')}
    guardar(dados);exibir(dados)
   }
-  function aposLogin(){if(atual&&esperandoLogin&&!pendente)consultar(true)}
+  function aposLogin(){
+   if(!atual||!esperandoLogin||pendente)return
+   window.clearTimeout(retomada);retomada=undefined
+   consultar(true)
+  }
   async function autorizar(forcar=false,signal?:AbortSignal){
    const acesso=await renovarSessao(forcar)
    if(!atual||signal?.aborted)return false
@@ -217,15 +238,16 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
   }
   function consultar(automatica=false){
    if(!atual||pendente)return
+   recuperando=false
    if(!automatica){tentativas=0;renovacoes=0;concluidos.clear();convencional=false}
    window.clearTimeout(retomada);retomada=undefined
    if(estaOculto()){retomarAoVoltar=true;return}
    retomarAoVoltar=false
-   if(!navigator.onLine){retomarAoVoltar=true;falha(avisoFalha(url,0,'offline'),false);return}
+   if(!navigator.onLine){retomarAoVoltar=true;falha(avisoFalha(url,0,'offline')+' A consulta será retomada quando a conexão voltar.',false);return}
    pendente=true
    const ctrl=new AbortController()
    controle=ctrl
-   exibir({itens:conferidos,leitura:original,aviso:'Aguardando consulta…',ocupado:true})
+   exibir({itens:esperandoLogin?[]:conferidos,leitura:esperandoLogin?undefined:original,aviso:'Aguardando consulta…',ocupado:true})
    let fase='sessao'
    async function executar(){
     // O próprio POST confere a sessão, o administrador, a unidade e o paciente.
@@ -239,6 +261,7 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
       body:JSON.stringify({numero,cnes,identidade,aba:aba||=crypto.randomUUID(),concluidos:automatica?[...concluidos].slice(0,48):[]})})
      fase='recebimento'
      const responsavel=res.headers.get('x-eclinic-autor')
+     if(!atual||ctrl.signal.aborted||controle!==ctrl)throw Error('interrompida')
      if(res.ok&&responsavel){
       if(autor&&autor!==responsavel)return {res:{status:403,ok:false},r:{erro:'acesso'}}
       autor=responsavel
@@ -295,7 +318,7 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
     if(!res.ok||r?.erro||r?.error){
      const codigo=String(r?.codigo||'')
      const temporaria=['ocupado','tempo','servico','banco','rede'].includes(r?.erro)||(!r?.erro&&[408,429,500,502,503,504].includes(res.status))||
-       r?.erro==='portal'&&/-(?:tempo|expirou|interrompida|rede|navegacao|encerrada|dns|fechado|recusada)$/.test(codigo)
+       r?.erro==='portal'&&(/-(?:tempo|expirou|interrompida|rede|navegacao|encerrada|dns|fechado|recusada|semretorno|painel)$/.test(codigo)||/^http(?:408|50[0234])-/.test(codigo))
      if(/-(?:unidade|divergente|ambiguo|origem|conta|recusado|verificacao)$/.test(codigo))limpar()
      const aviso=codigo.startsWith('lista-')&&temporaria?'A lista de exames não carregou.':avisoFalha(url,res.status,r?.erro,r?.codigo)
      falha(r?.erro==='portal'&&temporaria&&!codigo.startsWith('lista-')?'Portal indisponível. '+aviso:aviso,temporaria)
@@ -322,32 +345,48 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
     conferidos=leitura.itens;original=leitura.leitura
     if(parcial){
      leitura.incompleta=true
-     if(r.retomar===true&&tentativas<2){falha(leitura.aviso,true);return}
+     if(r.retomar===true||lab&&r.andamentos?.some((a:{situacaoPortal:string})=>a.situacaoPortal==='incompleto')&&!r.falhas?.some((k:string)=>['nome','nascimento','cabecalho','bloqueado'].includes(k))){
+      falha(leitura.aviso||'Ainda há pedidos em consulta.',true);return
+     }
      if(!leitura.aviso.includes('Consulta parcial'))leitura.aviso=(conferidos.length?'Consulta parcial. ':'Consulta incompleta. ')+leitura.aviso
     }
+    tentativas=0;recuperando=false
     guardar(leitura);exibir(leitura)
    }
    const processar=async()=>{
-    if(!atual||ctrl.signal.aborted)return
+    if(!atual)return
+    if(ctrl.signal.aborted){
+     pendente=false
+     if(retomarAoVoltar&&navigator.onLine)consultar(true)
+     else falha(avisoFalha(url,0,'offline')+' Retomada automática ao reconectar.',false)
+     return
+    }
     const limite=window.setTimeout(()=>ctrl.abort(),80000)
     try{await aguardar(executar(),ctrl.signal)}
     catch(erro){
      if(!atual||controle!==ctrl)return
-     const motivo=ctrl.signal.aborted?'tempo':!navigator.onLine?'offline':fase==='envio'?'rede':
+     const motivo=!navigator.onLine?'offline':ctrl.signal.aborted?'tempo':fase==='envio'?'rede':
       fase==='sessao'?'servico':fase==='leitura'||erro instanceof SyntaxError?'formato':'interrompida'
      if(lab&&['formato','interrompida','tempo','rede'].includes(motivo))convencional=true
      if(motivo==='offline')retomarAoVoltar=true
-     falha(avisoFalha(url,0,motivo),motivo!=='offline'&&(lab||motivo!=='formato'))
+     falha(avisoFalha(url,0,motivo)+(motivo==='offline'?' Retomada automática ao reconectar.':''),motivo!=='offline'&&(lab||motivo!=='formato'))
     }
     finally{window.clearTimeout(limite);pendente=false;ctrl.abort()}
    }
    fila.atual=fila.atual.then(processar,processar).catch(()=>{})
   }
   const reabrir=()=>{
-   if(document.visibilityState!=='visible')return
-   if(!navigator.onLine||pendente||retomada!==undefined)return
-   if(esperandoLogin||retomarAoVoltar){validaAte=0;consultar(true)}
-   else if(aberto&&opcao(preferencia(cnes)))consultar()
+   if(!atual||document.hidden||!navigator.onLine||pendente)return
+   if(esperandoLogin||retomarAoVoltar||recuperando&&automatico()){
+    validaAte=0
+    consultar(true)
+   }else if(automatico()&&retomada===undefined)consultar()
+  }
+  const desconectou=()=>{
+   if(!atual||!pendente&&!recuperando)return
+   retomarAoVoltar=true
+   window.clearTimeout(retomada);retomada=undefined
+   controle?.abort()
   }
   const inicio=window.setTimeout(async()=>{
    if(!atual)return
@@ -359,8 +398,9 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
    consultar()
   },restaurar?0:url.includes('culturas=1')?1700:lab?450:300)
   const hora=window.setInterval(()=>{
-   if(aberto&&opcao(preferencia(cnes))&&!document.hidden&&!esperandoLogin&&!retomada)consultar()
+   if(automatico()&&!document.hidden&&!esperandoLogin&&retomada===undefined)consultar()
   },3600000)
+  window.addEventListener('offline',desconectou)
   window.addEventListener('online',reabrir)
   window.addEventListener('pageshow',reabrir)
   document.addEventListener('visibilitychange',reabrir)
@@ -374,6 +414,7 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
    pendenciasLogin.delete(aposLogin)
    controle?.abort()
    window.clearInterval(hora);window.clearTimeout(inicio);window.clearTimeout(retomada)
+   window.removeEventListener('offline',desconectou)
    window.removeEventListener('online',reabrir)
    window.removeEventListener('pageshow',reabrir)
    document.removeEventListener('visibilitychange',reabrir)
