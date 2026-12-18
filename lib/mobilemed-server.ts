@@ -139,13 +139,24 @@ async function lerJanela(page:Page,alvo:ReturnType<Page['locator']>,p:PacientePo
   }
  }
 }
-// Algumas telas reinicializam os campos depois do carregamento. Conferir o
-// preenchimento antes do único envio e jamais repetir uma autenticação.
-export async function preencherEntrada(campo:import('playwright-core').Locator,valor:string){
+// Os formulários normalizam o identificador ao perder foco. A senha é sempre literal.
+export async function preencherEntrada(campo:import('playwright-core').Locator,valor:string,tipo:'usuario'|'senha'|'nome'='usuario'){
+ const pagina=campo.page()
+ const confere=(lido:string)=>tipo==='senha'?lido===valor:
+  tipo==='nome'?normalizar(lido)===normalizar(valor):lido.trim().toLowerCase()===valor.trim().toLowerCase()
  for(let i=0;i<3;i++){
-  await campo.fill(valor)
-  await campo.page().waitForTimeout(320)
-  if(await campo.inputValue()===valor)return
+  await campo.waitFor({state:'visible'})
+  if(tipo==='senha'&&await campo.getAttribute('type')!=='password')throw Error('campo')
+  await campo.click()
+  if(i===1){
+   await campo.fill('')
+   await campo.pressSequentially(valor,{delay:35})
+  }else{
+   await campo.fill(valor)
+  }
+  if(tipo!=='nome')await campo.press('Tab')
+  await pagina.waitForTimeout(i===0?350:550)
+  if(await campo.isVisible()&&confere(await campo.inputValue()))return
  }
  throw Error('campo')
 }
@@ -175,6 +186,7 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
  page.on('request',observar).on('requestfailed',falhou).on('response',resposta)
  await page.goto(origem+'/login?t='+Date.now(),{waitUntil:'load',timeout:18000})
  etapa('entrada')
+ await page.waitForLoadState('networkidle',{timeout:2200}).catch(()=>{})
  const email=page.locator('input[type=email]:visible')
  await email.waitFor({timeout:15000})
  if(new URL(page.url()).origin!==origem)throw Error('origem')
@@ -200,13 +212,13 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
  }
  if(new URL(page.url()).origin!==origem)throw Error('origem')
  etapa('preenchimento')
- await preencherEntrada(senha,acesso.senha)
+ await preencherEntrada(senha,acesso.senha,'senha')
  etapa('entrar')
  const entrar=page.getByRole('button',{name:/^(?:entrar|acessar|login)$/i})
  if(await entrar.count()===1)await entrar.click()
  else await senha.press('Enter')
  etapa('autenticacao')
- const campo=page.locator('#nomePaciente')
+ const campo=page.locator('input[id=nomePaciente]:visible')
  await campo.waitFor({timeout:15000}).catch(e=>identificarErroLogin(page,e))
  if(new URL(page.url()).origin!==origem)throw Error('origem')
  etapa('unidade')
@@ -216,11 +228,11 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
  const contaConferida=titulos.some(t=>normalizar(t)===unidades[cnes])
  if(!contaConferida&&titulos.some(t=>Object.values(unidades).includes(normalizar(t))))throw Error('unidade')
  etapa('filtro')
- await campo.fill(p.nomeCompleto.trim())
  const periodo=page.locator('input[id="30d"]')
  if(await page.locator('label[for="30d"]').isVisible())await page.locator('label[for="30d"]').click()
  else if(await periodo.isVisible())await periodo.check()
  const dias=await periodo.isChecked().catch(()=>false)?30:await page.locator('input[id="7d"]').isChecked().catch(()=>false)?7:0
+ await preencherEntrada(campo,p.nomeCompleto.trim(),'nome')
  const buscar=page.locator('button:visible:has(i.fa-search)')
  if(await buscar.count()===1)await buscar.click()
  else await campo.press('Enter')

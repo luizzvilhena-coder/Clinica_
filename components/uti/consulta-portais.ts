@@ -80,9 +80,23 @@ export function criarConsulta<T>(url:string,interpretar:(r:any)=>Resposta<T>){
     try{
      if(document.visibilityState==='hidden'){exibir({itens:[],aviso:'Consulta pausada.'});return}
      exibir({itens:[],aviso:'Consultando exames…',ocupado:true})
-     const res=await fetch(rotaSetor(url,setor),{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',signal:ctrl.signal,
-      body:JSON.stringify({numero,cnes,identidade})})
-     const r=await res.json().catch(()=>null)
+     const buscar=async()=>{
+      const res=await fetch(rotaSetor(url,setor),{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',signal:ctrl.signal,
+       body:JSON.stringify({numero,cnes,identidade})})
+      const r=await res.json().catch(()=>null)
+      return {res,r}
+     }
+     let {res,r}=await buscar()
+     // Recuperar uma fila ocupada ou indisponibilidade do eClinic antes de entrar
+     // no portal. Nunca repetir quando o portal recusou a autenticação.
+     if(r?.erro==='ocupado'||(!r?.erro&&(res.status===503||res.status===504))){
+      await new Promise(resolve=>setTimeout(resolve,r?.erro==='ocupado'?5000:1800))
+      if(!atual)return
+      if(document.visibilityState==='hidden'){exibir({itens:[],aviso:'Consulta pausada.'});return}
+      const nova=await buscar()
+      res=nova.res
+      r=nova.r
+     }
      if(res.status===403&&r?.erro==='acesso'){exibir({itens:[],aviso:''});return}
      if(!res.ok||r?.erro||r?.error){
       exibir({itens:[],aviso:avisoFalha(url,res.status,r?.erro,r?.codigo)})
@@ -98,7 +112,7 @@ export function criarConsulta<T>(url:string,interpretar:(r:any)=>Resposta<T>){
    })
   }
   const reabrir=()=>{if(document.visibilityState==='visible'&&(!estado.dados||estado.dados.aviso==='Consulta pausada.'))consultar()}
-  const inicio=setTimeout(consultar,750)
+  const inicio=setTimeout(consultar,url.includes('lab-diagnogest')?1700:850)
   const hora=setInterval(consultar,3600000)
   window.addEventListener('online',consultar)
   document.addEventListener('visibilitychange',reabrir)
@@ -124,7 +138,11 @@ export function criarConsulta<T>(url:string,interpretar:(r:any)=>Resposta<T>){
    const ouvir=()=>definir({chave,dados:estado.dados})
    estado.ouvintes.add(ouvir)
    ouvir()
-   return ()=>{estado.ouvintes.delete(ouvir);if(!estado.ouvintes.size)estado.cancelar()}
+   return ()=>{
+    estado.ouvintes.delete(ouvir)
+    // Uma remontagem imediata do mesmo leito reutiliza a consulta em curso.
+    if(!estado.ouvintes.size)queueMicrotask(()=>{if(!estado.ouvintes.size&&ativos.get(chave)===estado)estado.cancelar()})
+   }
   },[chave,pronto,cnes,setor,numero,identidade])
   const dados=resposta?.chave===chave?resposta.dados:undefined
   return {chave,cnes,pronto,identidade,itens:dados?.itens||[],ocupado:dados?.ocupado,

@@ -61,44 +61,56 @@ export function lerLaudoShift(cabecalho:string,grupos:string[][][],p:PacientePor
 }
 export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePortal,cnes:UnidadeImagem,etapa:EtapaPortal=()=>{}){
  etapa('site')
- await page.goto(urlDiagnogest,{waitUntil:'commit',timeout:18000})
+ await page.goto(urlDiagnogest,{waitUntil:'domcontentloaded',timeout:18000})
  etapa('entrada')
- const usuario=page.locator('#control_42:visible')
+ await page.waitForLoadState('networkidle',{timeout:2200}).catch(()=>{})
+ const usuario=page.locator('input[id=control_42]:visible')
  await usuario.waitFor({timeout:15000})
  if(new URL(page.url()).origin!==origem)throw Error('origem')
  etapa('usuario')
  await preencherEntrada(usuario,acesso.usuario)
  etapa('preenchimento')
- await preencherEntrada(page.locator('#control_45[type=password]'),acesso.senha)
+ await preencherEntrada(page.locator('input[id=control_45][type=password]:visible'),acesso.senha,'senha')
  etapa('entrar')
  await page.getByRole('button',{name:'Entrar',exact:true}).click()
  etapa('autenticacao')
  const conta=page.locator('[id=nomeUsuario]:visible')
- await conta.first().waitFor({timeout:14000}).catch(e=>identificarErroLogin(page,e))
+ await conta.first().waitFor({timeout:16000}).catch(e=>identificarErroLogin(page,e))
  etapa('unidade')
- if(new URL(page.url()).origin!==origem||!unidadeLab((await conta.allInnerTexts()).join(' '),cnes))throw Error('unidade')
+ if(new URL(page.url()).origin!==origem)throw Error('origem')
+ // O cabeçalho pode surgir antes que o laboratório escreva o nome da unidade.
+ let confirmado=false
+ for(let i=0;i<20;i++){
+  const rotulos=await conta.evaluateAll(els=>els.map(e=>(e as HTMLElement).innerText+' '+(e.getAttribute('title')||'')))
+  const texto=rotulos.join(' ')
+  if(unidadeLab(texto,cnes)){confirmado=true;break}
+  if(unidadeLab(texto,cnes==='2694778'?'2337339':'2694778'))break
+  await page.waitForTimeout(150)
+ }
+ if(!confirmado)throw Error('unidade')
  etapa('filtro')
- if(!await page.locator('input[id=input_97]:visible').isVisible())await page.locator('[id=a_41]:visible').filter({hasText:/^Paciente$/i}).click()
  const campo=page.locator('input[id=input_97]:visible')
- await campo.fill(p.nomeCompleto.trim())
+ if(!await campo.isVisible())await page.locator('[id=a_41]:visible').filter({hasText:/^Paciente$/i}).click()
+ await preencherEntrada(campo,p.nomeCompleto.trim(),'nome')
  await campo.press('Enter')
  etapa('lista')
  const tabela=page.locator('table:visible').filter({has:page.locator('th').filter({hasText:/data nasc/i})}).last()
- await tabela.waitFor()
- if(await page.getByText('Nada encontrado',{exact:true}).isVisible())return {blocos:[],estado:'sem-exames'}
+ const vazio=page.getByText('Nada encontrado',{exact:true}).first()
+ await tabela.or(vazio).first().waitFor()
  const linhas=page.locator('tr:visible').filter({has:page.getByText(dataBR(p.dataNascimento),{exact:true})})
- await linhas.first().waitFor({timeout:3000}).catch(()=>{})
- const pacientes=await linhas.all()
+ await linhas.first().or(vazio).first().waitFor({timeout:6500}).catch(()=>{})
+ if(await vazio.isVisible()&&!await linhas.count())return {blocos:[],estado:'sem-exames'}
  const exatos=[]
- for(const linha of pacientes){
+ for(const linha of await linhas.all()){
   const campos=await linha.locator(':scope > td').allInnerTexts()
-  if(normalizar(campos[0]||'')===normalizar(p.nomeCompleto)&&campos[1]?.trim()===dataBR(p.dataNascimento))exatos.push(linha)
+  const i=campos.findIndex(t=>normalizar(t)===normalizar(p.nomeCompleto))
+  if(i>=0&&campos[i+1]?.trim()===dataBR(p.dataNascimento))exatos.push(linha.locator(':scope > td').nth(i))
  }
  if(exatos.length!==1)return {blocos:[],estado:'identidade'}
  etapa('cadastro')
- await exatos[0].locator('td').first().click()
+ await exatos[0].click()
  const hoje=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Belem'})
- const ultimo=page.getByRole('button',{name:/^Último resultado$/i})
+ const ultimo=page.locator('[id=control_54]:visible').filter({hasText:/^[ÚU]ltimo resultado$/i}).or(page.getByRole('button',{name:/^[ÚU]ltimo resultado$/i})).first()
  const laudo=page.locator('.scrollHzProcedimento:visible')
  const ver=page.getByRole('button',{name:/^visualizar resultados?$/i}).or(page.getByRole('link',{name:/^visualizar resultados?$/i}))
  const pendente=page.getByText(/^(aguardando resultado|resultado pendente|em processamento|pendente|aguardando liberação|sem resultado|resultado ainda não disponível|nenhum resultado liberado)$/i)
