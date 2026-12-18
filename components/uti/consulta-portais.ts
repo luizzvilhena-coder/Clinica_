@@ -13,7 +13,7 @@ const etapas:Record<string,string>={
  usuario:'Usuário da unidade',senha:'Abertura do campo de senha',preenchimento:'Preenchimento da senha',
  proximo:'Avanço do formulário',entrar:'Envio do login',autenticacao:'Confirmação do login',
  unidade:'Conferência do hospital',filtro:'Pesquisa pelo nome',lista:'Lista de pacientes',
- cadastro:'Abertura do cadastro',resultado:'Visualização do resultado',resumo:'Leitura dos valores',
+ historico:'Histórico de coletas',cadastro:'Abertura do cadastro',resultado:'Visualização do resultado',resumo:'Leitura dos valores',
  estudos:'Busca dos exames de imagem',formulario:'O formulário não avançou',servico:'A resposta do login não chegou',
  verificacao:'O portal solicitou uma verificação',pagina:'Falha de script no formulário',
  retorno:'O portal respondeu sem abrir o campo de senha',conta:'O portal não reconheceu a conta'
