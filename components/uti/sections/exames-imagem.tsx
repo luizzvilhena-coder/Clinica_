@@ -1,3 +1,4 @@
+import {PortalImagem} from '../portal-imagem'
 import {useState} from 'react'
 import {InclusaoRegistroP6} from '../inclusao-registro-p6'
 import {imagensPorDataP6,FaixaPreviasP6,PreviaRegistroP6} from '../previas-registros-p6'
@@ -15,7 +16,7 @@ const REGIOES:Record<'TC'|'RX'|'USG'|'RM'|'Doppler venoso',string[]>={
  'Doppler venoso':['Membro superior','Membro inferior','Pescoço','Abdome / veia porta'],
 }
 const LATERAIS=/^(?:Ombro|Braço|Cotovelo|Antebraço|Punho|Mão|Dedos da mão|Quadril|Coxa|Joelho|Patela|Perna|Tornozelo|Pé|Dedos do pé|Articulação|Bolsa escrotal|Mamas|Membro superior|Membro inferior|Doppler arterial de membro|Doppler venoso de membro)$/i
-export function ExamesImagem({s,update,confirmarSalvamento,hoje}:SectionProps){
+export function ExamesImagem({s,update,confirmarSalvamento,hoje,hospital,numero,setor}:SectionProps){
  const [aberto,setAberto]=useState(false)
  const [regiao,setRegiao]=useState('')
  const [regiaoLivre,setRegiaoLivre]=useState('')
@@ -67,7 +68,7 @@ export function ExamesImagem({s,update,confirmarSalvamento,hoje}:SectionProps){
  const exames=imagensPorDataP6(s).filter(x=>!!x.laudo?.trim())
  const excluir=()=>{
   if(!editId||!window.confirm('Excluir este exame de imagem?'))return
-  update(st=>({...st,examesImagem:(st.examesImagem||[]).filter(a=>a.id!==editId),
+  update(st=>({...st,...(editId.startsWith('mm-')?{imagensIgnoradas:[...((st as {imagensIgnoradas?:string[]}).imagensIgnoradas||[]),editId]}:{}),examesImagem:(st.examesImagem||[]).filter(a=>a.id!==editId),
    p6Pendencias:(st.p6Pendencias||[]).filter(p=>p.id!=='imagem:'+editId)}))
   limpar()
  }
@@ -76,11 +77,12 @@ export function ExamesImagem({s,update,confirmarSalvamento,hoje}:SectionProps){
   setAberto(true)
  }
  return <div ref={editorRef} data-p6-frame="none" className="space-y-2 px-2 pb-2 pt-1">
+  <PortalImagem s={s} update={update} numero={numero} setor={setor} hospital={hospital}/>
   <InclusaoRegistroP6 rotulo="Adicionar exame de imagem" aberto={aberto} onAdicionar={adicionar}>
    <select aria-label="Selecionar exame de imagem" value={tipo} onChange={e=>{setTipo(e.target.value as Modalidade);setRegiao('');setRegiaoLivre('');setLado('');setContraste(false)}} className="w-full min-w-0 rounded border bg-background px-2 text-xs"><option value="">Selecionar...</option>{TIPOS.map(x=><option key={x} value={x}>{({TC:'Tomografia computadorizada',RX:'Radiografia',USG:'Ultrassonografia',RM:'Ressonância magnética'} as Record<string,string>)[x]||x}</option>)}</select>
   </InclusaoRegistroP6>
   {exames.length>0&&<FaixaPreviasP6 rotulo="Exames de imagem registrados">
-   {exames.map(x=><PreviaRegistroP6 key={x.id} nome={x.tipo} data={x.data} texto={x.laudo}
+   {exames.map(x=><PreviaRegistroP6 key={x.id} nome={x.id.startsWith('mm-')?x.tipo+' · Mobilemed':x.tipo} data={x.data} texto={x.laudo}
     expandido={editId===x.id} leitura onClick={()=>editar(x)}/>)}
   </FaixaPreviasP6>}
   {aberto&&<div data-p6-frame="none" className="space-y-3 p-2">

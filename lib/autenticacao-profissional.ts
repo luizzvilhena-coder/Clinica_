@@ -6,7 +6,9 @@ export const COOKIES_PROFISSIONAL={acesso:'clinica_access',renovacao:'clinica_re
 export function clienteAutenticacao(){const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SECRET_KEY;if(!url||!key)throw Error('Autenticação Supabase não configurada.');return createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}})}
 const opcoes={httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax' as const,path:'/'}
 export function gravarSessao(res:NextResponse,sessao:Session){res.cookies.set(COOKIES_PROFISSIONAL.acesso,sessao.access_token,{...opcoes,maxAge:sessao.expires_in||3600});res.cookies.set(COOKIES_PROFISSIONAL.renovacao,sessao.refresh_token,{...opcoes,maxAge:60*60*24*30});res.cookies.set('clinica_auth','',{...opcoes,maxAge:0});res.cookies.set('clinica_mode','profissional',{...opcoes,maxAge:60*60*24*30})}
-export function limparSessao(res:NextResponse){for(const nome of [...Object.values(COOKIES_PROFISSIONAL),'clinica_auth','clinica_mode','p6_premium'])res.cookies.set(nome,'',{...opcoes,maxAge:0})}
+export function limparSessao(res:NextResponse){
+ for(const cnes of ['2694778','2337339'])res.cookies.set('ec_imagem_'+cnes,'',{...opcoes,path:'/api/imagem-mobilemed',maxAge:0})
+ for(const nome of [...Object.values(COOKIES_PROFISSIONAL),'clinica_auth','clinica_mode','p6_premium'])res.cookies.set(nome,'',{...opcoes,maxAge:0})}
 export function cookieCadastro(res:NextResponse,valor:string){res.cookies.set(COOKIES_PROFISSIONAL.cadastro,valor,{...opcoes,maxAge:1800})}
 export function perfilDaLinha(r:Record<string,unknown>):PerfilProfissional{return{id:String(r.id),nomeCompleto:String(r.nome_completo),nomeProfissional:String(r.nome_profissional),crmNumero:String(r.crm_numero),crmUf:String(r.crm_uf),dataNascimento:String(r.data_nascimento||''),cpf:String(r.cpf||''),cns:String(r.cns||'')}}
 export async function sessaoProfissional(req:NextRequest){

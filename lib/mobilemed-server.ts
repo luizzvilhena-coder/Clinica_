@@ -1,0 +1,145 @@
+import {createHash} from 'node:crypto'
+import type {Page} from 'playwright-core'
+import {dataValida,extrairConclusao,normalizar,type PacientePortal,type Estudo,type UnidadeImagem} from './portal-imagem'
+
+export const origem='https://laudos.mobilemed.com.br'
+const unidades={'2694778':'HPSM GUAMA HUMBERTO MARADEI','2337339':'HPSM14 MARIO PINOTTI'}
+export type AcessoPortal={usuario:string;senha:string}
+type Linha={nome:string;nascimento:string;unidade:string;data:string;tipo:string}
+export function conferirLinha(l:Linha,p:PacientePortal,cnes:UnidadeImagem,hoje:string){
+ const data=l.data.trim().match(/^(\d{2})\/(\d{2})\/(\d{2}|\d{4})\s+([01]\d|2[0-3]):([0-5]\d)$/)
+ const nasc=l.nascimento.match(/^Nascimento:\s*(\d{2})\/(\d{2})\/(\d{4})$/i)
+ if(!data||!nasc||normalizar(l.unidade)!==unidades[cnes]||normalizar(l.nome)!==normalizar(p.nomeCompleto)||
+   p.dataNascimento!==nasc[3]+'-'+nasc[2]+'-'+nasc[1])return null
+ const dia=(data[3].length===2?'20':'')+data[3]+'-'+data[2]+'-'+data[1]
+ const tipo=l.tipo.trim().replace(/\s+/g,' '),hora=data[4]+':'+data[5]
+ if(!tipo||tipo.length>220||!dataValida(dia)||dia>hoje||Date.parse(hoje)-Date.parse(dia)>=30*86400000||
+   (p.admissaoHospital&&(!dataValida(p.admissaoHospital)||dia<p.admissaoHospital)))return null
+ const id='mm-'+createHash('sha256').update([cnes,dia,hora,normalizar(tipo)].join('|')).digest('hex').slice(0,24)
+ return {id,tipo,data:dia,hora}
+}
+export async function abrirPortal(host:string){
+ const [{chromium},{default:bin}]=await Promise.all([import('playwright-core'),import('@sparticuz/chromium')])
+ const browser=await chromium.launch({executablePath:await bin.executablePath(),headless:true,args:['--disable-webgl','--disable-gpu','--no-zygote'],timeout:15000})
+ try{
+  const context=await browser.newContext({locale:'pt-BR',timezoneId:'America/Belem',viewport:{width:1920,height:1080},acceptDownloads:false,serviceWorkers:'block'})
+  context.setDefaultTimeout(9000)
+  await context.route('**/*',route=>{
+   const u=new URL(route.request().url())
+   const permitido=u.protocol==='https:'&&(u.hostname===host||(host==='laudos.mobilemed.com.br'&&u.hostname.endsWith('.mobilemed.com.br')))&&!u.port
+   return permitido?route.continue():route.abort()
+  })
+  return {browser,page:await context.newPage()}
+ }catch{await browser.close();throw Error('portal')}
+}
+async function lerJanela(page:Page,alvo:ReturnType<Page['locator']>,p:PacientePortal){
+ const popup=page.waitForEvent('popup',{timeout:2600}).catch(()=>null)
+ const dialogo=page.locator('[role=dialog]:visible, .modal:visible, md-dialog:visible').last()
+ if(await dialogo.isVisible())throw Error('janela anterior')
+ await alvo.click({timeout:2200})
+ const nova=await popup
+ const tela=nova||page
+ try{
+  if(nova)await nova.waitForLoadState('domcontentloaded',{timeout:4500})
+  else await dialogo.waitFor({state:'visible',timeout:2200})
+  const corpo=nova?nova.locator('body'):dialogo
+  const fontes=[corpo,corpo.frameLocator('iframe:visible').first().locator('body')]
+  for(const fonte of fontes){
+   if(!await fonte.isVisible().catch(()=>false))continue
+   await fonte.getByText(/conclus[aã]o|impress[aã]o|opini[aã]o|hip[oó]tese diagn/i).first().waitFor({timeout:2500}).catch(()=>{})
+   if(tela.url()!=='about:blank'&&new URL(tela.url()).origin!==origem)continue
+   const documento=await fonte.innerText({timeout:1500})
+   const nome=documento.match(/(?:^|\n)\s*(?:paciente|nome(?: do paciente)?)\s*:[ \t]*([^\n]+)/i)
+   const nasc=documento.match(/(?:nascimento|d\.?n\.?)\s*:\s*(\d\d)\/(\d\d)\/(\d{4})/i)
+   if(nome&&normalizar(nome[1]).split(/\s+(?:IDADE|SEXO|NASCIMENTO|DATA DE NASCIMENTO|REGISTRO)\s*:/)[0].trim()!==normalizar(p.nomeCompleto))return ''
+   if(nasc&&nasc[3]+'-'+nasc[2]+'-'+nasc[1]!==p.dataNascimento)return ''
+   const conclusao=extrairConclusao(documento)
+   if(conclusao)return conclusao
+  }
+  return ''
+ }finally{
+  if(nova)await nova.close().catch(()=>{})
+  else if(await dialogo.isVisible()){
+   const fechar=dialogo.locator('button.close:visible, [aria-label="Fechar"]:visible').first()
+   if(await fechar.isVisible())await fechar.click({timeout:1200})
+   else await page.keyboard.press('Escape')
+   await dialogo.waitFor({state:'hidden',timeout:1500})
+  }
+ }
+}
+export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePortal,cnes:UnidadeImagem){
+ await page.goto(origem+'/login',{waitUntil:'domcontentloaded',timeout:15000})
+ const email=page.locator('input[type=email]:visible')
+ await email.waitFor()
+ if(new URL(page.url()).origin!==origem)throw Error('origem')
+ await email.fill(acesso.usuario)
+ await page.getByRole('button',{name:/^pr[oó]ximo$/i}).click()
+ const senha=page.locator('input[type=password]:visible')
+ await senha.waitFor()
+ if(new URL(page.url()).origin!==origem)throw Error('origem')
+ await senha.fill(acesso.senha)
+ await page.getByRole('button',{name:/^entrar$/i}).click()
+ const campo=page.locator('#nomePaciente')
+ await campo.waitFor({timeout:15000})
+ if(new URL(page.url()).origin!==origem)throw Error('origem')
+ const periodo=page.locator('input[id="30d"]')
+ if(await periodo.isVisible())await periodo.check()
+ else if(await page.locator('label[for="30d"]').isVisible())await page.locator('label[for="30d"]').click()
+ const dias=await periodo.isChecked().catch(()=>false)?30:await page.locator('input[id="7d"]').isChecked().catch(()=>false)?7:0
+ const hospital=page.locator('table tbody tr .td-acoes').first()
+ await hospital.waitFor({timeout:3000}).catch(()=>{})
+ const titulos=await page.locator('table tbody tr img.img-circle[title]').evaluateAll(imgs=>imgs.map(i=>i.getAttribute('title')||''))
+ const contaConferida=titulos.some(t=>normalizar(t)===unidades[cnes])
+ if(!contaConferida&&titulos.some(t=>Object.values(unidades).includes(normalizar(t))))throw Error('unidade')
+ await campo.fill(p.nomeCompleto.trim())
+ const buscar=page.locator('button:visible:has(i.fa-search)')
+ if(await buscar.count()===1)await buscar.click()
+ else await campo.press('Enter')
+ const linhas=page.locator('table tbody tr:visible:has(td.td-acoes)')
+ const vazia=page.getByText(/nenhum (?:exame|registro|resultado)|n[aã]o (?:foram )?encontrad[oa]s? (?:exames|registros)/i).first()
+ const hoje=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Belem'})
+ const estudos:Estudo[]=[]
+ const vistos=new Set<string>()
+ let parcial=false,validouUnidade=contaConferida,homonimo=false
+ const limite=Date.now()+9500
+ do{
+  const dados=await linhas.evaluateAll(trs=>trs.map(tr=>{
+   const cells=Array.from((tr as HTMLTableRowElement).cells)
+   const i=cells.findIndex(td=>/^Nascimento:/i.test(td.title.trim()))
+   return {
+    nascimento:cells[i]?.title.trim()||'',nome:cells[i+1]?.title||'',tipo:cells[i+2]?.title||cells[i+2]?.innerText||'',
+    data:cells[i+3]?.title||'',unidade:tr.querySelector('img.img-circle[title]')?.getAttribute('title')||''
+   }
+  }))
+  validouUnidade ||= dados.some(l=>normalizar(l.unidade)===unidades[cnes])
+  const candidatos=dados.filter(l=>normalizar(l.nome)===normalizar(p.nomeCompleto))
+  if(candidatos.length&&dados.every(l=>normalizar(l.nome).includes(normalizar(p.nomeCompleto)))){
+   const correspondencias=candidatos.map(l=>({l,exame:conferirLinha(l,p,cnes,hoje)}))
+   homonimo=correspondencias.some(({l})=>l.nascimento.replace(/^Nascimento:\s*/i,'').split('/').reverse().join('-')!==p.dataNascimento)
+   for(const {l,exame} of correspondencias){
+    if(!exame||vistos.has(exame.id))continue
+    vistos.add(exame.id)
+    if(correspondencias.filter(x=>x.exame?.id===exame.id).length!==1){parcial=true;continue}
+    const item:Estudo={...exame,estado:'conferir'}
+    estudos.push(item)
+    const celula=(titulo:string)=>page.locator('td[title='+JSON.stringify(titulo)+']')
+    const linha=linhas.filter({has:celula(l.nome)}).filter({has:celula(l.nascimento)}).filter({has:celula(l.data)})
+     .filter({has:page.locator('img.img-circle[title='+JSON.stringify(l.unidade)+']')})
+    const w=linha.locator('.td-acoes a[title^="Pré visualizar impressão do laud"]:has(.fa-file-word-o)')
+    if(await linha.count()!==1||await w.count()!==1){parcial=true;continue}
+    if((await w.getAttribute('class'))?.split(/\s+/).includes('ng-hide')){item.estado='pendente';continue}
+    if(Date.now()>limite+14000){parcial=true;continue}
+    await linha.hover({timeout:1200}).catch(()=>{})
+    if(!await w.isVisible()){parcial=true;continue}
+    const conclusao=await lerJanela(page,w,p).catch(()=>'')
+    if(conclusao){item.estado='liberado';item.conclusao=conclusao}
+    else parcial=true
+   }
+   break
+  }
+  if(!dados.length&&await vazia.isVisible())break
+  await page.waitForTimeout(300)
+ }while(Date.now()<limite)
+ if(!estudos.length&&Date.now()>=limite)parcial=true
+ return {estudos,dias,parcial,validouUnidade,homonimo}
+}

@@ -1,8 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  typescript: {
-    ignoreBuildErrors: true,
-  },
+  serverExternalPackages: ["@sparticuz/chromium", "playwright-core"],
+  outputFileTracingIncludes: { "/api/imagem-mobilemed": ["./node_modules/@sparticuz/chromium/bin/**/*"] },
   images: {
     unoptimized: true,
   },
