@@ -19,6 +19,10 @@ const etapas:Record<string,string>={
  retorno:'O portal respondeu sem abrir o campo de senha',conta:'O portal não reconheceu a conta'
 }
 const causas:Record<string,string>={
+ ambiguo:'o portal mostra duas unidades',divergente:'a unidade exibida difere do local do plantão',
+ rotulo:'o nome exibido não corresponde à unidade ou à conta cadastrada',ausente:'o cabeçalho não identificou a unidade',
+ vazio:'o portal esvaziou o e-mail',invalido:'o formulário não aceitou o formato do e-mail',
+ semacao:'o portal não enviou a solicitação de acesso',
  tempo:'tempo de espera esgotado',expirou:'a conexão com o site expirou',rede:'falha de conexão',
  encerrada:'o servidor encerrou a conexão',recusada:'o servidor recusou a conexão',externa:'recurso externo bloqueado',
  interrompida:'conexão interrompida',certificado:'erro de certificado',dns:'endereço do portal não localizado',

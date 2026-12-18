@@ -8,10 +8,45 @@ import {textoResumoLabGasoP6,temResultadosLabGasoP6} from './laboratorio-gasomet
 export const urlDiagnogest='https://dgs.shiftcloud.com.br/shift/lis/diagnogest/elis/s01.iu.web.Login.cls'
 const origem=new URL(urlDiagnogest).origin
 const dataBR=(s:string)=>s.split('-').reverse().join('/')
+function rotuloLab(texto:string){
+ return normalizar(texto).replace(/[^A-Z0-9]+/g,' ').trim()
+}
+function identificarUnidade(texto:string){
+ const s=rotuloLab(texto)
+ const guama=/\b(?:2694778|(?:H?PSM)?GUAMA|MARA ?DE[IY]|HUMBERTO M PEREIRA|HPSM HMP)\b/.test(s)
+ const pinotti=/\b(?:2337339|(?:MARIO )?P[IO]NOT{1,2}I|H?PSM ?14(?: DE MARCO)?|14 DE MARCO|HPSM MP)\b/.test(s)
+ return guama&&pinotti?'ambiguo':guama?'2694778':pinotti?'2337339':''
+}
 export function unidadeLab(texto:string,cnes:UnidadeImagem){
- const s=normalizar(texto)
- const guama=/\bGUAMA\b|\bMAR[A]DEI\b/.test(s),pinotti=/\bMARIO P[IO]NOTTI\b/.test(s)
- return guama!==pinotti&&(cnes==='2694778'?guama:pinotti)
+ return identificarUnidade(texto)===cnes
+}
+async function conferirContaLab(page:Page,cnes:UnidadeImagem,usuario:string){
+ const cabecalho=page.locator('[id=nomeUsuario]:visible,[id=nomeUnidade]:visible,[id=nomeConvenio]:visible,[id=nomeInstituicao]:visible,[id=nomeEmpresa]:visible,[id=nomeHospital]:visible')
+ const login=rotuloLab(usuario)
+ const limite=Date.now()+6000
+ let estado='ausente'
+ do{
+  if(new URL(page.url()).origin!==origem)throw Error('origem')
+  const campos=await cabecalho.evaluateAll(els=>els.map(el=>{
+   const e=el as HTMLElement
+   const dados=[e.innerText,e.textContent,e.title,e.getAttribute('aria-label'),e.getAttribute('data-original-title')]
+   if(e instanceof HTMLInputElement&&e.type!=='password')dados.push(e.value)
+   for(const filho of e.querySelectorAll<HTMLElement>('[title],[aria-label]'))dados.push(filho.title,filho.getAttribute('aria-label'))
+   return {conta:e.id==='nomeUsuario',dados:dados.filter((v):v is string=>!!v?.trim())}
+  }))
+  const hospital=identificarUnidade(campos.flatMap(c=>c.dados).join(' '))
+  if(hospital==='ambiguo')throw Error('ambiguo')
+  if(hospital&&hospital!==cnes)throw Error('divergente')
+  if(hospital===cnes)return
+  // Quando o cabeçalho mostra só o login, exigir correspondência exata com a
+  // conta exclusiva desta unidade, sem aceitar coincidências parciais.
+  const usuarioVisivel=campos.some(c=>c.conta&&c.dados.some(v=>rotuloLab(v).replace(/^(?:USUARIO|LOGIN|ACESSO) /,'')===login))
+  const outra=process.env[cnes==='2694778'?'ECLINIC_LAB_PINOTTI_USUARIO':'ECLINIC_LAB_GUAMA_USUARIO']
+  if(login&&usuarioVisivel&&outra&&rotuloLab(outra)!==login&&await page.locator('[id=a_41]:visible,input[id=input_97]:visible').count())return
+  estado=campos.some(c=>c.dados.length)?'rotulo':'ausente'
+  await page.waitForTimeout(250)
+ }while(Date.now()<limite)
+ throw Error(estado)
 }
 export function resumirDiagnogest(texto:string,p:PacientePortal,hoje:string){
  const nome=texto.match(/(?:^|\n)\s*(?:paciente|nome(?: do paciente)?)\s*:[ \t]*([^\n]+)/i)
@@ -78,16 +113,7 @@ export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePort
  await conta.first().waitFor({timeout:16000}).catch(e=>identificarErroLogin(page,e))
  etapa('unidade')
  if(new URL(page.url()).origin!==origem)throw Error('origem')
- // O cabeçalho pode surgir antes que o laboratório escreva o nome da unidade.
- let confirmado=false
- for(let i=0;i<20;i++){
-  const rotulos=await conta.evaluateAll(els=>els.map(e=>(e as HTMLElement).innerText+' '+(e.getAttribute('title')||'')))
-  const texto=rotulos.join(' ')
-  if(unidadeLab(texto,cnes)){confirmado=true;break}
-  if(unidadeLab(texto,cnes==='2694778'?'2337339':'2694778'))break
-  await page.waitForTimeout(150)
- }
- if(!confirmado)throw Error('unidade')
+ await conferirContaLab(page,cnes,acesso.usuario)
  etapa('filtro')
  const campo=page.locator('input[id=input_97]:visible')
  if(!await campo.isVisible())await page.locator('[id=a_41]:visible').filter({hasText:/^Paciente$/i}).click()

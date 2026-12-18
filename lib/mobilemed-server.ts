@@ -39,7 +39,7 @@ export type EtapaPortal=(codigo:string)=>void
 export function falhaPortal(erro:unknown,etapa:string){
  // Nunca transmitir mensagens do navegador, pois podem conter dados da ficha.
  const texto=erro instanceof Error?erro.message:''
- const classe=['campo','tipo','conta','origem','unidade','recusado','verificacao'].includes(texto)?texto:
+ const classe=['ambiguo','divergente','rotulo','ausente','vazio','invalido','semacao','campo','tipo','conta','origem','unidade','recusado','verificacao'].includes(texto)?texto:
   /strict mode violation/i.test(texto)?'multiplo':
   /execution context was destroyed|navigation interrupted|frame was detached/i.test(texto)?'navegacao':
   /invalid url/i.test(texto)?'endereco':
@@ -191,20 +191,58 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
  if(new URL(page.url()).origin!==origem)throw Error('origem')
  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(acesso.usuario)){etapa('email');throw Error('conta')}
  etapa('email')
- await preencherEntrada(email,acesso.usuario)
  const proximo=page.getByRole('button',{name:/^pr[oó]ximo$/i})
  const senha=page.locator('input[type=password]:visible')
- chamadas=0
- diagnostico=''
+ // O formulário só aciona a validação ao digitar. Não disparar change ou
+ // forçar a saída do campo antes de a página reconhecer o endereço.
+ const endereco=acesso.usuario.trim()
+ const digitar=async()=>{
+  if(new URL(page.url()).origin!==origem)throw Error('origem')
+  await email.click()
+  await email.press('ControlOrMeta+a')
+  await email.press('Backspace')
+  await email.pressSequentially(endereco,{delay:45})
+  await page.waitForTimeout(450)
+ }
+ const validade=()=>email.evaluate(e=>{
+  const input=e as HTMLInputElement
+  return !input.value.trim()?'vazio':input.validity.typeMismatch||!input.validity.valid||input.classList.contains('ng-invalid')?'invalido':'ok'
+ })
+ await digitar()
+ if(!await senha.isVisible()&&await validade()!=='ok'){
+  await email.fill(endereco)
+  await page.waitForTimeout(500)
+ }
  etapa('proximo')
- await proximo.click()
- etapa('senha')
  try{
-  await senha.waitFor({timeout:16000})
+  if(!await senha.isVisible()){
+   const situacao=await validade()
+   if(situacao!=='ok')throw Error(situacao)
+   chamadas=0
+   diagnostico=''
+   await proximo.click()
+   etapa('senha')
+   const avancou=await senha.waitFor({timeout:3000}).then(()=>true,()=>false)
+   if(!avancou&&!chamadas&&!diagnostico&&await email.isVisible()&&await proximo.isVisible()){
+    const aviso=await page.locator('body').innerText({timeout:1000})
+    if(/inválido|incorreto|não encontrad|não cadastrad|verificaç[aã]o|captcha|rob[oô]|bloquead/i.test(aviso))throw Error('recusado')
+    // Só recuperar um clique sem efeito. Nunca repetir requisição nem senha.
+    if(await validade()!=='ok')await digitar()
+    if(!chamadas&&!diagnostico&&!await senha.isVisible()&&await validade()==='ok'){
+     await proximo.press('Enter')
+    }
+   }
+   if(!avancou)await senha.waitFor({timeout:11000})
+  }
  }catch(e){
+  if(e instanceof Error&&['vazio','invalido','recusado','origem'].includes(e.message))throw e
   if(diagnostico.startsWith('net::'))throw Error(diagnostico)
   const avisos=await page.locator('body').innerText({timeout:1000}).catch(()=>'')
   etapa(diagnostico||(/captcha|rob[oô]/i.test(avisos)?'verificacao':/inválido|incorreto|não encontrado|não cadastrad/i.test(avisos)?'conta':chamadas?'servico':script?'pagina':'formulario'))
+  if(!chamadas&&!diagnostico&&!script&&await email.isVisible()){
+   const estado=await validade()
+   throw Error(estado==='ok'?'semacao':estado)
+  }
   throw e
  }finally{
   page.off('request',observar).off('requestfailed',falhou).off('response',resposta)
