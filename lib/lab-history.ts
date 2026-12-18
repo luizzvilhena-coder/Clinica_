@@ -417,7 +417,11 @@ export function parseLabText(text:string):LabValues {
     const m=new RegExp(re.source,'i').exec(brutoNumerico); if(!m)return []
     const fim=brutoNumerico.indexOf('\n',m.index)<0?brutoNumerico.length:brutoNumerico.indexOf('\n',m.index)
     const trecho=brutoNumerico.slice(m.index,fim).split(proximoExame)[0].split(/[;|]/)[0].replace(/[;|\s]+$/,'').trim()
-    const resultado=trecho.slice(m[0].length).replace(/^\s*[:=\-]?\s*/,'').trim();return trecho?[resultado?`${nome} ${resultado}`:nome]:[]
+    const resultado=trecho.slice(m[0].length).replace(/^\s*[:=\-]?\s*/,'').trim()
+    // O nome do teste, inclusive a numeração do HIV, não é um resultado.
+    if(!resultado||/^(?:teste r[aá]pido|resultado)\s*[:.]?$/i.test(resultado))return []
+    if(nome==='HIV'&&/^(?:1|I)(?:\s*(?:e|[+/&])\s*(?:2|II))?\s*[:.]?$/i.test(resultado))return []
+    return [nome+' '+resultado]
   })
   if(sorologiaValores.length)result.sorologias=[...new Set(sorologiaValores)].join(' · ')
   for(const token of tokens){
@@ -458,6 +462,7 @@ export function parseLabText(text:string):LabValues {
     if(/\b(?:gluconato|carbonato|cloreto|oxalato|citrato|fosfato|sulfato|lactato|acetato)\s+(?:de\s+)?(?:c[aá]lcio|ca)\b/i.test(nome))continue
     if(ehMetodoLaboratorialP6(nome)||metadados.test(nome)||marcaReferenciaLab.test(nome)||demografiaReferenciaLab.test(nome)||faixaReferenciaLab.test(valor)||!/[A-Za-zÀ-ÿ]/.test(nome)||nome.length<3||!valor)continue
     if(!delimitado&&!/[0-9]/.test(valor)&&!qualitativos.test(valor))continue
+    if(/\bhiv\s*1\s*e$/i.test(nome)&&valor==='2')continue
     const conhecido=LAB_FIELDS.find(([, , alias])=>{alias.lastIndex=0;return alias.test(nome)})
     if(conhecido){
       const key=conhecido[0]

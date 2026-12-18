@@ -116,6 +116,75 @@ function tituloComMetadados(titulo:string){
  return campoExato(nome)?nome:limpo
 }
 
+// Em sorologias, "Amostra não reagente" é o resultado. "Amostra: soro"
+// continua sendo metadado. Não procurar palavras soltas nas notas do laudo.
+function tituloSorologia(titulo:string){
+ const e=reconhecerExameCatalogoP6(titulo)
+ const nome=normalizar(e?.nome||titulo)
+ if(/\b(?:pcr|rna|dna|carga viral|cd4|molecular|referencia|resultado|anterior|observacao|interpretacao|nota)\b/.test(nome))return false
+ return /^(?:hiv\b|teste r[aá]pido (?:para )?(?:hiv|sifilis|hbsag|anti.hcv)\b|hbsag\b|hbeag\b|anti[ -]?h(?:iv|bv|bc|bs|be|cv|av|ev)\b|vdrl\b|fta[ -]?abs\b|htlv\b|teste treponemico\b|sifilis\b|sorologia\b)|\b(?:igg|igm|sorologia|anticorpos|hiv)\b/.test(nome)
+}
+function resultadoSorologia(titulo:string,valor:string){
+ if(!valor||!tituloSorologia(titulo))return
+ const m=/^(?:(?:a\s+)?amostra\b[\s.:=–—-]*(?:foi\s+|[eé]\s+)?)?(n[aã]o[\s‑–-]+(?:reagente|reativ[oa]|detectad[oa]|detect[aá]vel)|reagente|reativ[oa]|positiv[oa]|negativ[oa]|indeterminad[oa]|inconclusiv[oa]|detectad[oa]|detect[aá]vel)\b(.*)$/i.exec(valor.trim())
+ if(!m||/^\s*(?:ou|\/)\s*(?:n[aã]o\s+)?(?:reagente|positiv[oa]|negativ[oa])\b/i.test(m[2]))return
+ const literal=m[1].replace(/[\s‑–-]+/g,' ')
+ return valorResultadoCatalogoP6(literal+m[2])||literal
+}
+
+// Reunir apenas linhas adjacentes do mesmo exame, antes de remover metadados.
+function normalizarSorologias(texto:string){
+ if(!/\b(?:reagente|reativ[oa]|positiv[oa]|negativ[oa]|indeterminad[oa]|inconclusiv[oa]|detectad[oa]|detect[aá]vel)\b/i.test(texto))return texto
+ // Um resultado isolado só identifica o exame quando o nome está na frase.
+ const isolado=/^\s*(?:resultado[\s.:=–—-]+)?((?:a\s+)?amostra\s+(?:n[aã]o[\s‑–-]+)?reagente)\s+para\s+(?:o\s+)?(HIV(?:[ -]?1\s*(?:e|\/)\s*2)?|HBsAg|anti[ -]?HCV|VDRL)\s*\.?\s*$/i.exec(texto)
+ if(isolado)return isolado[2]+'\nResultado: '+(resultadoSorologia(isolado[2],isolado[1])||isolado[1])
+ const linhas=texto.split('\n')
+ let titulo='',exigirRotulo=false
+ for(let i=0;i<linhas.length;i++){
+  const l=linhas[i].trim()
+  if(!l)continue
+  if(historico.test(l)){titulo='';continue}
+  if(referencia.test(l)||/^(?:VR|valor(?:es)?\s+(?:de\s+)?refer[êe]ncia)\b/i.test(l)){
+   if(titulo&&!referencia.test(l))linhas[i]='Referência: '+l
+   exigirRotulo=true
+   continue
+  }
+  if(titulo&&/^(?:[íi]ndice|coeficiente|rela[cç][aã]o s\/co|cut[- ]?off)\b/i.test(l)){
+   // Não substituir o parecer qualitativo pelo índice numérico do ensaio.
+   if(linhaResultado.test(linhas[i+1]?.trim()||''))linhas[i]=''
+   continue
+  }
+  const direto=/^(.{2,100}?)(?:\s*[:=]\s*|\s+)(?=(?:a\s+)?amostra\b)(.+)$/i.exec(l)
+  if(direto&&!exigirRotulo&&reconhecerExameCatalogoP6(direto[1])){
+   const v=resultadoSorologia(direto[1],direto[2])
+   if(v){linhas[i]=direto[1]+': '+v;titulo='';continue}
+  }
+  const declaracao=/^resultado\b(?:\s+(?:obtido|atual))?(?:\s*\([^)]+\))?[\s.:=–—-]*(.*)$/i.exec(l)
+  if(titulo&&(declaracao||!exigirRotulo)){
+   let valor=declaracao?declaracao[1]:l
+   let fim=i
+   // Um "não" isolado nunca pode se perder na quebra de linha.
+   while(fim+1<linhas.length&&fim-i<4&&/^(?:(?:a\s+)?amostra[\s.:=–—-]*)?(?:n[aã]o[‑–-]?)?$/i.test(valor)){
+    valor=(valor+' '+linhas[++fim].trim()).trim()
+   }
+   const resultado=resultadoSorologia(titulo,valor)
+   if(resultado){
+    linhas[i]='Resultado: '+resultado
+    while(i<fim)linhas[++i]=''
+    // Uma segunda declaração explícita será conferida pelo leitor de conflitos.
+    exigirRotulo=true
+    continue
+   }
+  }
+  if(declaracao||metadado.test(l)||metadadosExame.test(l)||rodape.test(l))continue
+  const nome=tituloComMetadados(l)
+  if(tituloSorologia(nome)&&!/[=:|]/.test(nome)&&!/\b(?:amostra|reagente|anterior)\b/i.test(nome)){
+   titulo=nome;exigirRotulo=false
+  }else if(!exigirRotulo||reconhecerExameCatalogoP6(nome))titulo=''
+ }
+ return linhas.join('\n')
+}
+
 const primeiraColunaTabela=/^(?:exame|par[aâ]metro|analito)\b(?=.*\bresultado\b)(?=.*\brefer[êe]ncia\b)/i
 const valorComUnidade=new RegExp(String.raw`^(${numero})[ \t]*(?:[*↑↓][ \t]*)?(${unidadeLaboratorial})(?=[ \t*↑↓]|$)`,'i')
 const valorEmCelula=new RegExp(String.raw`^(${numero})(?:[ \t]*[*↑↓])?$`)
@@ -167,7 +236,8 @@ function prepararTabelas(texto:string){
   const absoluto=diferencial&&celulas.length?valorEmCelula.exec(celulas[indiceAbsoluto]||'')?.[1]:''
   const unidade=dados?.[2]?.replace(/^[\s(]+|[\s)]+$/g,'')||(indiceUnidade>=0?celulas[indiceUnidade]||'':'')
   const catalogado=reconhecerExameCatalogoP6(nome)
-  const medido=dados?.[1]||(catalogado&&celulas.length?valorResultadoCatalogoP6(celulas[indiceResultado]||'',!exato):undefined)
+  const celula=celulas[indiceResultado]||''
+  const medido=dados?.[1]||resultadoSorologia(nome,celula)||(catalogado&&celulas.length?valorResultadoCatalogoP6(celula,!exato):undefined)
   if(!medido&&!absoluto){
    if(celulas.length){
     if(celulas[indiceResultado]&&!/^[-–—]+$/.test(celulas[indiceResultado]))pendencias.add(exato?.[1]||nome)
@@ -387,8 +457,8 @@ export function extrairLaudoPontilhado(texto:string,ano:number):ColetaLaudo[]|un
   .replace(/^(\s*)\[([ \t]*(?:data[ \t]+d[ae][ \t]+)?coleta\b[^\]\n]+)\][ \t]*$/gim,'$1$2')
  textoLimpo=textoLimpo.replace(/(taxa[ \t]+de[ \t]+filtra[cç][aã]o)[ \t]*\n[ \t]*(glomerular)\b/gi,'$1 $2')
  // O PDF pode juntar rótulos e resultados na mesma linha ao colar.
- if(/\b(?:material|amostra|m[ée]todo|coleta|resultado(?:[ \t]+obtido)?)[ \t.:]+/i.test(textoLimpo)){
-  textoLimpo=textoLimpo.replace(antesDoExame,'\n').replace(antesDaSecao,'\n').replace(resultadoAposEmissao,'$1\n')
+ if(/\b(?:material|amostra|m[ée]todo|coleta|resultado(?:[ \t]+obtido)?)[ \t.:]+/i.test(textoLimpo)||/^\s*resultado\s*$/im.test(textoLimpo)){
+  textoLimpo=normalizarSorologias(textoLimpo.replace(antesDoExame,'\n').replace(antesDaSecao,'\n').replace(resultadoAposEmissao,'$1\n'))
    .split('\n').map(l=>{
     const m=inicioMetadadosExame.exec(l)
     if(!m)return l
@@ -437,7 +507,10 @@ export function extrairLaudoPontilhado(texto:string,ano:number):ColetaLaudo[]|un
    &&/^\s*material biol[oó]gico\b/im.test(textoLimpo)
  const padraoCabecalho=String.raw`^([^:\n]+)\n[ \t]*(?:data(?:[ \t]+e[ \t]+hora)?[ \t]+d[ae][ \t]+)?coleta[ \t.:]*[ \t]*(?:\n[ \t]*)?${dataEHora}[^\n]*`
  // Uma linha que já tem exame e valor não é o título do próximo resultado.
- const jaMedido=(l:string)=>primeiraMedidaNaLinha.test(l.trim())&&!campoExato(l.trim())&&!reconhecerExameCatalogoP6(l.trim())
+ // Em títulos extensos de sorologia, o 1/2 do HIV e o 4 da geração
+ // são identificadores e não medidas do paciente.
+ const tituloHiv=/^(?:anti[- ]?)?hiv\s*[- ]?(?:1\s*(?:e|[+\/&])\s*2|i\s*(?:e|[+\/&])\s*ii)\b/i
+ const jaMedido=(l:string)=>primeiraMedidaNaLinha.test(l.trim())&&!tituloHiv.test(l.trim())&&!campoExato(l.trim())&&!reconhecerExameCatalogoP6(l.trim())
  const marcas=[...textoLimpo.matchAll(new RegExp(padraoCabecalho,'gim'))]
    .filter(m=>!jaMedido(m[1])&&!metadado.test(m[1].trim())&&!rodape.test(m[1].trim())&&(pontilhado||cabecalhoHemograma.test(m[1].trim())))
    .map(m=>({inicio:m.index!,fim:m.index!+m[0].length,titulo:m[1].trim(),dia:m[2],mes:m[3],anoColeta:m[4],hora:m[5]||''}))
@@ -467,7 +540,8 @@ export function extrairLaudoPontilhado(texto:string,ano:number):ColetaLaudo[]|un
   const primeira=limite<0?'':depois[limite].trim()
   const anterior=marcas.reduce<(typeof marcas)[number]|undefined>((ultimo,x)=>x.inicio<inicio&&(!ultimo||x.inicio>ultimo.inicio)?x:ultimo,undefined)
   if(campo&&CAMPOS_HEMOGRAMA.has(campo[0])&&anterior&&cabecalhoHemograma.test(anterior.titulo)&&!cabecalho&&!linhaResultado.test(primeira))continue
-  if(!cabecalho&&!linhaResultado.test(primeira)&&!((campo||reconhecerExameCatalogoP6(titulo))&&valorIsolado.exec(primeira)?.[2]))continue
+  const referenciaSorologia=referencia.test(primeira)&&tituloSorologia(titulo)
+  if(!cabecalho&&!referenciaSorologia&&!linhaResultado.test(primeira)&&!((campo||reconhecerExameCatalogoP6(titulo))&&valorIsolado.exec(primeira)?.[2]))continue
   const data=coletaUnica(dados)
   marcas.push({inicio,fim,titulo,dia:data?.[0]||'',mes:data?.[1]||'',anoColeta:data?.[2]||'',hora:data?.[3]||''})
  }
