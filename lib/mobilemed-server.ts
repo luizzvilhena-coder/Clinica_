@@ -34,7 +34,7 @@ export async function abrirPortal(host:string){
 }
 async function lerJanela(page:Page,alvo:ReturnType<Page['locator']>,p:PacientePortal){
  const popup=page.waitForEvent('popup',{timeout:2600}).catch(()=>null)
- const dialogo=page.locator('[role=dialog]:visible, .modal:visible, md-dialog:visible').last()
+ const dialogo=page.locator('[role=dialog]:visible, .modal:visible, md-dialog:visible, .modal-dialog:visible, .md-dialog-container:visible').last()
  if(await dialogo.isVisible())throw Error('janela anterior')
  await alvo.click({timeout:2200})
  const nova=await popup
@@ -43,12 +43,13 @@ async function lerJanela(page:Page,alvo:ReturnType<Page['locator']>,p:PacientePo
   if(nova)await nova.waitForLoadState('domcontentloaded',{timeout:4500})
   else await dialogo.waitFor({state:'visible',timeout:2200})
   const corpo=nova?nova.locator('body'):dialogo
-  const fontes=[corpo,corpo.frameLocator('iframe:visible').first().locator('body')]
+  const fontes=[corpo,corpo.frameLocator('iframe:visible').first().locator('body'),corpo.locator('textarea:visible').first()]
   for(const fonte of fontes){
    if(!await fonte.isVisible().catch(()=>false))continue
-   await fonte.getByText(/conclus[aã]o|impress[aã]o|opini[aã]o|hip[oó]tese diagn/i).first().waitFor({timeout:2500}).catch(()=>{})
+   const caixa=await fonte.evaluate(e=>e.tagName==='TEXTAREA')
+   if(!caixa)await fonte.getByText(/conclus[aã]o|impress[aã]o|opini[aã]o|hip[oó]tese diagn/i).first().waitFor({timeout:2500}).catch(()=>{})
    if(tela.url()!=='about:blank'&&new URL(tela.url()).origin!==origem)continue
-   const documento=await fonte.innerText({timeout:1500})
+   const documento=caixa?await fonte.inputValue():await fonte.innerText({timeout:1500})
    const nome=documento.match(/(?:^|\n)\s*(?:paciente|nome(?: do paciente)?)\s*:[ \t]*([^\n]+)/i)
    const nasc=documento.match(/(?:nascimento|d\.?n\.?)\s*:\s*(\d\d)\/(\d\d)\/(\d{4})/i)
    if(nome&&normalizar(nome[1]).split(/\s+(?:IDADE|SEXO|NASCIMENTO|DATA DE NASCIMENTO|REGISTRO)\s*:/)[0].trim()!==normalizar(p.nomeCompleto))return ''
@@ -125,12 +126,17 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
     const celula=(titulo:string)=>page.locator('td[title='+JSON.stringify(titulo)+']')
     const linha=linhas.filter({has:celula(l.nome)}).filter({has:celula(l.nascimento)}).filter({has:celula(l.data)})
      .filter({has:page.locator('img.img-circle[title='+JSON.stringify(l.unidade)+']')})
-    const w=linha.locator('.td-acoes a[title^="Pré visualizar impressão do laud"]:has(.fa-file-word-o)')
-    if(await linha.count()!==1||await w.count()!==1){parcial=true;continue}
-    if((await w.getAttribute('class'))?.split(/\s+/).includes('ng-hide')){item.estado='pendente';continue}
+    if(await linha.count()!==1){parcial=true;continue}
+    const assinado=linha.locator('span.assinado:visible').filter({hasText:/^\s*Assinado\s*$/i})
+    if(!await assinado.count()){
+     const status=await linha.locator('span.colors-prioridade:visible').allInnerTexts()
+     if(status.some(t=>/^(aguardando(?: laudo| assinatura)?|pendente|sem laudo|em (?:laudo|digitação|análise)|não assinado)$/i.test(t.trim())))item.estado='pendente'
+     else parcial=true
+     continue
+    }
     if(Date.now()>limite+14000){parcial=true;continue}
-    await linha.hover({timeout:1200}).catch(()=>{})
-    if(!await w.isVisible()){parcial=true;continue}
+    const w=linha.locator('.td-acoes button:visible:has(i.fa-file-word-o:visible), .td-acoes a:visible:has(i.fa-file-word-o:visible)')
+    if(await w.count()!==1){parcial=true;continue}
     const conclusao=await lerJanela(page,w,p).catch(()=>'')
     if(conclusao){item.estado='liberado';item.conclusao=conclusao}
     else parcial=true
