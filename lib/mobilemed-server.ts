@@ -1,4 +1,10 @@
 import {createHash} from 'node:crypto'
+import {createReadStream,createWriteStream,existsSync} from 'node:fs'
+import {mkdtemp,cp,rm} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {pipeline} from 'node:stream/promises'
+import {createBrotliDecompress} from 'node:zlib'
 import type {Page} from 'playwright-core'
 import {dataValida,extrairConclusao,normalizar,type PacientePortal,type Estudo,type UnidadeImagem} from './portal-imagem'
 
@@ -17,6 +23,16 @@ export function conferirLinha(l:Linha,p:PacientePortal,cnes:UnidadeImagem,hoje:s
    (p.admissaoHospital&&(!dataValida(p.admissaoHospital)||dia<p.admissaoHospital)))return null
  const id='mm-'+createHash('sha256').update([cnes,dia,hora,normalizar(tipo)].join('|')).digest('hex').slice(0,24)
  return {id,tipo,data:dia,hora}
+}
+async function prepararBinario(pasta:string){
+ const dir=await mkdtemp(join(tmpdir(),'leitor-'))
+ const arquivo=join(dir,'chromium')
+ try{
+  await cp(join(pasta,'swiftshader'),dir,{recursive:true})
+  await cp(join(pasta,'fonts'),join(dir,'fonts'),{recursive:true})
+  await pipeline(createReadStream(join(pasta,'chromium.br')),createBrotliDecompress({chunkSize:2**21}),createWriteStream(arquivo,{mode:0o700,flags:'wx'}))
+  return arquivo
+ }catch(e){await rm(dir,{recursive:true,force:true});throw e}
 }
 let binario:Promise<string>|undefined
 export type EtapaPortal=(codigo:string)=>void
@@ -41,13 +57,20 @@ export async function abrirPortal(host:string,etapa:EtapaPortal=()=>{}){
  const carregar=process.getBuiltinModule('node:module').createRequire(process.cwd()+'/portal-runtime/index.cjs')
  etapa('playwright')
  const {chromium}=carregar('playwright-core') as typeof import('playwright-core')
- etapa('chromium')
- const {default:bin}=carregar('@sparticuz/chromium') as typeof import('@sparticuz/chromium')
  etapa('arquivos')
- bin.setGraphicsMode=false
- const executablePath=await (binario??=bin.executablePath().catch(e=>{binario=undefined;throw e}))
+ const pasta=join(process.cwd(),'portal-runtime/node_modules/navegador')
+ // Permite a execução dos testes diretamente após instalar as dependências.
+ const preparar=()=>!process.env.VERCEL&&!existsSync(pasta)
+  ? (carregar('@sparticuz/chromium') as typeof import('@sparticuz/chromium')).default.executablePath()
+  : prepararBinario(pasta)
+ const executablePath=await (binario??=preparar().catch(e=>{binario=undefined;throw e}))
  etapa('navegador')
- const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>['PATH','LD_LIBRARY_PATH','HOME','TMPDIR','FONTCONFIG_PATH','LANG','TZ','SSL_CERT_FILE','SSL_CERT_DIR'].includes(k)))
+ const env:Record<string,string>=Object.fromEntries(Object.entries(process.env).filter(([k,v])=>v&&['PATH','LD_LIBRARY_PATH','HOME','TMPDIR','FONTCONFIG_PATH','LANG','TZ','SSL_CERT_FILE','SSL_CERT_DIR'].includes(k))) as Record<string,string>
+ if(process.env.VERCEL){
+  env.LD_LIBRARY_PATH=[join(pasta,'al2023/lib'),env.LD_LIBRARY_PATH].filter(Boolean).join(':')
+  env.FONTCONFIG_PATH=join(executablePath,'../fonts')
+  env.HOME=join(executablePath,'..')
+ }
  const browser=await chromium.launch({executablePath,env,headless:true,args:['--disable-webgl','--disable-gpu','--no-zygote','--disable-dev-shm-usage','--no-default-browser-check'],timeout:15000})
  try{
   etapa('sessao')
