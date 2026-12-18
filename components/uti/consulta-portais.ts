@@ -43,7 +43,7 @@ const mensagens:Record<string,string>={
  formato:'O leitor não conseguiu interpretar a resposta do servidor.'
 }
 const http:Record<number,string>={
- 401:'Entre novamente no eClinic para retomar a consulta. As contas dos portais continuam configuradas.',403:'Acesso à consulta negado pelo eClinic.',
+ 401:'Consulta pausada. Sessão do eClinic indisponível.',403:'Acesso à consulta negado pelo eClinic.',
  404:'Rota de consulta não encontrada.',408:'A requisição excedeu o tempo de espera.',
  429:'Limite de consultas atingido.',500:'Erro interno do eClinic.',502:'Resposta inválida do servidor.',
  503:'Serviço do eClinic temporariamente indisponível.',504:'O servidor excedeu o tempo de resposta.'
@@ -67,13 +67,17 @@ function estaOculto(){return document.hidden}
 // Compartilhar uma única renovação entre laboratório, imagem e os leitos da fila.
 // O eClinic revalida os cookies protegidos; não armazenar a senha no navegador.
 let renovacao:Promise<boolean>|undefined
-function renovarSessao(){
+let validaAte=0
+function renovarSessao(forcar=false){
+ if(!forcar&&Date.now()<validaAte)return Promise.resolve(true)
  if(!renovacao){
-  renovacao=fetch('/api/auth',{credentials:'same-origin',cache:'no-store'})
+  renovacao=fetch('/api/auth',{credentials:'same-origin',cache:'no-store',headers:{'x-eclinic-consulta':'1'}})
    .then(async res=>{
     if(!res.ok)return false
     const dados=await res.json()
-    return dados?.ok===true&&dados.modo==='profissional'&&dados.administrador===true
+    const ok=dados?.ok===true&&dados.modo==='profissional'&&dados.administrador===true
+    validaAte=ok?Date.now()+120000:0
+    return ok
    }).catch(()=>false).finally(()=>{renovacao=undefined})
  }
  return renovacao
@@ -84,6 +88,7 @@ export function criarConsulta<T>(url:string,interpretar:(r:any)=>Resposta<T>){
  let fila=Promise.resolve()
  function iniciar(chave:string,setor:string,numero:number,cnes:string,identidade:string){
   let atual=true,pendente=false
+  let retomada:number|undefined,jaRetomou=false
   const ctrl=new AbortController()
   const estado:Estado<T>={ouvintes:new Set(),consultar,cancelar}
   ativos.set(chave,estado)
@@ -108,8 +113,16 @@ export function criarConsulta<T>(url:string,interpretar:(r:any)=>Resposta<T>){
       const r=await res.json().catch(()=>null)
       return {res,r}
      }
+     // Antecipar a renovação no início da fila, antes das consultas longas.
+     await renovarSessao()
+     if(!atual)return
      let {res,r}=await buscar()
-     if(res.status===401&&await renovarSessao()){
+     if(res.status===401){
+      validaAte=0
+      await new Promise(resolve=>setTimeout(resolve,1200))
+      if(!atual)return
+     }
+     if(res.status===401&&await renovarSessao(true)){
       if(!atual)return
       if(estaOculto()){exibir({itens:[],aviso:'Consulta pausada.'});return}
       const retomada=await buscar()
@@ -127,6 +140,16 @@ export function criarConsulta<T>(url:string,interpretar:(r:any)=>Resposta<T>){
       r=nova.r
      }
      if(res.status===403&&r?.erro==='acesso'){exibir({itens:[],aviso:''});return}
+     if(res.status===401&&!jaRetomou){
+      jaRetomou=true
+      exibir({itens:[],aviso:'Consulta pausada.',ocupado:true})
+      retomada=window.setTimeout(consultar,30000)
+      return
+     }
+     if(res.status!==401){
+      jaRetomou=false
+      window.clearTimeout(retomada)
+     }
      if(!res.ok||r?.erro||r?.error){
       exibir({itens:[],aviso:avisoFalha(url,res.status,r?.erro,r?.codigo)})
       return
@@ -149,6 +172,7 @@ export function criarConsulta<T>(url:string,interpretar:(r:any)=>Resposta<T>){
    atual=false
    ctrl.abort()
    clearTimeout(inicio)
+   window.clearTimeout(retomada)
    clearInterval(hora)
    window.removeEventListener('online',consultar)
    document.removeEventListener('visibilitychange',reabrir)

@@ -11,10 +11,40 @@ export function limparSessao(res:NextResponse){
  for(const nome of [...Object.values(COOKIES_PROFISSIONAL),'clinica_auth','clinica_mode','p6_premium'])res.cookies.set(nome,'',{...opcoes,maxAge:0})}
 export function cookieCadastro(res:NextResponse,valor:string){res.cookies.set(COOKIES_PROFISSIONAL.cadastro,valor,{...opcoes,maxAge:1800})}
 export function perfilDaLinha(r:Record<string,unknown>):PerfilProfissional{return{id:String(r.id),nomeCompleto:String(r.nome_completo),nomeProfissional:String(r.nome_profissional),crmNumero:String(r.crm_numero),crmUf:String(r.crm_uf),dataNascimento:String(r.data_nascimento||''),cpf:String(r.cpf||''),cns:String(r.cns||'')}}
+// Compartilhar apenas a renovação em curso do mesmo cookie. Um leito
+// não deve invalidar a renovação iniciada por outro na mesma sessão.
+const renovacoes=new Map<string,Promise<Session|null>>()
+async function renovarAcesso(db:ReturnType<typeof clienteAutenticacao>,token:string){
+ const emCurso=renovacoes.get(token)
+ if(emCurso)return emCurso
+ const tarefa=db.auth.refreshSession({refresh_token:token}).then(({data,error})=>{
+  if(error&&(!error.status||error.status>=500||error.status===429))throw Error('Serviço de sessão indisponível')
+  return error?null:data.session
+ })
+ renovacoes.set(token,tarefa)
+ try{return await tarefa}finally{renovacoes.delete(token)}
+}
+function pertoDoVencimento(token:string){
+ // Consultado apenas após getUser validar o acesso. A data serve só para agendamento.
+ try{
+  const parte=token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')
+  const exp=Number(JSON.parse(atob(parte)).exp)
+  return Number.isFinite(exp)&&exp*1000-Date.now()<240000
+ }catch{return false}
+}
 export async function sessaoProfissional(req:NextRequest){
  const db=clienteAutenticacao(),acesso=req.cookies.get(COOKIES_PROFISSIONAL.acesso)?.value,renovacao=req.cookies.get(COOKIES_PROFISSIONAL.renovacao)?.value
- let usuario=acesso?(await db.auth.getUser(acesso)).data.user:null,sessao:Session|null=null
- if(!usuario&&renovacao){const r=await db.auth.refreshSession({refresh_token:renovacao});if(!r.error&&r.data.session){sessao=r.data.session;usuario=(await db.auth.getUser(sessao.access_token)).data.user}}
+ const atual=acesso?await db.auth.getUser(acesso):null
+ if(atual?.error&&(!atual.error.status||atual.error.status>=500||atual.error.status===429))throw Error('Serviço de sessão indisponível')
+ let usuario=atual?.data.user||null,sessao:Session|null=null
+ const antecipar=req.nextUrl.pathname==='/api/auth'&&req.headers.get('x-eclinic-consulta')==='1'&&!!acesso&&pertoDoVencimento(acesso)
+ if(renovacao&&(!usuario||antecipar)){
+  const nova=await renovarAcesso(db,renovacao)
+  if(nova&&(!usuario||nova.user.id===usuario.id)){
+   sessao=nova
+   usuario=nova.user
+  }
+ }
  if(!usuario?.email_confirmed_at)return null
  const r=await db.from('clinica_profissionais').select('*').eq('id',usuario.id).maybeSingle();if(r.error)throw Error('Não foi possível consultar o cadastro profissional.')
  if(r.data&&r.data.ativo!==true)return null
