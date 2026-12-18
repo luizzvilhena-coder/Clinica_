@@ -39,7 +39,12 @@ export type EtapaPortal=(codigo:string)=>void
 export function falhaPortal(erro:unknown,etapa:string){
  // Nunca transmitir mensagens do navegador, pois podem conter dados da ficha.
  const texto=erro instanceof Error?erro.message:''
- const classe=/cannot find module|cannot find package|module not found/i.test(texto)?'modulo':
+ const classe=/ERR_CONNECTION_TIMED_OUT|ETIMEDOUT/.test(texto)?'expirou':
+  /ERR_CONNECTION_RESET|ECONNRESET/.test(texto)?'interrompida':
+  /ERR_CONNECTION_REFUSED|ECONNREFUSED/.test(texto)?'recusada':
+  /ERR_CONNECTION_CLOSED/.test(texto)?'encerrada':
+  /ERR_BLOCKED_BY_CLIENT/.test(texto)?'externa':
+  /cannot find module|cannot find package|module not found/i.test(texto)?'modulo':
   /error while loading shared libraries|libnss|libnspr|libatk|libX11/i.test(texto)?'biblioteca':
   /not a function|undefined is not|cannot read properties/i.test(texto)?'versao':
   /EACCES|EPERM|permission denied/i.test(texto)?'permissao':
@@ -50,7 +55,8 @@ export function falhaPortal(erro:unknown,etapa:string){
   /timeout/i.test(texto)?'tempo':/closed|crash|SIGTRAP|SIGSEGV|exited/i.test(texto)?'fechado':
   /is not defined/i.test(texto)?'script':
   /unidade/i.test(texto)?'unidade':'erro'
- return {erro:'portal',codigo:etapa+'-'+classe}
+ const local=process.env.VERCEL_REGION==='gru1'?'sp':process.env.VERCEL_REGION==='iad1'?'va':''
+ return {erro:'portal',codigo:etapa+(local?'-'+local:'')+'-'+classe}
 }
 export async function abrirPortal(host:string,etapa:EtapaPortal=()=>{}){
  etapa('modulos')
@@ -79,7 +85,7 @@ export async function abrirPortal(host:string,etapa:EtapaPortal=()=>{}){
   await context.route('**/*',route=>{
    const u=new URL(route.request().url())
    const permitido=u.protocol==='https:'&&(u.hostname===host||(host==='laudos.mobilemed.com.br'&&u.hostname.endsWith('.mobilemed.com.br')))&&!u.port
-   return permitido?route.continue():route.abort()
+   return permitido?route.continue():route.abort('blockedbyclient')
   })
   return {browser,page:await context.newPage()}
  }catch{await browser.close();throw Error('portal')}
@@ -131,17 +137,43 @@ async function lerJanela(page:Page,alvo:ReturnType<Page['locator']>,p:PacientePo
 }
 export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePortal,cnes:UnidadeImagem,etapa:EtapaPortal=()=>{}){
  etapa('site')
- await page.goto(origem+'/login',{waitUntil:'commit',timeout:18000})
+ // A página de entrada mostra o formulário antes de ligar os eventos.
+ // Observar apenas o tipo de falha, nunca a URL, os campos ou o corpo.
+ let diagnostico='',chamadas=0
+ const observar=(req:import('playwright-core').Request)=>{
+  if(['xhr','fetch'].includes(req.resourceType()))chamadas++
+ }
+ const falhou=(req:import('playwright-core').Request)=>{
+  if(['xhr','fetch'].includes(req.resourceType()))diagnostico=req.failure()?.errorText||'net::ERR_FAILED'
+ }
+ const resposta=(r:import('playwright-core').Response)=>{
+  if(!['xhr','fetch'].includes(r.request().resourceType()))return
+  diagnostico=r.status()>=400?'http'+r.status():'retorno'
+ }
+ page.on('request',observar).on('requestfailed',falhou).on('response',resposta)
+ await page.goto(origem+'/login?t='+Date.now(),{waitUntil:'load',timeout:18000})
  etapa('entrada')
  const email=page.locator('input[type=email]:visible')
  await email.waitFor({timeout:15000})
  if(new URL(page.url()).origin!==origem)throw Error('origem')
+ if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(acesso.usuario)){etapa('email');throw Error('conta')}
  await email.fill(acesso.usuario)
- await email.blur()
- await page.getByRole('button',{name:/^pr[oó]ximo$/i}).click()
- etapa('senha')
+ await email.press('Tab')
+ const proximo=page.getByRole('button',{name:/^pr[oó]ximo$/i})
  const senha=page.locator('input[type=password]:visible')
- await senha.waitFor({timeout:15000})
+ chamadas=0
+ diagnostico=''
+ await proximo.click()
+ etapa('senha')
+ try{
+  await senha.waitFor({timeout:16000})
+ }catch(e){
+  if(diagnostico.startsWith('net::'))throw Error(diagnostico)
+  etapa(diagnostico||(chamadas?'servico':'formulario'))
+  throw e
+ }finally{
+  page.off('request',observar).off('requestfailed',falhou).off('response',resposta)
+ }
  if(new URL(page.url()).origin!==origem)throw Error('origem')
  await senha.fill(acesso.senha)
  etapa('entrar')
