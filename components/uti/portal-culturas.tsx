@@ -9,8 +9,8 @@ import type {SectionProps} from './types'
 const useCulturas=criarConsulta<AmostraPortal>('/api/lab-diagnogest?culturas=1',r=>{
  const qtd=r.pedidos||0
  const resumo=qtd?(qtd===1?'1 pedido consultado':qtd+' pedidos consultados')+(r.blocos.length?'':' · Nenhuma cultura identificada nos pedidos lidos.'):
- r.estado==='sem-exames'?'Nenhum pedido encontrado.':r.estado==='pendente'?'Há pedido pendente sem identificação da cultura.':situacoes[r.estado]||'Não foi possível consultar as culturas.'
- return {itens:r.blocos,aviso:[resumo,avisoHistorico(r)].filter(Boolean).join(' ')}
+ r.estado==='sem-exames'?r.falhas?.length&&!r.listaVisivel?'Consulta incompleta.':r.listaVisivel?'Nenhuma cultura localizada na lista visível.':'Nenhum pedido encontrado.':r.estado==='pendente'?'Há pedido pendente sem identificação da cultura.':situacoes[r.estado]||'Não foi possível consultar as culturas.'
+ return {itens:r.blocos,aviso:[r.filtro?'Filtro CULT ·':'',resumo,avisoHistorico(r)].filter(Boolean).join(' ')}
 })
 function anterior(s:LeitoState,id:string){
  for(const [tipo,grupo] of Object.entries(s.culturas||{})){
@@ -58,7 +58,7 @@ export function PortalCulturas(props:Props){
   if(ok)editar(undefined)
  }
  return <div className="min-w-0 space-y-2 text-xs">
-  <div className="flex flex-wrap items-center gap-2"><b>Culturas · até 10 pedidos recentes</b>
+  <div className="flex flex-wrap items-center gap-2"><b>Culturas · até 10 pedidos de microbiologia</b>
    <button type="button" className="ml-auto rounded border px-2 py-1" disabled={ocupado||salvando} onClick={atualizar}>Atualizar</button>
   </div>
   <p role="status">{aviso}</p>

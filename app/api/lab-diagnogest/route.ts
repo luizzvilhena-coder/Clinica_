@@ -53,7 +53,7 @@ async function consultar(req:NextRequest){
    const parcial=!!('historicoParcial' in resultado&&resultado.historicoParcial)
    if(culturas){
     const blocos=[...culturas.amostras.values()].sort((a,b)=>(b.data+b.hora).localeCompare(a.data+a.hora))
-    return resposta({blocos,estado:resultado.estado,pedidos:culturas.pedidos.size,historicoParcial:parcial||culturas.parcial,falhas:[...falhas]})
+    return resposta({blocos,estado:resultado.estado,pedidos:culturas.pedidos.size,filtro:culturas.filtro,listaVisivel:culturas.listaVisivel,historicoParcial:parcial||culturas.parcial,falhas:[...falhas]})
    }
    return resposta({...resultado,falhas:[...falhas]})
   }finally{

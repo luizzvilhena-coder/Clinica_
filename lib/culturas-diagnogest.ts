@@ -8,10 +8,13 @@ export type AmostraPortal={
 const chave=(s:string)=>createHash('sha256').update(s).digest('hex').slice(0,24)
 const dia=(s?:string)=>s?.replace(/[.-]/g,'/').split('/').reverse().join('-')||''
 const pendente=/\b(?:PENDENTE|AGUARDANDO|EM (?:ANDAMENTO|PROCESSAMENTO|ANALISE|INCUBACAO)|A LIBERAR|NAO LIBERAD[AO]|AINDA NAO DISPONIVEL)\b/
-const marcador=/\b(?:HEMO[ -]?CULTURAS?|URO[ -]?CULTURAS?|COPROCULTURAS?|CULTURAS?|BACTERIOSCOPIA|BACILOSCOPIA|ANTIBIOGRAMA|TSA|HEMO)\b/
+const codigoHemo=/\b(?:HME|HEMO|EMO)[ ._-]*0?([12])\b/
+const marcador=/\b(?:CULT|ATB|EMO|(?:HME|HEMO|EMO)[ ._-]*0?[12]|HEMO[ -]?CULTURAS?|URO[ -]?CULTURAS?|COPROCULTURAS?|CULTURAS?|BACTERIOSCOPIA|BACILOSCOPIA|ANTIBIOGRAMA|TSA|HEMO)\b/
+export function procedimentoCultura(texto:string){return marcador.test(normalizar(texto))}
 function classificar(titulo:string,material:string,corpo:string){
  const t=normalizar(titulo),m=normalizar(material)
  if(!marcador.test(t))return ''
+ if(codigoHemo.test(t)||/\bEMO\b/.test(t))return 'Hemocultura'
  if(/\bBACILOSCOPIA\b/.test(t))return 'Baciloscopia'
  if(/\bHEMO[ -]?CULTURAS?\b/.test(t))return 'Hemocultura'
  if(/\bURO[ -]?CULTURAS?\b/.test(t))return 'Urocultura'
@@ -19,7 +22,7 @@ function classificar(titulo:string,material:string,corpo:string){
   if(/\b(?:ANTIBIOGRAMA|HEMOCULTURA|FRASCO (?:AEROBIO|ANAEROBIO)|MICRO[ -]?ORGANISMO|CRESCIMENTO MICROBIANO)\b/.test(corpo)||/\bAMOSTRA\b/.test(t))return 'Hemocultura'
   return /^HEMO(?:\s+\d+)?$/.test(t)?'HEMO · conferir exame':''
  }
- if(!/\b(?:CULTURAS?|COPROCULTURAS?)\b/.test(t))return /ANTIBIOGRAMA|\bTSA\b/.test(t)?'Antibiograma separado':''
+ if(!/\b(?:CULT|CULTURAS?|COPROCULTURAS?)\b/.test(t))return /ANTIBIOGRAMA|\b(?:TSA|ATB)\b/.test(t)?'Antibiograma separado':''
  const s=t+' '+m
  if(/\bSANGUE\b/.test(s))return 'Hemocultura'
  if(/\bURINA\b/.test(s))return 'Urocultura'
@@ -31,6 +34,9 @@ export class BuscaCulturas {
  amostras=new Map<string,AmostraPortal>()
  pedidos=new Set<string>()
  parcial=false
+ filtrados=new Set<string>()
+ filtro=false
+ listaVisivel=false
  get completa(){return this.pedidos.size>=10}
  ler(grupos:string[][][],p:PacientePortal,hoje:string,cabecalho:string){
   const pedido=normalizar(cabecalho).match(/\b(?:PEDIDO|ATENDIMENTO|REQUISICAO|PROTOCOLO|ORDEM DE SERVICO|OS)\s*[:#-]\s*([0-9][\d./-]{2,})/)?.[1]||''
@@ -41,7 +47,7 @@ export class BuscaCulturas {
   for(const g of grupos){
    const linhas=g.map(l=>l.map(c=>c.replace(/\s+/g,' ').trim()).join(' | ').replace(/^(?:\s*\|\s*)+|(?:\s*\|\s*)+$/g,'').trim()).filter(Boolean)
    if(!linhas.length||linhas.length<2)continue
-   const titulo=linhas[0].split(' | ')[0]
+   const titulo=linhas[0].split(' | ').filter(procedimentoCultura).join(' ')||linhas[0].split(' | ')[0]
    if(!marcador.test(normalizar(titulo)))continue
    const leitura=linhas.join('\n')
    const texto=leitura.replace(/[|]/g,' ').replace(/\s+/g,' ')
@@ -55,9 +61,10 @@ export class BuscaCulturas {
    const hora=coleta?.[2]?coleta[2]+':'+coleta[3]:''
    const lib=dia(texto.match(/\b(?:libera[cç][aã]o|liberad[oa] em)[.:\s-]*(\d\d[./-]\d\d[./-]\d{4})/i)?.[1])
    const resultadoData=dataValida(lib)&&lib<=hoje&&lib>=data?lib:''
-   const amostra=campo(/^(?:amostra|frasco|identifica[cç][aã]o da amostra)[.:\s|–-]+(.+)/i)||titulo.match(/(?:\d+\s*[ªºa°]?\s*amostra|(?:amostra|frasco)\s*[:#-]?\s*\d+)/i)?.[0]||''
+   const numeroAmostra=normalizar(titulo).match(codigoHemo)?.[1]
+   const amostra=campo(/^(?:amostra|frasco|identifica[cç][aã]o da amostra)[.:\s|–-]+(.+)/i)||titulo.match(/(?:\d+\s*[ªºa°]?\s*amostra|(?:amostra|frasco)\s*[:#-]?\s*\d+)/i)?.[0]||(numeroAmostra?'Amostra '+numeroAmostra:'')
    const resultado:string[]=[],sens:string[]=[]
-   let tabela=false
+   let tabela=tipo==='Antibiograma separado'
    for(const l of linhas.slice(1)){
     const n=normalizar(l)
     if(/^(?:LIBERACAO|COLETA|MATERIAL|METODO|ASSINATURA|RESPONSAVEL|NOTA\b|OBSERVA|REFERENCIA|VALORES DE REFERENCIA)/.test(n)){tabela=false;continue}
@@ -66,7 +73,7 @@ export class BuscaCulturas {
      resultado.push(l.replace(/^resultado[.:\s|–-]+/i,''))
      continue
     }
-    if(/^(?:ANTIBIOGRAMA|ANTIMICROBIANO|ANTIBIOTICO|SENSIBILIDADE|SENSIVEL|RESISTENTE|INTERMEDIARIO|TSA|CIM|MIC)\b/.test(n)||/\|\s*(?:S|R|I|SENSIVEL|RESISTENTE|INTERMEDIARIO)(?:\s*\||$)/.test(n))tabela=true
+    if(/^(?:ATB|ANTIBIOGRAMA|ANTIMICROBIANO|ANTIBIOTICO|SENSIBILIDADE|SENSIVEL|RESISTENTE|INTERMEDIARIO|TSA|CIM|MIC)\b/.test(n)||/\|\s*(?:S|R|I|SENSIVEL|RESISTENTE|INTERMEDIARIO)(?:\s*\||$)/.test(n))tabela=true
     if(tabela)sens.push(l)
    }
    const detalhe=resultado.filter(Boolean).join(' · ')

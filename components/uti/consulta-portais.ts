@@ -13,7 +13,7 @@ const etapas:Record<string,string>={
  usuario:'Usuário da unidade',senha:'Abertura do campo de senha',preenchimento:'Preenchimento da senha',
  proximo:'Avanço do formulário',entrar:'Envio do login',autenticacao:'Confirmação do login',
  unidade:'Conferência do hospital',filtro:'Pesquisa pelo nome',lista:'Lista de pacientes',
- historico:'Histórico de coletas',cadastro:'Abertura do cadastro',resultado:'Visualização do resultado',resumo:'Leitura dos valores',
+ culturas:'Filtro de culturas',historico:'Histórico de coletas',cadastro:'Abertura do cadastro',resultado:'Visualização do resultado',resumo:'Leitura dos valores',
  estudos:'Busca dos exames de imagem',formulario:'O formulário não avançou',servico:'A resposta do login não chegou',
  verificacao:'O portal solicitou uma verificação',pagina:'Falha de script no formulário',
  retorno:'O portal respondeu sem abrir o campo de senha',conta:'O portal não reconheceu a conta'
@@ -91,7 +91,7 @@ export function criarConsulta<T>(url:string,interpretar:(r:any)=>Resposta<T>){
  function iniciar(chave:string,setor:string,numero:number,cnes:string,identidade:string){
   let atual=true,pendente=false
   let conferidos:T[]=[]
-  let retomada:number|undefined,jaRetomou=false
+  let retomada:number|undefined,jaRetomou=false,retomarAoVoltar=false
   const ctrl=new AbortController()
   const estado:Estado<T>={ouvintes:new Set(),consultar,cancelar}
   ativos.set(chave,estado)
@@ -101,15 +101,18 @@ export function criarConsulta<T>(url:string,interpretar:(r:any)=>Resposta<T>){
    estado.ouvintes.forEach(f=>f())
   }
   function consultar(){
-   if(!atual||pendente||document.hidden)return
+   if(!atual||pendente)return
+   if(document.hidden){retomarAoVoltar=true;return}
+   retomarAoVoltar=false
+   window.clearTimeout(retomada)
    if(!navigator.onLine){exibir({itens:[],aviso:avisoFalha(url,0,'offline')});return}
    pendente=true
    exibir({itens:[],aviso:'Aguardando consulta…',ocupado:true})
    fila.atual=fila.atual.then(async()=>{
     if(!atual)return
     try{
-     if(estaOculto()){exibir({itens:[],aviso:'Consulta pausada.'});return}
-     exibir({itens:[],aviso:'Consultando exames…',ocupado:true})
+     if(!lab&&estaOculto()){retomarAoVoltar=true;exibir({itens:[],aviso:'Aguardando retorno ao eClinic.'});return}
+     exibir({itens:[],aviso:url.includes('culturas=1')?'Buscando culturas no laboratório…':'Consultando exames…',ocupado:true})
      const buscar=async()=>{
       const res=await fetch(rotaSetor(url,setor),{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',signal:ctrl.signal,
        body:JSON.stringify({numero,cnes,identidade})})
@@ -127,7 +130,7 @@ export function criarConsulta<T>(url:string,interpretar:(r:any)=>Resposta<T>){
      }
      if(res.status===401&&await renovarSessao(true)){
       if(!atual)return
-      if(estaOculto()){exibir({itens:[],aviso:'Consulta pausada.'});return}
+      if(!lab&&estaOculto()){retomarAoVoltar=true;exibir({itens:[],aviso:'Aguardando retorno ao eClinic.'});return}
       const retomada=await buscar()
       res=retomada.res
       r=retomada.r
@@ -137,7 +140,7 @@ export function criarConsulta<T>(url:string,interpretar:(r:any)=>Resposta<T>){
      if(r?.erro==='ocupado'||(!r?.erro&&(res.status===503||res.status===504))){
       await new Promise(resolve=>setTimeout(resolve,r?.erro==='ocupado'?5000:1800))
       if(!atual)return
-      if(estaOculto()){exibir({itens:[],aviso:'Consulta pausada.'});return}
+      if(!lab&&estaOculto()){retomarAoVoltar=true;exibir({itens:[],aviso:'Aguardando retorno ao eClinic.'});return}
       const nova=await buscar()
       res=nova.res
       r=nova.r
@@ -145,7 +148,8 @@ export function criarConsulta<T>(url:string,interpretar:(r:any)=>Resposta<T>){
      if(res.status===403&&r?.erro==='acesso'){exibir({itens:[],aviso:''});return}
      if(res.status===401&&!jaRetomou){
       jaRetomou=true
-      exibir({itens:[],aviso:'Consulta pausada.',ocupado:true})
+      retomarAoVoltar=true
+      exibir({itens:[],aviso:'Sessão do eClinic indisponível. Nova tentativa automática em 30 segundos.'})
       retomada=window.setTimeout(consultar,30000)
       return
      }
@@ -170,10 +174,11 @@ export function criarConsulta<T>(url:string,interpretar:(r:any)=>Resposta<T>){
     finally{pendente=false}
    })
   }
-  const reabrir=()=>{if(document.visibilityState==='visible'&&(!estado.dados||estado.dados.aviso==='Consulta pausada.'||estado.dados.aviso.includes('-401)')))consultar()}
-  const inicio=setTimeout(consultar,url.includes('culturas=1')?8000:lab?1700:850)
+  const reabrir=()=>{if(document.visibilityState==='visible'&&(retomarAoVoltar||!estado.dados||estado.dados.aviso.includes('-401)')))consultar()}
+  const inicio=setTimeout(consultar,url.includes('culturas=1')?2300:lab?1700:850)
   const hora=setInterval(consultar,3600000)
   window.addEventListener('online',consultar)
+  window.addEventListener('pageshow',reabrir)
   document.addEventListener('visibilitychange',reabrir)
   function cancelar(){
    atual=false
@@ -182,6 +187,7 @@ export function criarConsulta<T>(url:string,interpretar:(r:any)=>Resposta<T>){
    window.clearTimeout(retomada)
    clearInterval(hora)
    window.removeEventListener('online',consultar)
+   window.removeEventListener('pageshow',reabrir)
    document.removeEventListener('visibilitychange',reabrir)
    ativos.delete(chave)
   }

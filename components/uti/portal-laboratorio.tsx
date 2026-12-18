@@ -25,6 +25,9 @@ function repetida(s:LeitoPortal['s'],b:Coleta){
  return !!laboratorio&&(b.gasometrias||[]).every(g=>s.gasometriasP6?.some(x=>mesmaHora(x.data,x.horaColeta)&&x.tipo===g.tipo&&JSON.stringify(x.valores)===JSON.stringify(g.valores)&&JSON.stringify(x.complementares)===JSON.stringify(g.complementares)))
 }
 const motivos:Record<string,string>={
+ filtroCultura:'O portal não mostrou a lista de procedimentos para conferir as culturas.',
+ listaCultura:'Filtro CULT indisponível. Busca feita pelos códigos visíveis na ficha.',
+ codigos:'Não foi possível reabrir a lista de códigos após o filtro CULT.',
  lista:'O portal não mostrou a lista de pedidos anteriores.',abertura:'Não foi possível abrir um dos pedidos.',
  bloqueado:'Há pedido sem acesso ao resultado.',troca:'O portal não mudou para o pedido anterior.',
  tempo:'Terminou o tempo de consulta dos pedidos anteriores.'
