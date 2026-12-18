@@ -7,9 +7,9 @@ import {avisoHistorico,situacoes} from './portal-laboratorio'
 import type {SectionProps} from './types'
 
 const useCulturas=criarConsulta<AmostraPortal>('/api/lab-diagnogest?culturas=1',r=>{
- const qtd=r.pedidos||0
- const resumo=qtd?(qtd===1?'1 pedido consultado':qtd+' pedidos consultados')+(r.blocos.length?'':' · Nenhuma cultura identificada nos pedidos lidos.'):
- r.estado==='sem-exames'?r.falhas?.length&&!r.listaVisivel?'Consulta incompleta.':r.listaVisivel?'Nenhuma cultura localizada na lista visível.':'Nenhum pedido encontrado.':r.estado==='pendente'?'Há pedido pendente sem identificação da cultura.':situacoes[r.estado]||'Não foi possível consultar as culturas.'
+ const qtd=r.blocos.length||0
+ const resumo=qtd?(qtd===1?'1 registro encontrado':qtd+' registros encontrados'):
+ r.pedidos?'Nenhuma cultura reconhecida nos documentos lidos.':r.estado==='sem-exames'?r.falhas?.length&&!r.listaVisivel?'Consulta incompleta.':r.listaVisivel?'Nenhuma cultura localizada na lista visível.':'Nenhum pedido encontrado.':r.estado==='pendente'?'Há pedido pendente sem identificação da cultura.':situacoes[r.estado]||'Não foi possível consultar as culturas.'
  return {itens:r.blocos,aviso:[r.filtro?'Filtro CULT ·':'',resumo,avisoHistorico(r)].filter(Boolean).join(' ')}
 })
 function anterior(s:LeitoState,id:string){
@@ -38,9 +38,10 @@ export function PortalCulturas(props:Props){
   requestAnimationFrame(()=>form.current?.scrollIntoView({block:'center'}))
  }
  async function salvar(a:AmostraPortal){
-  if(salvando||!a.tipo.trim()||!a.data||a.estado==='Conferir'||a.estado!=='Pendente'&&!a.detalhe.trim())return
+  if(salvando||!a.tipo.trim()||(!a.data&&!(a.amostraPendente&&a.estado==='Pendente'))||a.estado==='Conferir'||a.estado!=='Pendente'&&!a.detalhe.trim())return
   const pendente=a.estado==='Pendente'
-  const c:ColetaCulturaP6={id:a.id,on:true,data:a.data,hora:a.hora,amostra:a.amostra.trim(),material:a.material.trim(),coletaConfirmada:true,pendente,detalhe:a.detalhe.trim(),sensibilidade:a.sensibilidade.trim(),resultadoData:a.resultadoData}
+  const aguardando=pendente&&a.amostraPendente&&!a.data
+  const c:ColetaCulturaP6={id:a.id,on:true,data:a.data,hora:aguardando?'':a.hora,solicitacao:a.solicitacao,amostra:a.amostra.trim(),material:a.material.trim(),coletaConfirmada:!aguardando,pendente,detalhe:aguardando?'Amostra pendente':a.detalhe.trim(),sensibilidade:a.sensibilidade.trim(),resultadoData:a.resultadoData}
   const tipo=a.tipo.trim()
   gravar(true);avisar('Salvando…')
   update(st=>{
@@ -58,15 +59,18 @@ export function PortalCulturas(props:Props){
   if(ok)editar(undefined)
  }
  return <div className="min-w-0 space-y-2 text-xs">
-  <div className="flex flex-wrap items-center gap-2"><b>Culturas · até 10 pedidos de microbiologia</b>
+  <div className="flex flex-wrap items-center gap-2"><b>Culturas · pesquisa por procedimento</b>
    <button type="button" className="ml-auto rounded border px-2 py-1" disabled={ocupado||salvando} onClick={atualizar}>Atualizar</button>
   </div>
   <p role="status">{aviso}</p>
   {itens.map(a=>{
    const registro=anterior(s,a.id)
    if(registro&&(!registro.coleta.pendente||a.estado==='Pendente'))return null
+   const situacao=a.amostraPendente?'Amostra pendente':a.situacao||a.estado
+   const quando=a.data?a.data.split('-').reverse().join('/'):a.solicitacao?'Solicitada em '+a.solicitacao.split('-').reverse().join('/'):''
    return <details key={a.id} className="rounded border bg-background p-2">
-    <summary className="cursor-pointer font-semibold">{[a.tipo,a.material,a.amostra,a.data.split('-').reverse().join('/'),a.hora,a.estado].filter(Boolean).join(' · ')}</summary>
+    <summary className="cursor-pointer font-semibold">{[a.tipo,a.material,a.amostra,quando,a.hora,situacao].filter(Boolean).join(' · ')}</summary>
+    {a.situacao&&a.situacao!==situacao&&<p>{a.situacao}</p>}
     {a.resultadoData&&<div>Liberado em {a.resultadoData.split('-').reverse().join('/')}</div>}
     {a.detalhe&&<p className="py-1">{a.detalhe}</p>}
     {a.sensibilidade&&<div className="whitespace-pre-wrap break-words">{a.sensibilidade}</div>}
@@ -75,7 +79,9 @@ export function PortalCulturas(props:Props){
    </details>
   })}
   {edicao&&<div ref={form} className="space-y-2 rounded border bg-background p-2">
+   {edicao.amostraPendente&&<b>Amostra pendente. Deixe a coleta em branco enquanto aguarda a amostra.</b>}
    <div className="grid grid-cols-2 gap-2">
+    {(edicao.amostraPendente||edicao.solicitacao)&&<label>Solicitação<input className={campo} type="date" value={edicao.solicitacao||''} onChange={e=>alterar({solicitacao:e.target.value})}/></label>}
     <label>Cultura<select className={campo} value={edicao.tipo} onChange={e=>alterar({tipo:e.target.value})}><option value="">Confira o tipo</option>{CULTURAS.map(t=><option key={t}>{t}</option>)}</select></label>
     <label>Material / local<input className={campo} value={edicao.material} onChange={e=>alterar({material:e.target.value})}/></label>
     <label>Amostra<input className={campo} value={edicao.amostra} onChange={e=>alterar({amostra:e.target.value})}/></label>
@@ -88,7 +94,7 @@ export function PortalCulturas(props:Props){
    <label className="block">Antibiograma / sensibilidade<textarea rows={5} className={campo} value={edicao.sensibilidade} onChange={e=>alterar({sensibilidade:e.target.value})}/></label>
    <div className="flex justify-end gap-2">
     <button type="button" className="rounded border px-3" disabled={salvando} onClick={()=>editar(undefined)}>Cancelar</button>
-    <button type="button" className={botao} disabled={salvando||!edicao.tipo||!edicao.data||edicao.estado==='Conferir'||edicao.estado!=='Pendente'&&!edicao.detalhe.trim()||!!anterior(s,edicao.id)&&edicao.estado==='Pendente'} onClick={()=>void salvar(edicao)}>Salvar alterações</button>
+    <button type="button" className={botao} disabled={salvando||!edicao.tipo||(!edicao.data&&!(edicao.amostraPendente&&edicao.estado==='Pendente'))||edicao.estado==='Conferir'||edicao.estado!=='Pendente'&&!edicao.detalhe.trim()||!!anterior(s,edicao.id)&&edicao.estado==='Pendente'} onClick={()=>void salvar(edicao)}>Salvar alterações</button>
    </div>
   </div>}
   <p role="status">{mensagem}</p>

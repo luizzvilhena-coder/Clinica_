@@ -188,7 +188,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
             return <div key={tipo} className="p6-cultura-cartao space-y-1.5 rounded-md border border-border bg-background p-2">
               <strong className="text-sm">{tipo}</strong>
               {coletas.map((c,i)=><div key={c.id} className="p6-cultura-registro flex items-center gap-2 rounded border bg-card p-2 text-xs">
-                <div className="flex-1"><b>{coletas.length>1?`Registro ${i+1} · `:''}{dataBR(c.data)}{'hora' in c&&c.hora?' · '+c.hora:''}{'material' in c&&c.material?' · '+c.material:''}{'amostra' in c&&c.amostra?' · '+c.amostra:''}</b> · {c.pendente?'PENDENTE':<>{c.detalhe?.trim()||'Patógeno não informado'}{c.sensibilidade?.trim()?' · '+c.sensibilidade:''}</>}</div>
+                <div className="flex-1"><b>{coletas.length>1?`Registro ${i+1} · `:''}{c.data?dataBR(c.data):c.solicitacao?'Solicitada em '+dataBR(c.solicitacao):''}{'hora' in c&&c.hora?' · '+c.hora:''}{'material' in c&&c.material?' · '+c.material:''}{'amostra' in c&&c.amostra?' · '+c.amostra:''}</b> · {c.pendente?(c.detalhe==='Amostra pendente'&&!c.data?'AMOSTRA PENDENTE':'PENDENTE'):<>{c.detalhe?.trim()||'Patógeno não informado'}{c.sensibilidade?.trim()?' · '+c.sensibilidade:''}</>}</div>
                 <div className="p6-acoes-registro">
                 <button type="button" className="p6-acao-excluir rounded border border-red-500/40 px-2 py-1" onClick={()=>{
                   if(!window.confirm('Excluir somente este registro de '+tipo+'?'))return;

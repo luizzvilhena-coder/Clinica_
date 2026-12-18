@@ -3,7 +3,7 @@ import {normalizar,dataValida,type PacientePortal} from './portal-imagem'
 
 export type AmostraPortal={
  id:string;tipo:string;material:string;amostra:string;data:string;hora:string;resultadoData:string
- detalhe:string;sensibilidade:string;leitura:string;estado:'Pendente'|'Resultado disponível'|'Conferir'
+ situacao?:string;amostraPendente?:boolean;solicitacao?:string;detalhe:string;sensibilidade:string;leitura:string;estado:'Pendente'|'Resultado disponível'|'Conferir'
 }
 const chave=(s:string)=>createHash('sha256').update(s).digest('hex').slice(0,24)
 const dia=(s?:string)=>s?.replace(/[.-]/g,'/').split('/').reverse().join('-')||''
@@ -37,11 +37,10 @@ export class BuscaCulturas {
  filtrados=new Set<string>()
  filtro=false
  listaVisivel=false
- get completa(){return this.pedidos.size>=10}
- ler(grupos:string[][][],p:PacientePortal,hoje:string,cabecalho:string){
-  const pedido=normalizar(cabecalho).match(/\b(?:PEDIDO|ATENDIMENTO|REQUISICAO|PROTOCOLO|ORDEM DE SERVICO|OS)\s*[:#-]\s*([0-9][\d./-]{2,})/)?.[1]||''
-  const doc=chave(pedido+'|'+JSON.stringify(grupos))
-  if(this.completa||this.pedidos.has(doc))return
+ ler(grupos:string[][][],p:PacientePortal,hoje:string,cabecalho:string,lista?:{situacao:string;amostraPendente:boolean;solicitacao:string;pedido:string}){
+  const pedido=lista?.pedido||normalizar(cabecalho).match(/\b(?:PEDIDO|ATENDIMENTO|REQUISICAO|PROTOCOLO|ORDEM DE SERVICO|OS)\s*[:#-]\s*([0-9][\d./-]{2,})/)?.[1]||''
+  const doc=chave(pedido+'|'+(lista?.solicitacao||'')+'|'+JSON.stringify(grupos))
+  if(this.pedidos.has(doc))return
   this.pedidos.add(doc)
   const ocorrencias=new Map<string,number>()
   for(const g of grupos){
@@ -79,14 +78,14 @@ export class BuscaCulturas {
    const detalhe=resultado.filter(Boolean).join(' · ')
    const sensibilidade=sens.join('\n')
    const incerto=/PRELIMINAR|PARCIAL|PROVISORIO|CANCELAD[AO]|RECOLETA|AMOSTRA REJEITADA/.test(normalizar(texto))||tipo.includes('conferir')||tipo==='Antibiograma separado'
-   const estado=incerto?'Conferir':pendente.test(normalizar(texto))?'Pendente':resultadoData&&(detalhe||sensibilidade)?'Resultado disponível':'Conferir'
-   const base=[pedido,tipo,normalizar(titulo),data,hora,normalizar(material),normalizar(amostra)].join('|')
+   const estado=incerto?'Conferir':lista||pendente.test(normalizar(texto))?'Pendente':resultadoData&&(detalhe||sensibilidade)?'Resultado disponível':'Conferir'
+   const base=[pedido,tipo,normalizar(titulo),data||lista?.solicitacao||'',hora,normalizar(material),normalizar(amostra)].join('|')
    const ordem=(ocorrencias.get(base)||0)+1
    ocorrencias.set(base,ordem)
    const id='dgc-'+chave(base+'|'+ordem)
    const anterior=this.amostras.get(id)
    if(anterior&&anterior.leitura!==leitura){this.parcial=true;continue}
-   this.amostras.set(id,{id,tipo,material:material||(tipo==='Culturas diversas'?titulo:''),amostra:amostra||(ordem>1?'Registro '+ordem:''),data,hora,resultadoData,detalhe,sensibilidade,leitura,estado})
+   this.amostras.set(id,{id,tipo,situacao:lista?.situacao,amostraPendente:lista?.amostraPendente,solicitacao:lista?.solicitacao,material:material||(tipo==='Culturas diversas'?titulo:''),amostra:amostra||(ordem>1?'Registro '+ordem:''),data,hora,resultadoData,detalhe,sensibilidade,leitura,estado})
   }
  }
 }

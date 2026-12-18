@@ -53,6 +53,7 @@ export function textoCulturaCompactoP6(nome:string,registro:{material?:string;am
  const coleta=registro.coletaData||registro.data||'',solicitacao=registro.solicitacao||'',liberacao=registro.resultadoData||''
  const dataExibicao=coleta?dataBr(coleta):solicitacao?'(sol. '+dataBr(solicitacao)+')':liberacao?'(lib. '+dataBr(liberacao)+')':''
  const titulo=[nome,registro.material,registro.amostra,dataExibicao,registro.hora].filter(Boolean).join(' ')
+ if(registro.pendente&&!coleta&&registro.detalhe==='Amostra pendente')return {nome,dataExibicao,titulo,texto:'AMOSTRA PENDENTE',linha:titulo+': AMOSTRA PENDENTE'}
  if(registro.pendente)return {nome,dataExibicao,titulo,texto:'PENDENTE',linha:titulo+': PENDENTE'}
  const detalhe=String(registro.detalhe||'').trim().replace(/^resultado\s*:\s*/i,'')
  const sens=String(registro.sensibilidade||'').trim()
