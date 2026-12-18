@@ -5,7 +5,7 @@ import {separarLabGasoP6,temResultadosLabGasoP6,textoResumoLabGasoP6,type BlocoL
 
 // Uma seção do laudo não é uma nova coleta. A data e o horário só podem
 // completar trechos da mesma colagem quando há um único destino possível.
-function reunirColetas(blocos:BlocoLabGasoP6[]){
+export function reunirColetas(blocos:BlocoLabGasoP6[]){
  return agruparPaineisLabP6(blocos,'colagem').flatMap(partes=>{
   if(partes.length===1)return partes
   const date=partes.find(b=>b.date)?.date||''
@@ -22,13 +22,13 @@ function reunirColetas(blocos:BlocoLabGasoP6[]){
  })
 }
 
-// Horários diferentes permanecem separados até o usuário confirmar que
-// pertencem à mesma coleta. Nunca escolher um dos horários por conta própria.
+// Não apagar horários de coleta distintos para unir painéis.
 export function juntarColetaRevisadaP6(blocos:BlocoLabGasoP6[]){
  if(blocos.length<2||blocos.some(b=>b.gasometrias?.length||!temResultadosLabGasoP6(b)))return
  if(new Set(blocos.map(b=>b.date).filter(Boolean)).size!==1)return
  const horas=new Set(blocos.map(b=>b.horaColeta).filter(Boolean))
- const reunidos=reunirColetas(horas.size>1?blocos.map(b=>({...b,horaColeta:''})):blocos)
+ if(horas.size>1)return
+ const reunidos=reunirColetas(blocos)
  return reunidos.length===1?reunidos[0]:undefined
 }
 

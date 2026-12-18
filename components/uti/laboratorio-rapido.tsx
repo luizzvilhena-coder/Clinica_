@@ -1,9 +1,11 @@
 'use client'
-import {useState} from 'react'
+import {salvarLabGasoP6,labGasoSalvoP6} from '@/lib/laboratorio-gasometria-p6'
+import {useState,useRef} from 'react'
 import {parseLabText} from '@/lib/lab-history'
 import type {LeitoState} from '@/lib/uti'
 export function LaboratorioRapido({onSaved}:{onSaved:()=>void}){
  const [leito,setLeito]=useState(''),[texto,setTexto]=useState(''),[data,setData]=useState(()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}),[busy,setBusy]=useState(false),[msg,setMsg]=useState('')
+ const tentativa=useRef({chave:'',id:''})
  const salvar=async()=>{
   if(!leito||!data||!texto.trim()){setMsg('Selecione o leito, a data e informe os exames.');return}
   const values=parseLabText(texto)
@@ -15,12 +17,17 @@ export function LaboratorioRapido({onSaved}:{onSaved:()=>void}){
    const remote=await response.json()
    const old=remote.dados as LeitoState|null
    if(!old?.nomeCompleto?.trim())throw Error('Leito sem paciente identificado. Cadastre o paciente primeiro.')
-   const same=(old.labHistory||[]).find(x=>x.date===data)
-   if(!window.confirm('Salvar laboratório de '+data+' no leito '+leito+' — '+old.nomeCompleto+'?'+(same?' O registro dessa data será substituído.':'')))return
-   const history=[...(old.labHistory||[]).filter(x=>x.date!==data),{date:data,values,text:texto.trim()}].sort((a,b)=>a.date.localeCompare(b.date))
-   const payload={...old,outrosLaboratorios:texto.trim(),labHistory:history}
+   const chave=JSON.stringify([leito,remote.geracao,old.nomeCompleto,old.dataNascimento,data,texto.trim()])
+   if(!window.confirm('Salvar laboratório de '+data+' no leito '+leito+' — '+old.nomeCompleto+'?'))return
+   if(tentativa.current.chave!==chave)tentativa.current={chave,id:crypto.randomUUID()}
+   const bloco={id:tentativa.current.id,date:data,values,text:texto.trim()}
+   const payload=salvarLabGasoP6(old,[bloco])
    const result=await fetch('/api/leito',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({numero:Number(leito),dados:payload,savedAt:Number(remote.saved_at)||Date.now(),versao:Number(remote.versao)||0,geracao:Number(remote.geracao)})})
    if(!result.ok)throw Error('Não foi possível salvar. O leito pode ter sido alterado em outro dispositivo; confira antes de repetir.')
+   const leitura=await fetch('/api/leito?numero='+leito,{cache:'no-store'})
+   const confirmado=leitura.ok?(await leitura.json()).dados:null
+   if(!confirmado||confirmado.nomeCompleto!==old.nomeCompleto||confirmado.dataNascimento!==old.dataNascimento||!labGasoSalvoP6(confirmado,bloco))throw Error('O banco não confirmou a coleta. Tente novamente.')
+   tentativa.current={chave:'',id:''}
    setMsg('Laboratório salvo para '+old.nomeCompleto+' (leito '+leito+').')
    setTexto('');onSaved()
   }catch(e){setMsg(e instanceof Error?e.message:'Erro ao salvar laboratório.')}finally{setBusy(false)}

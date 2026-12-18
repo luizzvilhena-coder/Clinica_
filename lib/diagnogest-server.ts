@@ -3,14 +3,16 @@ import {createHash} from 'node:crypto'
 import type {Page,Frame} from 'playwright-core'
 import {normalizar,dataValida,type PacientePortal,type UnidadeImagem} from './portal-imagem'
 import {aguardarPainel,preencherEntrada,type AcessoPortal,type EtapaPortal} from './mobilemed-server'
-import {lerLaboratorioLocalP6} from './importacao-laboratorio-local-p6'
+import {lerLaboratorioLocalP6,reunirColetas} from './importacao-laboratorio-local-p6'
 import {textoResumoLabGasoP6,temResultadosLabGasoP6} from './laboratorio-gasometria-p6'
 
 export const urlDiagnogest='https://dgs.shiftcloud.com.br/shift/lis/diagnogest/elis/s01.iu.web.Login.cls'
 const origem=new URL(urlDiagnogest).origin
 const dataBR=(s:string)=>s.split('-').reverse().join('/')
 const normalNome=(n:string)=>normalizar(n).replace(/[\u200B-\u200D\uFEFF]/g,'').replace(/['’.-]/g,' ').replace(/\s+/g,' ').trim()
-export type RevisaoPortal={culturas?:BuscaCulturas;falhas:Set<string>}
+export type RevisaoPortal={culturas?:BuscaCulturas;falhas:Set<string>;conferidos?:ColetaPortal[];cnes?:UnidadeImagem}
+type ReferenciaPedido={codigoPedido:string;codigoAmostra:string;procedimento:string;solicitacao:string}
+
 function identidadeLaudo(cabecalho:string,p:PacientePortal){
  const cab=normalizar(cabecalho.replace(/\r?\n+/g,' | ')).replace(/\s*:\s*/g,':')
  const nomes=Array.from(cab.matchAll(/(?:^|[ |])(?:PACIENTE|NOME(?: DO PACIENTE)?):(?:\| )?(.+?)(?=\s*(?:\||$)|\s+(?:SEXO|IDADE|D\.? ?NASC(?:IMENTO)?\.?|DT\.? NASC\.?|NASCIMENTO|DATA (?:DE )?NASC(?:IMENTO)?\.?|D\.?N\.?|PRONTUARIO|REGISTRO|CONVENIO|ATENDIMENTO|MEDICO|DATA|CPF|PEDIDO|UNIDADE|SOLICITANTE|MATRICULA|CODIGO):)/g),m=>normalNome(m[1]))
@@ -74,9 +76,9 @@ export function lerLaudoShift(cabecalho:string,grupos:string[][][],p:PacientePor
   const titulo=linhas[0]?.[0]
   const campos=linhas.flat()
   const data=campos.join(' ').match(/\bcoleta[.:\s]*(\d\d\/\d\d\/\d{4})(?:\s*(?:[-–]|às)?\s*([01]\d|2[0-3])[:h]([0-5]\d))?/i)
-  const liberacao=campos.findIndex(t=>/^libera[cç][aã]o[.:\s]*$/i.test(t))
+  const liberacao=campos.join(' ').match(/\b(?:libera[cç][aã]o|liberad[oa] em)[.:\s-]*(\d\d\/\d\d\/\d{4})/i)
   if(campos.some(t=>/^(?:pendente|a liberar|em processamento|aguardando liberação)$/i.test(t))){pendentes++;continue}
-  if(!titulo||!data||liberacao<0||!/^\d\d\/\d\d\/\d{4}/.test(campos[liberacao+1]||'')){incompletos++;continue}
+  if(!titulo||!data||!liberacao){incompletos++;continue}
   const dia=data[1].split('/').reverse().join('-')
   if(!dataValida(dia)||dia>hoje||(p.admissaoHospital&&dia<p.admissaoHospital))continue
   const hora=data[2]?data[2]+':'+data[3]:''
@@ -101,10 +103,18 @@ export function lerLaudoShift(cabecalho:string,grupos:string[][][],p:PacientePor
   const leitura=[...c.originais].join('\n\n')
   leituras.push(leitura)
   if(!c.exames.size)return []
-  try{
-   return resumirDiagnogest('Paciente: '+nome+'\nNascimento: '+nasc+'\n'+[...c.exames].join('\n'),p,hoje,{date:chave.slice(0,10),horaColeta:chave.slice(11)})
-    .filter(b=>b.date===chave.slice(0,10)).map(b=>({...b,leitura}))
-  }catch{incompletos++;return []}
+  const paineis=[...c.exames].flatMap(exame=>{
+   try{
+    const itens=resumirDiagnogest('Paciente: '+nome+'\nNascimento: '+nasc+'\n'+exame,p,hoje,{date:chave.slice(0,10),horaColeta:chave.slice(11)})
+    if(!itens.length)incompletos++
+    return itens
+   }catch{incompletos++;return []}
+  })
+  return reunirColetas(paineis).map(b=>{
+   const text=textoResumoLabGasoP6(b,true)
+   const id='dg-'+createHash('sha256').update([b.date,b.horaColeta||'',text].join('|')).digest('hex').slice(0,24)
+   return {...b,id,text,leitura,rotulos:b.rotulos,pendencias:b.pendencias,horaColeta:b.horaColeta,gasometrias:b.gasometrias?.map((g,i)=>({...g,id:id+'-g'+i}))}
+  })
  })
  return {blocos,leitura:leituras.join('\n\n'),estado:blocos.length?'liberado':pendentes&&!incompletos?'pendente':'conferir',pendentes,incompletos}
 }
@@ -231,7 +241,7 @@ async function pedidosDaFicha(tela:Frame,p:PacientePortal,hoje:string,culturas=f
   const coleta=m.titulos.findIndex(t=>/coleta/i.test(t))
   const material=m.titulos.findIndex(t=>/material/i.test(t))
   const amostra=m.titulos.findIndex(t=>/amostra/i.test(t))
-  const referencia=m.titulos.findIndex(t=>/^(?:pedido|atendimento|protocolo|o\.?s\.?|requisição)$/i.test(t.trim()))
+  const referencia=m.titulos.findIndex(t=>/^(?:(?:n[º°o.]?|c[oó]digo)\s*(?:do\s+)?)?(?:pedido|atendimento|protocolo|o\.?s\.?|requisição)$/i.test(t.trim()))
   const solicitada=m.titulos.findIndex(t=>/solicitaç|data (?:do )?pedido|data (?:de )?entrada/i.test(t))
   const status=[...m.campos,...m.dicas].flatMap(c=>c.split(/\r?\n/)).filter(c=>/\b(?:pendentes?|aguardando|em processamento|em andamento|em incubação|a coletar|não coletad[ao]|aguarda coleta|a liberar)\b/i.test(c)&&!/\b(?:sem pendências?|não pendente|nenhuma pendência)\b/i.test(c))
   const amostraPendente=status.some(t=>/amostra\s*(?:[:–-]\s*)?pendente|coleta\s*pendente|aguard(?:a|ando)\s+(?:a\s+)?(?:coleta|amostra)|a coletar|não coletad[ao]/i.test(t))||/^(?:pendente|aguardando)$/i.test(m.campos[amostra]||'')
@@ -240,7 +250,8 @@ async function pedidosDaFicha(tela:Frame,p:PacientePortal,hoje:string,culturas=f
    [[procedimento],['Coleta',amostraPendente?'':m.campos[coleta]||''],['Material',m.campos[material]||''],['Amostra',/pendente|aguardando/i.test(m.campos[amostra]||'')?'':m.campos[amostra]||''],['Situação',detalheStatus]]:undefined
   const solicitacao=ordemPedido(m.campos[solicitada]||'').slice(0,10)
   const codigoPedido=m.campos[referencia]||''
-  opcoes.push({ordem,id:id+'#'+n,direto,pendencia,amostraPendente,detalheStatus,solicitacao,codigoPedido,procedimento,identificado,confirmado:nasc>=0&&nome>=0,alvo:direto?botao:indice<0?linha:linha.locator(':scope > td,:scope > [role=gridcell],:scope > [role=cell],:scope > .ui-grid-cell,:scope > .ag-cell').nth(indice)})
+  const codigoAmostra=/pendente|aguardando|não coletad/i.test(m.campos[amostra]||'')?'':m.campos[amostra]||''
+  opcoes.push({ordem,id:id+'#'+n,direto,pendencia,amostraPendente,detalheStatus,solicitacao,codigoPedido,codigoAmostra,procedimento,identificado,confirmado:nasc>=0&&nome>=0,alvo:direto?botao:indice<0?linha:linha.locator(':scope > td,:scope > [role=gridcell],:scope > [role=cell],:scope > .ui-grid-cell,:scope > .ag-cell').nth(indice)})
  }
  return opcoes.sort((a,b)=>b.ordem.localeCompare(a.ordem))
 }
@@ -261,23 +272,46 @@ async function lerPedidosDaFicha(tela:Frame,p:PacientePortal,hoje:string,etapa:E
    if(!item.pendencia||ignorar.has(item.id))continue
    visitados.add(item.id)
    if(!item.confirmado&&identidade){ctx.falhas.add(identidade);continue}
-   busca.ler([item.pendencia],p,hoje,'',{amostraPendente:item.amostraPendente,situacao:item.detalheStatus,solicitacao:item.solicitacao,pedido:item.codigoPedido})
+   busca.ler([item.pendencia],p,hoje,'',{amostraPendente:item.amostraPendente,situacao:item.detalheStatus,solicitacao:item.solicitacao,pedido:item.codigoPedido,codigoAmostra:item.codigoAmostra,procedimento:item.procedimento})
   }
  }
- for(let i=0;(busca||i<12)&&Date.now()<limite;i++){
+ const tentados=new Set<string>(),falharam=new Set<string>()
+ let errosLista=0
+ const restaurar=async()=>{
+  for(let i=0;i<2&&Date.now()<limite;i++){
+   if(!tela.url().startsWith(origem+'/'))return false
+   if(!await laudo.count()&&(await pedidosDaFicha(tela,p,hoje,!!busca)).length)return true
+   if(await voltar.count()===1)await voltar.click({timeout:1400}).catch(()=>{})
+   await tela.waitForTimeout(500)
+  }
+  return !await laudo.count()&&(await pedidosDaFicha(tela,p,hoje,!!busca)).length>0
+ }
+ for(let i=0;i<55&&Date.now()<limite;i++){
+  let alvo=''
   let nova:Page|undefined
   try{
-   if(!tela.url().startsWith(origem+'/'))break
+   if(!tela.url().startsWith(origem+'/')){ctx.falhas.add('lista');break}
+   if(ctx.cnes)await conferirUnidadeInformada(tela,ctx.cnes)
    const lista=await pedidosDaFicha(tela,p,hoje,!!busca)
-   const faltam=lista.filter(x=>!ignorar.has(x.id)&&!visitados.has(x.id)&&(!busca||!x.pendencia&&busca.filtrados.has(x.id)))
-   restantes=faltam.length
-   const pedido=faltam[0]
-   if(!pedido)break
-   if(!busca&&new Set(blocos.map(b=>b.date)).size>=5&&pedido.ordem.slice(0,10)<recentes(blocos).at(-1)!.date)break
+   const elegiveis=lista.filter(x=>!ignorar.has(x.id)&&(!busca||!x.pendencia&&busca.filtrados.has(x.id)))
+   const faltam=elegiveis.filter(x=>!visitados.has(x.id))
+   const pedido=faltam[0]||elegiveis.find(x=>falharam.has(x.id)&&!tentados.has(x.id))
+   if(!pedido){
+    if(!lista.length&&restantes&&errosLista++<2){await tela.waitForTimeout(550);continue}
+    if(restantes&&!lista.length)ctx.falhas.add('lista')
+    break
+   }
+   restantes=Math.max(0,faltam.length-1)
+   if(!busca&&new Set(blocos.map(b=>b.date)).size>=5&&pedido.ordem.slice(0,10)<recentes(blocos).at(-1)!.date&&!falharam.size){restantes=0;break}
    etapa('historico')
-   visitados.add(pedido.id)
-   restantes--
-   if(!await pedido.alvo.isEnabled()){pendentes++;if(ctx.culturas)ctx.falhas.add('bloqueado');continue}
+   alvo=pedido.id
+   if(visitados.has(alvo))tentados.add(alvo)
+   visitados.add(alvo)
+   if(!await pedido.alvo.isEnabled({timeout:1400})){
+    if(pedido.detalheStatus)pendentes++
+    else{ctx.falhas.add('bloqueado');incompletos++}
+    continue
+   }
    const anteriores=new Set(tela.page().context().pages())
    const antes=(await laudo.allInnerTexts()).join('\n')
    await pedido.alvo.click({timeout:2200})
@@ -303,37 +337,48 @@ async function lerPedidosDaFicha(tela:Frame,p:PacientePortal,hoje:string,etapa:E
     // A data da lista serve apenas para navegação. Cada laudo confirma de
     // novo o nome e o nascimento e fornece sua própria data de coleta.
     await documento.waitForTimeout(300)
-    const r=await lerDocumento(documento,p,hoje,ctx)
+    const r=await lerDocumento(documento,p,hoje,ctx,pedido)
     if(['nome','nascimento','cabecalho'].includes(r.estado)){ctx.falhas.add(r.estado);incompletos++}
-    else blocos.push(...r.blocos)
+    else{blocos.push(...r.blocos);falharam.delete(alvo)}
     pendentes+=r.pendentes||0
     incompletos+=r.incompletos||0
-   }else{ctx.falhas.add('abertura');incompletos++}
-   if(!nova&&(!await pedido.alvo.isVisible()||await laudo.count())){
-    if(await voltar.count()!==1){if(!await pedido.alvo.isVisible()){ctx.falhas.add('lista');break}}
-    else{
-     await voltar.click({timeout:2200})
-     await tela.locator('tr:visible,[role=row]:visible').filter({hasText:/\d\d[./-]\d\d[./-]\d{2}/}).first().waitFor({timeout:3500})
-    }
+   }else if(pedido.detalheStatus)pendentes++
+   else falharam.add(alvo)
+   if(!nova&&(!await pedido.alvo.isVisible()||await laudo.count())&&!await restaurar()){
+    ctx.falhas.add('lista');break
    }
-  }catch{ctx.falhas.add('abertura');incompletos++;break}
+  }catch(e){
+   if(e instanceof Error&&['origem','ambiguo','divergente'].includes(e.message))throw e
+   if(alvo)falharam.add(alvo)
+   else if(++errosLista>2){ctx.falhas.add('lista');break}
+   if(!nova&&!await restaurar().catch(()=>false)){ctx.falhas.add('lista');break}
+  }
   finally{if(nova)await nova.close().catch(()=>{})}
  }
- return {blocos:recentes(blocos),pendentes,incompletos,visitados:visitados.size,historicoParcial:!!incompletos||restantes>0&&(!!busca||new Set(blocos.map(b=>b.date)).size<5)}
+ if(falharam.size){ctx.falhas.add('abertura');incompletos+=falharam.size}
+ if(Date.now()>=limite)ctx.falhas.add('tempo')
+ return {blocos:recentes(blocos),pendentes,incompletos,visitados:visitados.size,historicoParcial:!!incompletos||restantes>0||Date.now()>=limite}
 }
 
-async function lerDocumento(tela:Frame,p:PacientePortal,hoje:string,ctx:RevisaoPortal):Promise<{estado:string;blocos:ColetaPortal[];pendentes?:number;incompletos?:number;leitura?:string}>{
+async function lerDocumento(tela:Frame,p:PacientePortal,hoje:string,ctx:RevisaoPortal,ref?:ReferenciaPedido){
+ if(ctx.cnes)await conferirUnidadeInformada(tela,ctx.cnes)
+ const r=await extrairDocumento(tela,p,hoje,ctx,ref)
+ if(r.blocos.length)ctx.conferidos=recentes([...(ctx.conferidos||[]),...r.blocos])
+ return r
+}
+async function extrairDocumento(tela:Frame,p:PacientePortal,hoje:string,ctx:RevisaoPortal,ref?:ReferenciaPedido):Promise<{estado:string;blocos:ColetaPortal[];pendentes?:number;incompletos?:number;leitura?:string}>{
  if(!tela.url().startsWith(origem+'/'))throw Error('origem')
  const laudo=tela.locator('.scrollHzProcedimento:visible')
  const texto=await tela.locator('body').innerText({timeout:1800})
+ const referencia=ref?{pedido:ref.codigoPedido,codigoAmostra:ref.codigoAmostra,procedimento:ref.procedimento,solicitacao:ref.solicitacao}:undefined
  if(!await laudo.count()){
+  const divergencia=identidadeLaudo(texto,p)
+  if(divergencia)return {estado:divergencia,blocos:[]}
   if(ctx.culturas&&texto.length<=100000){
-   const erro=identidadeLaudo(texto,p)
-   if(erro)return {estado:erro,blocos:[]}
    const grupos=texto.split(/\n(?=\s*(?:(?:HME|H?EMO)[ ._-]*0?[12]\b|EMO\b|CULT\b|ATB\b|HEMO(?:CULTURA)?\b|UROCULTURA|CULTURA\b|COPROCULTURA|ANTIBIOGRAMA|BACILOSCOPIA|[A-ZÀ-Ú ]+\s*\n(?:Material|Coleta)\s*:))/i)
     .filter(g=>/^\s*(?:(?:HME|H?EMO)[ ._-]*0?[12]\b|EMO\b|CULT\b|ATB\b|HEMO\b|HEMOCULTURA|UROCULTURA|CULTURA\b|COPROCULTURA|ANTIBIOGRAMA|BACILOSCOPIA)/i.test(g))
     .map(g=>g.trim().split('\n').map(l=>l.split('\t')))
-   if(grupos.length)ctx.culturas.ler(grupos,p,hoje,texto.slice(0,1200))
+   if(grupos.length)ctx.culturas.ler(grupos,p,hoje,texto.slice(0,1200),referencia)
    else ctx.culturas.parcial=true
    return {estado:'conferir',blocos:[]}
   }
@@ -346,7 +391,7 @@ async function lerDocumento(tela:Frame,p:PacientePortal,hoje:string,ctx:RevisaoP
  if(ctx.culturas){
   const erro=identidadeLaudo(cabecalho,p)
   if(erro)return {estado:erro,blocos:[]}
-  ctx.culturas.ler(grupos,p,hoje,cabecalho)
+  ctx.culturas.ler(grupos,p,hoje,cabecalho,referencia)
   return {estado:'conferir',blocos:[]}
  }
  return lerLaudoShift(cabecalho,grupos,p,hoje)
@@ -372,7 +417,7 @@ async function lerHistorico(tela:Frame,p:PacientePortal,hoje:string,etapa:EtapaP
    etapa('resumo')
    const r=await lerDocumento(tela,p,hoje,ctx)
    inicial??=r
-   if(['nome','nascimento','cabecalho'].includes(r.estado)){ctx.falhas.add(r.estado);if(!i)return r;historicoParcial=true;break}
+   if(['nome','nascimento','cabecalho'].includes(r.estado)){ctx.falhas.add(r.estado);historicoParcial=true;incompletos++}
    const antes=(await laudo.allInnerTexts()).join('\n')
    const repetido=vistos.has(antes)
    if(!repetido){
@@ -381,19 +426,20 @@ async function lerHistorico(tela:Frame,p:PacientePortal,hoje:string,etapa:EtapaP
     pendentes+=r.pendentes||0
     incompletos+=r.incompletos||0
    }
-   if(ctx.culturas||new Set(resultados.map(b=>b.date)).size>=5)break
+   if(ctx.culturas)break
    etapa('historico')
    const seletores=tela.locator('select:visible').filter({has:tela.locator('option').filter({hasText:/\d\d[./-]\d\d[./-]\d{2}/})})
    const opcoes=await seletores.count()===1?await seletores.evaluate((el:HTMLSelectElement)=>Array.from(el.options).map(o=>({i:o.index,t:o.text,atual:o.selected,desativada:o.disabled}))):[]
    for(const o of opcoes)if(o.atual)usados.add(o.i+'|'+o.t)
    const proxima=opcoes.map(o=>({...o,ordem:ordemPedido(o.t)})).filter(o=>!o.desativada&&!usados.has(o.i+'|'+o.t)&&o.ordem&&o.ordem.slice(0,10)<=hoje&&o.ordem.slice(0,10)!==p.dataNascimento).sort((a,b)=>b.ordem.localeCompare(a.ordem))[0]
+   if(new Set(resultados.map(b=>b.date)).size>=5&&proxima&&proxima.ordem.slice(0,10)<recentes(resultados).at(-1)!.date)break
    if(proxima){
     usados.add(proxima.i+'|'+proxima.t)
     await seletores.selectOption({index:proxima.i},{timeout:2000})
    }else if(!repetido&&await anterior.count()===1&&await anterior.isEnabled()){
     await anterior.click({timeout:2200})
    }else{
-    if(!repetido&&(opcoes.length>1||await anterior.count()===1&&!await anterior.isEnabled()))break
+    if(opcoes.length>1||await anterior.count()===1&&!await anterior.isEnabled()||await nenhumProcedimento(tela).isVisible())break
     const historico=botaoHistorico(tela)
     const datas=tela.locator('tr:visible,[role=row]:visible').filter({hasText:/\d\d[./-]\d\d[./-]\d{2}/})
     for(let k=0;k<2&&Date.now()<limite;k++){
@@ -407,8 +453,9 @@ async function lerHistorico(tela:Frame,p:PacientePortal,hoje:string,etapa:EtapaP
     resultados.push(...ficha.blocos)
     incompletos+=ficha.incompletos
     pendentes+=ficha.pendentes
-    if(!ficha.visitados&&vistos.size===1)ctx.falhas.add('lista')
-    historicoParcial=ficha.historicoParcial||!ficha.visitados&&vistos.size===1
+    const faltouLista=!ficha.visitados&&!await nenhumProcedimento(tela).isVisible()
+    if(faltouLista)ctx.falhas.add('lista')
+    historicoParcial||=ficha.historicoParcial||faltouLista
     break
    }
    const fim=Math.min(limite,Date.now()+4600)
@@ -418,7 +465,12 @@ async function lerHistorico(tela:Frame,p:PacientePortal,hoje:string,etapa:EtapaP
     if(atual&&atual!==antes&&(/coleta/i.test(atual)||ctx.culturas&&/pendente|em processamento|em andamento/i.test(atual))){await tela.waitForTimeout(300);break}
    }while(Date.now()<fim)
    if(Date.now()>=fim){ctx.falhas.add('troca');historicoParcial=true}
-  }catch(e){if(!inicial)throw e;ctx.falhas.add('abertura');historicoParcial=true;break}
+  }catch(e){
+   if(e instanceof Error&&['origem','ambiguo','divergente'].includes(e.message))throw e
+   ctx.falhas.add('abertura');historicoParcial=true
+   if(tela.isDetached()||!await laudo.count().catch(()=>0)&&!await anterior.isVisible().catch(()=>false))break
+   if(await anterior.count()===1&&await anterior.isEnabled())await anterior.click({timeout:1600}).catch(()=>{})
+  }
  }
  const blocos=recentes(resultados)
  if(Date.now()>=limite)ctx.falhas.add('tempo')
@@ -427,6 +479,7 @@ async function lerHistorico(tela:Frame,p:PacientePortal,hoje:string,etapa:EtapaP
  return {blocos,estado:'liberado',pendentes,incompletos,historicoParcial}
 }
 export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePortal,cnes:UnidadeImagem,etapa:EtapaPortal=()=>{},ctx:RevisaoPortal={falhas:new Set()}){
+ ctx.cnes=cnes
  etapa('site')
  await page.goto(urlDiagnogest,{waitUntil:'domcontentloaded',timeout:18000})
  etapa('entrada')
@@ -465,10 +518,13 @@ export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePort
  etapa('lista')
  const tabela=tela.locator('table:visible').filter({has:tela.locator('th').filter({hasText:/nasc|^\s*d\.?n\.?$/i})}).last()
  const vazio=tela.getByText('Nada encontrado',{exact:true}).first()
- await tabela.or(vazio).first().waitFor()
+ await tabela.or(vazio).first().waitFor({timeout:8000}).catch(()=>{})
  const linhas=tabela.locator('tr:visible').filter({has:tela.locator('td'),hasText:/\d\d[./-]\d\d[./-]\d{4}/})
  await linhas.first().or(vazio).first().waitFor({timeout:7000}).catch(()=>{})
- if(await vazio.isVisible()&&!await tabela.isVisible())return {blocos:[],estado:'sem-exames'}
+ if(!await linhas.count()){
+  if(await vazio.isVisible()&&!await tela.locator('[aria-busy=true]:visible,.loading:visible').count())return {blocos:[],estado:'sem-exames'}
+  ctx.falhas.add('lista');return {blocos:[],estado:'conferir',historicoParcial:true}
+ }
  const colunas=(await tabela.locator('th').allTextContents()).map(normalizar)
  const colunaNasc=colunas.findIndex(t=>/NASC|^D\.?N\.?$/.test(t))
  const exatos:import('playwright-core').Locator[]=[]
@@ -556,23 +612,30 @@ export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePort
   if(busca.filtro&&!busca.listaVisivel)ctx.falhas.add('retornoProcedimento')
   if(!busca.filtro&&filtrados.length)ctx.falhas.add('listaCultura')
   if(Date.now()>=limite)ctx.falhas.add('tempo')
-  return {blocos:[],estado:busca.pedidos.size?'liberado':'sem-exames',historicoParcial:parcialCulturas}
+  if(!busca.listaVisivel||filtrados.length&&!busca.amostras.size)parcialCulturas=true
+  return {blocos:[],estado:busca.amostras.size?'liberado':busca.filtro&&semRegistros&&!ctx.falhas.size?'sem-exames':'conferir',historicoParcial:parcialCulturas}
  }
  if(!(await pedidosDaFicha(tela,p,hoje)).length&&await historico.count()===1&&await historico.isEnabled()){
   await historico.click({timeout:2200}).catch(()=>{})
   await datas.first().waitFor({timeout:2400}).catch(()=>{})
  }
  const lista=await pedidosDaFicha(tela,p,hoje)
- if(lista.length>1||lista.length&&!await ultimo.isVisible()){
+ let pedidosPendentes=0
+ if(lista.length){
   const ficha=await lerPedidosDaFicha(tela,p,hoje,etapa,limite,ctx)
-  if(ficha.blocos.length)return {...ficha,estado:'liberado'}
+  encontrados.push(...ficha.blocos)
+  pedidosPendentes=ficha.pendentes
   parcial=ficha.historicoParcial
+  if(lista.length>1&&ficha.visitados>=lista.length&&!parcial&&!ctx.falhas.size&&(ficha.blocos.length||pedidosPendentes))return {...ficha,estado:ficha.blocos.length?'liberado':'pendente'}
  }
- const total=await ver.count()
+ const total=lista.length&&encontrados.length&&await ultimo.isVisible()?0:await ver.count()
  // Se houver uma ação para visualizar todos, abri-la antes do atalho de resultado único.
- for(let i=0;i<Math.min(total,12)&&Date.now()<limite;i++){
+ for(let i=0;i<Math.min(total,48)&&Date.now()<limite;i++){
   const acao=ver.nth(i)
-  if(!await acao.isVisible()||!await acao.isEnabled())continue
+  if(!await acao.isVisible()||!await acao.isEnabled()){
+   if(!lista[i]?.detalheStatus){ctx.falhas.add('bloqueado');parcial=true}
+   continue
+  }
   const popup=tela.page().waitForEvent('popup',{timeout:2000}).catch(()=>null)
   await acao.click({timeout:2400}).catch(()=>{})
   const nova=await popup
@@ -585,33 +648,55 @@ export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePort
     await corpo.getByText(/coleta/i).first().waitFor({timeout:2300}).catch(()=>{})
     if(await frame.locator('.scrollHzProcedimento:visible').count()){
      const r=nova&&total>1?await lerDocumento(frame,p,hoje,ctx):await lerHistorico(frame,p,hoje,etapa,limite,ctx)
-     if(total===1&&(r.blocos.length))return r
+     if(['nome','nascimento','cabecalho'].includes(r.estado)){ctx.falhas.add(r.estado);parcial=true}
+     if(r.incompletos){parcial=true;ctx.falhas.add('abertura')}
+     pedidosPendentes+=r.pendentes||0
      encontrados.push(...r.blocos)
      parcial||=!!('historicoParcial' in r&&r.historicoParcial)
      break
     }
     if(total===1&&(await pedidosDaFicha(frame,p,hoje)).length){
      const ficha=await lerPedidosDaFicha(frame,p,hoje,etapa,limite,ctx)
-     if(ficha.blocos.length)return {...ficha,estado:'liberado'}
+     encontrados.push(...ficha.blocos)
+     pedidosPendentes+=ficha.pendentes
      parcial||=ficha.historicoParcial
      break
     }
     const texto=await corpo.innerText({timeout:1500}).catch(()=>'')
     if(!texto||texto.length>100000||!/(?:liberado|liberação|assinado|liberad[oa] em)/i.test(texto))continue
+    const erro=identidadeLaudo(texto,p)
+    if(erro){ctx.falhas.add(erro);parcial=true;continue}
     const blocos=resumirDiagnogest(texto,p,hoje)
-    if(blocos.length){encontrados.push(...blocos);break}
+    if(blocos.length){encontrados.push(...blocos);ctx.conferidos=recentes(encontrados);break}
    }
-  }catch{parcial=true;break}
+  }catch(e){
+   if(e instanceof Error&&['origem','ambiguo','divergente'].includes(e.message))throw e
+   ctx.falhas.add('abertura');parcial=true
+  }
   finally{if(nova)await nova.close().catch(()=>{})}
-  if(!nova&&!await ver.first().isVisible())break
+  if(!nova&&!await ver.first().isVisible()&&i+1<total){
+   const voltar=tela.getByRole('button',{name:/^(?:voltar|fechar|retornar)$/i})
+   if(await voltar.count()===1)await voltar.click({timeout:1500}).catch(()=>{})
+   await ver.first().waitFor({timeout:2200}).catch(()=>{})
+   if(!await ver.first().isVisible()){ctx.falhas.add('lista');parcial=true;break}
+  }
  }
- if(!encontrados.length&&await ultimo.isVisible()&&await ultimo.isEnabled()){
+ if((!encontrados.length||lista.length<=1||parcial)&&Date.now()<limite&&await ultimo.isVisible()&&await ultimo.isEnabled()){
   etapa('resultado')
   await ultimo.click()
   await laudo.first().waitFor({state:'visible',timeout:8500}).catch(()=>{})
-  if(await laudo.count())return lerHistorico(tela,p,hoje,etapa,Math.max(limite,Date.now()+4500),ctx)
+  if(await laudo.count()){
+   const r=await lerHistorico(tela,p,hoje,etapa,limite,ctx)
+   const blocos=recentes([...encontrados,...r.blocos])
+   return {...r,blocos,estado:blocos.length?'liberado':r.estado,historicoParcial:parcial||r.historicoParcial}
+  }else ctx.falhas.add('abertura')
  }
  if(Date.now()>=limite)ctx.falhas.add('tempo')
  const blocos=recentes(encontrados)
- return {blocos,estado:blocos.length?'liberado':await pendente.first().isVisible()||await pedido.first().isVisible()?'pendente':'conferir',historicoParcial:parcial||Date.now()>=limite}
+ const aguardando=pedidosPendentes>0||await pendente.first().isVisible()
+ if(!blocos.length&&!aguardando&&!ctx.falhas.size){
+  if(await nenhumProcedimento(tela).isVisible()&&!await pedido.first().isVisible()&&!parcial&&!total&&!lista.length&&Date.now()<limite)return {blocos,estado:'sem-exames'}
+  ctx.falhas.add(lista.length||total?'abertura':'lista')
+ }
+ return {blocos,estado:blocos.length?'liberado':aguardando&&!ctx.falhas.size?'pendente':'conferir',pendentes:pedidosPendentes,historicoParcial:parcial||Date.now()>=limite}
 }

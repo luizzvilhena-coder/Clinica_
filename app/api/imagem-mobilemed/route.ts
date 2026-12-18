@@ -2,30 +2,28 @@ import {NextRequest,NextResponse} from 'next/server'
 import {comAutorRota,contextoAutorAtual} from '@/lib/contexto-profissional-server'
 import {supabaseServer} from '@/lib/supabase-server'
 import {setorSolicitado} from '@/lib/setor-api'
-import {identidadePortal,pacienteValido} from '@/lib/portal-imagem'
-import {falhaPortal,abrirPortal,lerMobilemed} from '@/lib/mobilemed-server'
+import {identidadePortal,pacienteValido,type Estudo} from '@/lib/portal-imagem'
+import {controleDeConsultas,falhaPortal,abrirPortal,lerMobilemed} from '@/lib/mobilemed-server'
 import {contaDoPortal} from '@/lib/sessao-portal-server'
 
 export const runtime='nodejs'
 export const preferredRegion='gru1'
 export const maxDuration=90
 const resposta=(body:object,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'private, no-store'}})
-const ocupados=new Map<string,number>()
+const reservar=controleDeConsultas()
 async function consultar(req:NextRequest){
  const autor=contextoAutorAtual()
  const setor=setorSolicitado(req)
  if(!setor||autor?.modo!=='profissional'||!autor.autor?.id||req.headers.get('origin')!==req.nextUrl.origin)return resposta({erro:'acesso'},403)
  if(!req.headers.get('content-type')?.includes('application/json')||Number(req.headers.get('content-length'))>5000)return resposta({erro:'dados'},400)
- const {numero,cnes,identidade}=await req.json().catch(()=>null)||{}
+ const {numero,cnes,identidade,aba}=await req.json().catch(()=>null)||{}
  if(!Number.isInteger(numero)||numero<1||numero>10||(cnes!=='2694778'&&cnes!=='2337339'))return resposta({erro:'dados'},400)
  if(!autor.administrador)return resposta({erro:'acesso'},403)
  const vinculo=cnes+':'+autor.autor.id
  const acesso=contaDoPortal('IMAGEM',cnes)
  if(!acesso)return resposta({erro:'configuracao'},503)
- const agora=Date.now()
- for(const [k,t] of ocupados)if(t<=agora)ocupados.delete(k)
- if(ocupados.has(vinculo))return resposta({erro:'ocupado'},429)
- ocupados.set(vinculo,agora+60000)
+ const vaga=reservar(vinculo,aba,req.signal)
+ if(!vaga)return resposta({erro:'ocupado'},429)
  let etapa='leito'
  const passo=(nome:string)=>{etapa=nome}
  try{
@@ -39,20 +37,23 @@ async function consultar(req:NextRequest){
   }
   const p=await paciente()
   if(!p)return resposta({erro:'leito'},409)
+  if(vaga.interrompida())return resposta({erro:'rede'},408)
   const {browser,page}=await abrirPortal('laudos.mobilemed.com.br',passo)
   const fechar=()=>{void browser.close().catch(()=>{})}
-  const timer=setTimeout(fechar,70000)
-  req.signal.addEventListener('abort',fechar,{once:true})
+  vaga.vincular(fechar)
+  if(vaga.interrompida())return resposta({erro:'rede'},408)
   try{
-   const resultado=await lerMobilemed(page,acesso,p,cnes,passo)
+   const estudos:Estudo[]=[]
+   const resultado=await lerMobilemed(page,acesso,p,cnes,passo,estudos).catch(e=>{
+    if(!estudos.length||e instanceof Error&&['origem','unidade','divergente','ambiguo'].includes(e.message))throw e
+    return {estudos,validouUnidade:true,parcial:true}
+   })
    if(!await paciente())return resposta({erro:'leito'},409)
    return resposta(resultado)
   }finally{
-   clearTimeout(timer)
-   req.signal.removeEventListener('abort',fechar)
-   await browser.close().catch(()=>{})
+   vaga.encerrar()
   }
  }catch(erro){return resposta(falhaPortal(erro,etapa),502)}
- finally{ocupados.delete(vinculo)}
+ finally{vaga.encerrar()}
 }
 export const POST=comAutorRota(consultar)

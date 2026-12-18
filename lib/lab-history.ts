@@ -100,7 +100,7 @@ type PainelLab = HorariosLaboratorioP6 & { id?:string; date:string; values:LabVa
 export type LabSnapshot = PainelLab & { partesColeta?:PainelLab[] }
 
 export type LabImportBlock = HorariosLaboratorioP6 & { id:string; date:string; text:string; values:LabValues }
-export const compararColetasLabP6=(a:{date:string;horaColeta?:string},b:{date:string;horaColeta?:string})=>a.date.localeCompare(b.date)||(a.horaColeta&&b.horaColeta?a.horaColeta.localeCompare(b.horaColeta):0)
+export const compararColetasLabP6=(a:{date:string;horaColeta?:string},b:{date:string;horaColeta?:string})=>a.date.localeCompare(b.date)||(a.horaColeta||'').localeCompare(b.horaColeta||'')
 
 // Um horário ausente só pode acompanhar um único horário de coleta da data.
 // Na colagem, uma página sem data pode herdar a data única do laudo. No histórico, nunca.
@@ -343,12 +343,13 @@ export function separarLaboratoriosPorData(text:string,ano=new Date().getFullYea
     return [{inicio,fim:m.index+m[0].length,date:valida?d.toISOString().slice(0,10):''}]
   })
   const adicionar=(date:string,text:string,values:LabValues)=>{
+    const horaColeta=text.match(/(?:\bcoleta\s*[.:_-]*\s*|^\s*)\d{1,2}[/.\-]\d{1,2}[/.\-]\d{4}[ \t,(-]*(?:[àa]s[ \t]*)?([01]?\d|2[0-3])[:h]([0-5]\d)\b/i)?.slice(1).map(v=>v.padStart(2,'0')).join(':')
     if(!text.trim()||(soColetas&&!Object.keys(values).some(k=>incluirExtras||k!=='outrosExames')))return
-    const anterior=soColetas&&date?blocos.find(b=>b.date===date&&!Object.keys(values).some(k=>k in b.values)):undefined
+    const anterior=soColetas&&date?blocos.find(b=>b.date===date&&b.horaColeta===horaColeta&&!Object.keys(values).some(k=>k in b.values)):undefined
     if(anterior){
       anterior.text+='\n\n'+text.trim()
       anterior.values={...anterior.values,...values}
-    }else blocos.push({id:crypto.randomUUID(),date,text:text.trim(),values})
+    }else blocos.push({id:crypto.randomUUID(),date,horaColeta,text:text.trim(),values})
   }
   const coletas=[...raw.matchAll(/\b(?:data\s+d[ae]\s+)?coleta\s*[.:_-]*\s*(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})/gi)].flatMap(m=>{
     const d=new Date(Date.UTC(Number(m[3]),Number(m[2])-1,Number(m[1])))

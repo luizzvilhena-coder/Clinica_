@@ -22,6 +22,13 @@ export async function GET(req:NextRequest){
   if(req.nextUrl.searchParams.has('documentoProfissional')){const propriaSessao=await sessaoProfissional(req);if(!propriaSessao?.perfil)return resposta({error:'Sessão profissional necessária.'},401);return resposta({cpf:propriaSessao.perfil.cpf||''})}
   if(req.nextUrl.searchParams.has('config'))return resposta({individualObrigatorio:loginIndividualObrigatorio()})
   const s=await contextoSessao(req)
+  // Não chamar refreshSession pela segunda vez com o mesmo cookie em uma consulta.
+  if(req.headers.get('x-eclinic-consulta')==='1'){
+   if(!s)return resposta({ok:false},401)
+   const r=resposta({ok:true,modo:s.contexto.modo,administrador:s.contexto.administrador===true,autor:s.contexto.autor?.id})
+   if(s.sessao)gravarSessao(r,s.sessao)
+   return r
+  }
   if(s){const r=resposta({ok:true,modo:s.contexto.modo,administrador:s.contexto.administrador===true,perfil:s.contexto.autor,profissional:s.contexto.autor?.nomeProfissional||s.contexto.nomeLegado||''});if(s.sessao)gravarSessao(r,s.sessao);return r}
   const parcial=await sessaoProfissional(req)
   if(parcial){

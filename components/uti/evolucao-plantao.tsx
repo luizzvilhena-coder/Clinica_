@@ -1,5 +1,5 @@
 'use client'
-import {linhasHistoricoLabP6} from '@/lib/laboratorio-gasometria-p6'
+import {linhasHistoricoLabP6,coletasUltimoDiaP6,resultadosEmLinhaLabP6} from '@/lib/laboratorio-gasometria-p6'
 import {sedoanalgesiaInativaP6,viaUrinariaEvolucaoP6,diureseSvdEvolucaoP6,sondaDigestivaP6,infusoesDvaControleP6,linhasDispositivosEvolucaoP6,medidaControleP6,textoHemodialiseControlesP6} from '@/lib/controles-dispositivos-p6'
 import {linhasEliminacoesP6} from '@/lib/funcoes-eliminacoes-p6'
 import {escalaNeurologica} from '@/lib/escala-neurologica'
@@ -200,14 +200,16 @@ export function evolutionText(s: LeitoState, dataPlantao: string, setor='UTI') {
   else nutrition.push('EVACUAÇÕES NÃO REGISTRADAS')
   }
   sections.push(nutrition.filter(Boolean).join(', '))
-  // Usa uma única coleta. Os campos estruturados confirmados são a fonte
-  // principal; o texto de importação não deve reintroduzir resultados antigos.
+  const coletas=coletasUltimoDiaP6(s.labHistory||[])
+  if(coletas.length){
+    sections.push('AO LABORATÓRIO: '+coletas.map(c=>[c.date.split('-').reverse().join('/'),c.horaColeta,resultadosEmLinhaLabP6(c,s)].filter(Boolean).join(' ')).join(' • '))
+  }else{
   const ultimo=linhasHistoricoLabP6(s.labHistory||[])[0]?.item
   const textoMaisRecente=(texto:string)=>{
     if(!texto.trim())return ''
     const blocos=separarLaboratoriosPorData(texto,Number(dataPlantao.slice(0,4))||new Date().getFullYear())
     const datados=blocos.filter(bloco=>bloco.date).sort((a,b)=>b.date.localeCompare(a.date))
-    return datados[0]?.text||texto
+    return datados.filter(b=>b.date===datados[0]?.date).map(b=>b.text).join(' • ')||texto
   }
   const valores=ultimo?.values
   const temValores=valores&&Object.entries(valores).some(([key,value])=>key==='outrosExames'?Array.isArray(value)&&value.length>0:typeof value==='string'&&value.trim())
@@ -270,7 +272,7 @@ export function evolutionText(s: LeitoState, dataPlantao: string, setor='UTI') {
   if(labs.length)sections.push('AO LABORATÓRIO: '+labs.join(', '))
   else if(source&&unrecognized.length===0)sections.push('AO LABORATÓRIO, SEM ALTERAÇÕES SIGNIFICATIVAS')
   if(unrecognized.length)sections.push('EXAMES SEM INTERPRETAÇÃO AUTOMÁTICA: '+[...new Set(unrecognized)].join('; ').toUpperCase())
-  // Normal measurements are intentionally omitted from the narrative.
+  }
 
   const inicio=concordancia(sections.slice(0,posicaoDispositivos).join('. ').replace('VASOATIVAS. AOS CONTROLES:','VASOATIVAS, AOS CONTROLES:'),s.sexo)
   const fim=concordancia(sections.slice(posicaoDispositivos).join('. '),s.sexo)

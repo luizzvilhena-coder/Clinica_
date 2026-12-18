@@ -178,6 +178,11 @@ export function linhasHistoricoLabP6(historico:LabSnapshot[]){
   .sort((a,b)=>compararColetasLabP6(b.item,a.item))
 }
 
+export function coletasUltimoDiaP6(historico:LabSnapshot[]){
+ const linhas=linhasHistoricoLabP6(historico.filter(item=>item?.date))
+ return linhas.filter(({item})=>item.date===linhas[0]?.item.date).map(({item})=>item)
+}
+
 export function excluirLinhaLabP6(historico:LabSnapshot[],origens:LabSnapshot[]){
  // Se outra edição mudou algum dos painéis durante a confirmação, preservar a coleta.
  const indices=new Set<number>()
@@ -224,5 +229,5 @@ export function salvarLabGasoP6(s:LeitoState,blocos:BlocoLabGasoP6[]){
 export function labGasoSalvoP6(s:LeitoState,b:BlocoLabGasoP6){
  const lab=s.labHistory?.find(x=>paineisDe(x).some(p=>p.id===b.id))
  const origem=lab&&paineisDe(lab).find(p=>p.id===b.id)
- return (!Object.keys(b.values).length||!!lab&&!!origem&&lab.date===b.date&&origem.date===b.date&&(origem.horaColeta||'')===(b.horaColeta||'')&&(!b.horaColeta||lab.horaColeta===b.horaColeta)&&Object.entries(b.values).every(([k,v])=>k==='outrosExames'?(b.values.outrosExames||[]).every(e=>lab.values.outrosExames?.some(x=>x.nome===e.nome&&x.valor===e.valor)):lab.values[k as keyof typeof lab.values]===v))&&(b.gasometrias||[]).every((g,i)=>s.gasometriasP6?.some(x=>x.id===(g.id||b.id+':gaso:'+i)&&x.data===b.date&&(x.horaColeta||'')===(b.horaColeta||'')&&x.tipo===g.tipo&&JSON.stringify(x.valores)===JSON.stringify(g.valores)&&JSON.stringify(x.complementares)===JSON.stringify(g.complementares)))
+ return (!Object.keys(b.values).length||!!lab&&!!origem&&lab.date===b.date&&origem.date===b.date&&(origem.horaColeta||'')===(b.horaColeta||'')&&(!b.horaColeta||lab.horaColeta===b.horaColeta)&&Object.entries(b.values).every(([k,v])=>k==='outrosExames'?(b.values.outrosExames||[]).every(e=>origem.values.outrosExames?.some(x=>x.nome===e.nome&&x.valor===e.valor)):origem.values[k as keyof typeof origem.values]===v))&&(b.gasometrias||[]).every((g,i)=>s.gasometriasP6?.some(x=>x.id===(g.id||b.id+':gaso:'+i)&&x.data===b.date&&(x.horaColeta||'')===(b.horaColeta||'')&&x.tipo===g.tipo&&JSON.stringify(x.valores)===JSON.stringify(g.valores)&&JSON.stringify(x.complementares)===JSON.stringify(g.complementares)))
 }

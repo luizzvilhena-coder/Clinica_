@@ -1,5 +1,5 @@
 'use client'
-import {linhasHistoricoLabP6,resultadosEmLinhaLabP6} from '@/lib/laboratorio-gasometria-p6'
+import {coletasUltimoDiaP6,resultadosEmLinhaLabP6} from '@/lib/laboratorio-gasometria-p6'
 import {doseSedo,CALCULOS_SEDO} from '@/lib/preparos-infusao'
 import { nomeSetorP6, rotaSetor, rotuloLeitoP6 } from '@/lib/setores-p6'
 import { pendenciasVisiveisP6 } from './pendencias-alertas-p6'
@@ -50,11 +50,8 @@ function labComSetas(texto:string,s:LeitoState){
 }
 
 const linhaLab=(s:LeitoState,_hoje:string)=>{
- const coleta=linhasHistoricoLabP6(s.labHistory||[]).find(({item})=>item.date)?.item
- if(coleta){
-  const resultados=resultadosEmLinhaLabP6(coleta,s)
-  return resultados?dataExt(coleta.date)+(coleta.horaColeta?' · '+coleta.horaColeta:'')+' — '+resultados:''
- }
+ const coletas=coletasUltimoDiaP6(s.labHistory||[])
+ if(coletas.length)return coletas.map(c=>[dataExt(c.date),c.horaColeta,resultadosEmLinhaLabP6(c,s)].filter(Boolean).join(' · ')).join('\n')
  return (s.outrosLaboratorios||'').trim()
 }
 const linhasImagem=(s:LeitoState):string[]=>{

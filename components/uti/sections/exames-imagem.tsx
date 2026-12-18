@@ -1,4 +1,4 @@
-import {compactarLaudo,identidadePortal,jaAdicionado,type Estudo} from '@/lib/portal-imagem'
+import {compactarLaudo,normalizar,identidadePortal,jaAdicionado,type Estudo} from '@/lib/portal-imagem'
 import {PortalImagem} from '../portal-imagem'
 import {useEffect,useRef,useState} from 'react'
 import {InclusaoRegistroP6} from '../inclusao-registro-p6'
@@ -25,6 +25,10 @@ export function ExamesImagem({s,update,confirmarSalvamento,hoje,hospital,numero,
  const [contraste,setContraste]=useState(false)
  const [tipo,setTipo]=useState<Modalidade|''>('')
  const [data,setData]=useState('')
+ const [hora,setHora]=useState('')
+ const [salvando,gravar]=useState(false)
+ const tentativa=useRef('')
+ const contexto=useRef('')
  const [laudo,setLaudo]=useState('')
  const [outro,setOutro]=useState('')
  const [editId,setEditId]=useState<string|null>(null)
@@ -33,61 +37,79 @@ export function ExamesImagem({s,update,confirmarSalvamento,hoje,hospital,numero,
  const [aviso,setAviso]=useState('')
  const formulario=useRef<HTMLDivElement>(null)
  const identidade=identidadePortal(s)
+ const chave=JSON.stringify([setor,numero,hospital,identidade])
+ contexto.current=chave
  const temRegiao=tipo in REGIOES
  const local=regiao==='Outro local'?regiaoLivre.trim():regiao.trim()
  const podeSalvar=!!tipo&&!!laudo.trim()&&(tipo==='Outro'?!!outro.trim():!temRegiao||!!local)
- const limpar=()=>{setPar(undefined);setOrigem(null);setEditId(null);setTipo('');setRegiao('');setRegiaoLivre('');setLado('');setContraste(false);setData('');setLaudo('');setOutro('');setAberto(false)}
+ const limpar=()=>{tentativa.current='';setHora('');gravar(false);setPar(undefined);setOrigem(null);setEditId(null);setTipo('');setRegiao('');setRegiaoLivre('');setLado('');setContraste(false);setData('');setLaudo('');setOutro('');setAberto(false)}
  useEffect(()=>{limpar();setAviso('')},[identidade,numero,setor,hospital])
  const editorRef=useFecharEdicaoAoRecolherP6(()=>{
-   limpar()
+   if(!tentativa.current)limpar()
  })
  const editar=(item:NonNullable<typeof s.examesImagem>[number])=>{
-  setPar(undefined);setOrigem(null);setAviso('');setEditId(item.id);setAberto(true);setData(item.data||'');setLaudo(compactarLaudo(item.laudo||''));setOutro('')
+  if(salvando)return
+  tentativa.current='';setHora(item.hora||'');setPar(undefined);setOrigem(null);setAviso('');setEditId(item.id);setAberto(true);setData(item.data||'');setLaudo(compactarLaudo(item.laudo||''));setOutro('')
   const contrastado=/\s*(?:·\s*)?com contraste$/i.test(item.tipo)
-  const nome=item.tipo.replace(/\s*(?:·\s*)?(?:com contraste|sem contraste|contraste não informado|conferir contraste)$/i,'').trim().replace(/^(?:Raio[s]?[ -]?X|RX|Radiografia)\s+(?:(?:de|do|da)\s+)?/i,'RX DE ').replace(/^(?:TC|CT|Tomografia(?: computadorizada)?)\s+(?:(?:de|do|da)\s+)?/i,'TC DE ').replace(/^(?:RM|Ressonância magnética)\s+(?:(?:de|do|da)\s+)?/i,'RM DE ').replace(/^(?:USG|Ultrassonografia)\s+(?:(?:de|do|da)\s+)?/i,'USG DE ')
+  const nome=item.tipo.replace(/\s*(?:·\s*)?(?:com contraste|sem contraste|contraste não informado|conferir contraste)$/i,'').trim().replace(/^(?:Raio[s]?[ -]?X|RX|DX|CR|XR|Radiografia)\s+(?:(?:de|do|da)\s+)?/i,'RX DE ').replace(/^(?:TC|CT|Tomografia(?: computadorizada)?)\s+(?:(?:de|do|da)\s+)?/i,'TC DE ').replace(/^(?:RM|MR|RNM|MRI|Resson[aâ]ncia magn[eé]tica)\s+(?:(?:de|do|da)\s+)?/i,'RM DE ').replace(/^(?:USG|US|Ultrassom|Ultrassonografia)\s+(?:(?:de|do|da)\s+)?/i,'USG DE ')
   setContraste(contrastado)
   const modalidade=(['TC','RX','USG','RM','Doppler venoso'] as const).find(t=>nome.toLocaleUpperCase('pt-BR').startsWith(t.toLocaleUpperCase('pt-BR')+' DE ')||(t==='TC'&&/^Angio-TC\b/i.test(nome))||(t==='RM'&&/^Angio-RM\b/i.test(nome)))
   if(modalidade){
    setTipo(modalidade)
    const trecho=/^Angio-(?:TC|RM)\b/i.test(nome)?nome:nome.slice((modalidade+' DE ').length)
-   const side=trecho.match(/\s+\((direito|esquerdo|bilateral)\)$/i)
-   const lugar=side?trecho.slice(0,-side[0].length):modalidade==='RX'?trecho.replace(/\s+\((?:AP|PA)\)$/i,''):trecho
-   const encontrado=REGIOES[modalidade].find(x=>x.toLocaleLowerCase('pt-BR')===lugar.toLocaleLowerCase('pt-BR'))
-   setRegiao(encontrado||'Outro local');setRegiaoLivre(encontrado?'':lugar);setLado(side?side[1].toLocaleLowerCase('pt-BR'):'')
+   const area=trecho.replace(/\s+\(?(?:AP|PA)\)?$/i,'').trim()
+   const side=area.match(/(?:\s+|\s*[-–]\s*)\(?(direit[oa]|esquerd[oa]|bilateral|dir\.?|esq\.?|D|E)\)?$/i)
+   const lugar=(side?area.slice(0,-side[0].length):area).trim()
+   const encontrado=REGIOES[modalidade].find(x=>normalizar(x)===normalizar(lugar))
+   setRegiao(encontrado||'Outro local');setRegiaoLivre(encontrado?'':lugar)
+   setLado(!side?'':/^d/i.test(side[1])?'direito':/^e/i.test(side[1])?'esquerdo':'bilateral')
   }else if(TIPOS.includes(nome as Modalidade)&&nome!=='Outro'){
    setTipo(nome as Modalidade);setRegiao('');setRegiaoLivre('');setLado('')
   }else{setTipo('Outro');setOutro(item.tipo);setRegiao('');setRegiaoLivre('');setLado('');setContraste(false)}
  }
  const revisar=(e:Estudo,texto:string,segundo?:Estudo)=>{
+  if(salvando||contexto.current!==chave)return
   if(aberto&&laudo.trim()&&!window.confirm('Descartar a edição em andamento e abrir este exame?'))return
   editar({...e,laudo:texto})
   setEditId(null);setOrigem(e);setPar(segundo)
   requestAnimationFrame(()=>formulario.current?.scrollIntoView({block:'center'}))
  }
- const salvar=()=>{
+ const salvar=async()=>{
+  if(salvando||contexto.current!==chave)return
   const anterior=origem?.tipo||(editId?.startsWith('mm-')?s.examesImagem?.find(e=>e.id===editId)?.tipo:'')
   const sufixo=anterior?.match(/ · (?:sem contraste|conferir contraste)$/i)?.[0]||''
   const projecao=tipo==='RX'&&local==='Tórax'?anterior?.match(/ \((?:AP|PA)\)$/i)?.[0]||'':''
-  const nome=tipo==='Outro'?outro.trim():temRegiao?`${/^Angio-(?:TC|RM)\b/i.test(local)?local:`${tipo} DE ${local}`}${projecao}${lado&&LATERAIS.test(local)?` (${lado})`:''}${(tipo==='TC'||tipo==='RM')?(contraste?' · com contraste':sufixo):''}`:tipo
+  const nome=tipo==='Outro'?outro.trim():temRegiao?`${/^Angio-(?:TC|RM)\b/i.test(local)?local:`${tipo} DE ${local}`}${projecao}${lado&&(LATERAIS.test(local)||!!origem||!!editId)?` (${lado})`:''}${(tipo==='TC'||tipo==='RM')?(contraste?' · com contraste':sufixo):''}`:tipo
   const texto=compactarLaudo(laudo)
   if(!podeSalvar||!texto||!nome.trim())return
-  const id=origem?.id||editId||crypto.randomUUID()
-  const duplicado=(st:typeof s)=>!!(origem&&jaAdicionado(st.examesImagem,origem)||par&&jaAdicionado(st.examesImagem,par))
-  if(duplicado(s)){setAviso('Este exame já está registrado.');return}
-  const novos=[{id,tipo:nome,data,hora:origem?.hora,laudo:texto,solicitado:false}]
+  const id=origem?.id||editId||tentativa.current||crypto.randomUUID()
+  const repetindo=tentativa.current===id
+  const novos=[{id,tipo:nome,data,hora,laudo:texto,solicitado:false}]
   if(par)novos.push({id:par.id,tipo:par.tipo,data,hora:par.hora,laudo:texto,solicitado:false})
-  update(st=>identidadePortal(st)!==identidade||duplicado(st)?st:({
-   ...st,
-   examesImagem:editId
-    ?(st.examesImagem||[]).map(item=>item.id===editId?{...item,tipo:nome,data,laudo:texto}:item)
-    :[...(st.examesImagem||[]),...novos],
-   p6Pendencias:(st.p6Pendencias||[]).map(item=>novos.some(n=>item.id==='imagem:'+n.id)?{...item,status:'Concluída'}:item)
-  }))
-  if(origem){
-   setAviso('Salvando…')
-   void confirmarSalvamento?.(st=>identidadePortal(st)===identidade&&novos.every(n=>st.examesImagem?.some(x=>x.id===n.id&&x.data===data&&x.tipo===n.tipo&&x.laudo===texto))).then(ok=>setAviso(ok?(par?'Os dois exames foram adicionados.':'Exame adicionado.'):'Gravação ainda não confirmada.')).catch(()=>setAviso('Gravação ainda não confirmada.'))
-  }
-  limpar()
+  const duplicado=(st:typeof s)=>!repetindo&&!!(origem&&jaAdicionado(st.examesImagem,origem)||par&&jaAdicionado(st.examesImagem,par))
+  if(duplicado(s)){setAviso('Este exame já está registrado.');return}
+  tentativa.current=id
+  gravar(true);setAviso('Salvando…')
+  let ok=false
+  try{
+   update(st=>{
+    if(identidadePortal(st)!==identidade||duplicado(st))return st
+    const examesImagem=[...(st.examesImagem||[])]
+    for(const n of novos){
+     const i=examesImagem.findIndex(x=>x.id===n.id)
+     if(i<0){if(editId)return st;examesImagem.push(n)}
+     else if(editId||repetindo)examesImagem[i]={...examesImagem[i],...n}
+     else return st
+    }
+    return {...st,examesImagem,p6Pendencias:(st.p6Pendencias||[]).map(item=>novos.some(n=>item.id==='imagem:'+n.id)?{...item,status:'Concluída'}:item)}
+   })
+   ok=!!await confirmarSalvamento?.(st=>identidadePortal(st)===identidade&&novos.every(n=>st.examesImagem?.some(x=>
+    x.id===n.id&&x.data===n.data&&x.tipo===n.tipo&&x.laudo===n.laudo&&(x.hora||'')===(n.hora||''))))
+  }catch{ok=false}
+  if(contexto.current!==chave||tentativa.current!==id)return
+  gravar(false)
+  if(!ok){setAviso('O banco não confirmou a gravação. A edição foi mantida para tentar novamente.');return}
+  limpar();setAviso(par?'Os dois exames foram salvos.':'Exame salvo.')
  }
  const exames=imagensPorDataP6(s).filter(x=>!!x.laudo?.trim())
  const excluir=()=>{
@@ -97,6 +119,8 @@ export function ExamesImagem({s,update,confirmarSalvamento,hoje,hospital,numero,
   limpar()
  }
  const adicionar=()=>{
+  if(salvando)return
+  tentativa.current='';setHora('')
   if(origem)limpar()
   if(editId){setEditId(null);setData('');setLaudo('');setOutro('');setRegiao('');setRegiaoLivre('');setLado('');setContraste(false)}
   setAberto(true)
@@ -117,8 +141,9 @@ export function ExamesImagem({s,update,confirmarSalvamento,hoje,hospital,numero,
     <button type="button" className="ml-2 rounded border px-2 py-1" onClick={()=>setPar(undefined)}>Remover segundo exame</button></div>}
    <div className="p6-imagem-dados-linha grid min-w-0 grid-cols-3 items-end gap-3">
     <label className="min-w-0 text-xs font-semibold">Data<input aria-label="Data do exame" type="date" value={data} onChange={e=>setData(e.target.value)} className="mt-1 w-full min-w-0 rounded border bg-background p-2"/></label>
+    <label className="min-w-0 text-xs font-semibold">Hora<input aria-label="Hora do exame" type="time" value={hora} onChange={e=>setHora(e.target.value)} className="mt-1 w-full min-w-0 rounded border bg-background p-2"/></label>
     {temRegiao&&<label className="min-w-0 text-xs font-semibold">Localização<select aria-label="Localização do exame" value={regiao} onChange={e=>{setRegiao(e.target.value);setLado('')}} className="mt-1 w-full min-w-0 rounded border bg-background p-2"><option value="">Selecione a localização</option>{REGIOES[tipo as keyof typeof REGIOES].map(x=><option key={x}>{x}</option>)}<option>Outro local</option></select></label>}
-    {temRegiao&&regiao&&LATERAIS.test(local)&&<label className="min-w-0 text-xs font-semibold">Lado<select aria-label="Lado do exame" value={lado} onChange={e=>setLado(e.target.value)} className="mt-1 w-full min-w-0 rounded border bg-background p-2"><option value="">Não especificado</option><option value="direito">Direito</option><option value="esquerdo">Esquerdo</option><option value="bilateral">Bilateral</option></select></label>}
+    {temRegiao&&regiao&&(LATERAIS.test(local)||!!lado)&&<label className="min-w-0 text-xs font-semibold">Lado<select aria-label="Lado do exame" value={lado} onChange={e=>setLado(e.target.value)} className="mt-1 w-full min-w-0 rounded border bg-background p-2"><option value="">Não especificado</option><option value="direito">Direito</option><option value="esquerdo">Esquerdo</option><option value="bilateral">Bilateral</option></select></label>}
    </div>
    {temRegiao&&regiao==='Outro local'&&<label className="block text-xs font-semibold">Escreva a localização<input aria-label="Outra localização" value={regiaoLivre} onChange={e=>setRegiaoLivre(e.target.value)} className="mt-1 w-full rounded border bg-background p-2" placeholder="Ex.: região não listada"/></label>}
    {(tipo==='TC'||tipo==='RM')&&<label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={contraste} onChange={e=>setContraste(e.target.checked)}/> Com contraste</label>}
@@ -127,7 +152,7 @@ export function ExamesImagem({s,update,confirmarSalvamento,hoje,hospital,numero,
    <div className="p6-acoes-registro">
     {origem&&<button type="button" className="rounded border px-3 py-2 text-sm" onClick={limpar}>Cancelar</button>}
     {editId&&<button type="button" className="p6-acao-excluir rounded border border-red-500/50 px-3 py-2 text-sm text-red-700" onClick={excluir}>Excluir</button>}
-    <button type="button" disabled={!podeSalvar||!!origem&&!data} className="rounded bg-primary px-3 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50" onClick={salvar}>{par?'Salvar alterações nos dois':editId||origem?'Salvar alterações':'Salvar exame'}</button></div>
+    <button type="button" disabled={salvando||!podeSalvar||!!origem&&!data} className="rounded bg-primary px-3 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50" onClick={salvar}>{salvando?'Salvando…':par?'Salvar alterações nos dois':editId||origem?'Salvar alterações':'Salvar exame'}</button></div>
   </div>}
   {!exames.length&&<p className="text-sm text-muted-foreground">Nenhum exame com laudo salvo.</p>}
  </div>

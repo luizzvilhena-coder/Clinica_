@@ -53,7 +53,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
   const [mostrarHistorico,setMostrarHistorico] = useState(true)
   const [salvando,setSalvando]=useState(false)
   const [lendo,setLendo]=useState(false)
-  const identidade=identidadeCondutas(numero||0,setor,s),contexto=useRef(identidade),requisicao=useRef(0),leitura=useRef<AbortController|null>(null)
+  const identidade=JSON.stringify([hospital,identidadeCondutas(numero||0,setor,s)]),contexto=useRef(identidade),requisicao=useRef(0),leitura=useRef<AbortController|null>(null)
   contexto.current=identidade
   useEffect(()=>{requisicao.current++;leitura.current?.abort();setLendo(false);setBlocosImportados([]);return()=>{requisicao.current++;leitura.current?.abort()}},[identidade])
   const [aviso,setAviso]=useState('')
@@ -80,8 +80,9 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
   const outrasEmUso=(s.outrasCulturas||[]).filter(item=>item.texto.trim()).map(item=>item.texto.trim())
   const confirmar=async(confere:(dados:LeitoState)=>boolean,mensagem:string)=>{
     setSalvando(true);setAviso('SALVANDO NO BANCO...')
-    const salvo=await confirmarSalvamento?.(confere)
-    setSalvando(false)
+    let salvo=false
+    try{salvo=Boolean(await confirmarSalvamento?.(confere))}catch{salvo=false}finally{setSalvando(false)}
+    if(contexto.current!==identidade)return false
     setAviso(salvo?mensagem:'AINDA NÃO SALVO NO BANCO. CONFIRA A CONEXÃO E TENTE NOVAMENTE.')
     return salvo
   }
@@ -119,7 +120,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
     if(salvando)return
     if(!datasLabGasoValidasP6(bloco)){setAviso('Confira a data da coleta.');return}
     if(!temResultadosLabGasoP6(bloco)){setAviso('Nenhum resultado reconhecido. Confira o texto.');return}
-    update(p=>salvarLabGasoP6(p,[bloco]))
+    update(p=>contexto.current===identidade&&identidadeCondutas(numero||0,setor,p)===identidadeCondutas(numero||0,setor,s)?salvarLabGasoP6(p,[bloco]):p)
     try{
       const ok=await confirmar(dados=>labGasoSalvoP6(dados,bloco),'COLETA DE '+bloco.date.split('-').reverse().join('/')+' SALVA NO BANCO')
       if(ok){setBlocosImportados(v=>v.filter(x=>x.id!==bloco.id));if(blocosImportados.length===1&&!bloco.id.startsWith('dg-'))set({outrosLaboratorios:''})}
@@ -128,7 +129,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
   const salvarTodosBlocos=async()=>{
     if(salvando||!blocosImportados.length)return
     if(blocosImportados.some(b=>!datasLabGasoValidasP6(b)||!temResultadosLabGasoP6(b))){setAviso('Confira as datas e os resultados antes de salvar.');return}
-    update(p=>salvarLabGasoP6(p,blocosImportados))
+    update(p=>contexto.current===identidade&&identidadeCondutas(numero||0,setor,p)===identidadeCondutas(numero||0,setor,s)?salvarLabGasoP6(p,blocosImportados):p)
     try{const ok=await confirmar(dados=>blocosImportados.every(b=>labGasoSalvoP6(dados,b)),'COLETAS SALVAS NO BANCO');if(ok){setBlocosImportados([]);set({outrosLaboratorios:''})}}catch{setSalvando(false);setAviso('Falha ao confirmar no banco. A revisão foi preservada.')}
   }
   const resumirLaboratorio=()=>void separarImportacao()
@@ -188,7 +189,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
             return <div key={tipo} className="p6-cultura-cartao space-y-1.5 rounded-md border border-border bg-background p-2">
               <strong className="text-sm">{tipo}</strong>
               {coletas.map((c,i)=><div key={c.id} className="p6-cultura-registro flex items-center gap-2 rounded border bg-card p-2 text-xs">
-                <div className="flex-1"><b>{coletas.length>1?`Registro ${i+1} · `:''}{c.data?dataBR(c.data):c.solicitacao?'Solicitada em '+dataBR(c.solicitacao):''}{'hora' in c&&c.hora?' · '+c.hora:''}{'material' in c&&c.material?' · '+c.material:''}{'amostra' in c&&c.amostra?' · '+c.amostra:''}</b> · {c.pendente?(c.detalhe==='Amostra pendente'&&!c.data?'AMOSTRA PENDENTE':'PENDENTE'):<>{c.detalhe?.trim()||'Patógeno não informado'}{c.sensibilidade?.trim()?' · '+c.sensibilidade:''}</>}</div>
+                <div className="flex-1"><b>{coletas.length>1?`Registro ${i+1} · `:''}{c.data?dataBR(c.data):c.solicitacao?'Solicitada em '+dataBR(c.solicitacao):''}{'hora' in c&&c.hora?' · '+c.hora:''}{'material' in c&&c.material?' · '+c.material:''}{'amostra' in c&&c.amostra?' · '+c.amostra:''}</b> · {c.pendente?(c.detalhe==='Amostra pendente'&&!c.data?'AMOSTRA PENDENTE':'RESULTADO PENDENTE'):<>{c.detalhe?.trim()||'Patógeno não informado'}{c.sensibilidade?.trim()?' · '+c.sensibilidade:''}</>}</div>
                 <div className="p6-acoes-registro">
                 <button type="button" className="p6-acao-excluir rounded border border-red-500/40 px-2 py-1" onClick={()=>{
                   if(!window.confirm('Excluir somente este registro de '+tipo+'?'))return;

@@ -14,10 +14,11 @@ export function perfilDaLinha(r:Record<string,unknown>):PerfilProfissional{retur
 // Compartilhar apenas a renovação em curso do mesmo cookie. Um leito
 // não deve invalidar a renovação iniciada por outro na mesma sessão.
 const renovacoes=new Map<string,Promise<Session|null>>()
-async function renovarAcesso(db:ReturnType<typeof clienteAutenticacao>,token:string){
+async function renovarAcesso(token:string){
  const emCurso=renovacoes.get(token)
  if(emCurso)return emCurso
- const tarefa=db.auth.refreshSession({refresh_token:token}).then(({data,error})=>{
+ // O cliente da renovação muda de sessão. Manter isolada a consulta do perfil.
+ const tarefa=clienteAutenticacao().auth.refreshSession({refresh_token:token}).then(({data,error})=>{
   if(error&&(!error.status||error.status>=500||error.status===429))throw Error('Serviço de sessão indisponível')
   return error?null:data.session
  })
@@ -28,7 +29,7 @@ function pertoDoVencimento(token:string){
  // Consultado apenas após getUser validar o acesso. A data serve só para agendamento.
  try{
   const parte=token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')
-  const exp=Number(JSON.parse(atob(parte)).exp)
+  const exp=Number(JSON.parse(atob(parte.padEnd(Math.ceil(parte.length/4)*4,'='))).exp)
   return Number.isFinite(exp)&&exp*1000-Date.now()<240000
  }catch{return false}
 }
@@ -39,7 +40,7 @@ export async function sessaoProfissional(req:NextRequest){
  let usuario=atual?.data.user||null,sessao:Session|null=null
  const antecipar=req.nextUrl.pathname==='/api/auth'&&req.headers.get('x-eclinic-consulta')==='1'&&!!acesso&&pertoDoVencimento(acesso)
  if(renovacao&&(!usuario||antecipar)){
-  const nova=await renovarAcesso(db,renovacao)
+  const nova=await renovarAcesso(renovacao)
   if(nova&&(!usuario||nova.user.id===usuario.id)){
    sessao=nova
    usuario=nova.user

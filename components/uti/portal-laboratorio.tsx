@@ -4,7 +4,7 @@ import {criarConsulta,type LeitoPortal} from './consulta-portais'
 export const situacoes:Record<string,string>={
  'sem-exames':'',
  pendente:'Resultado pendente',
- conferir:'Não foi possível conferir o resultado. Use a leitura manual abaixo.',
+ conferir:'A leitura do resultado não foi concluída.',
  nomeCadastro:'A busca não encontrou o nome completo na lista do laboratório.',
  nascimentoCadastro:'Cadastro localizado, mas a data de nascimento não confere.',
  nome:'O nome no cabeçalho do laudo não confere com o do leito.',
@@ -33,7 +33,7 @@ const motivos:Record<string,string>={
 
  listaCultura:'Filtro CULT indisponível. Busca feita pelos códigos visíveis na ficha.',
  codigos:'Não foi possível reabrir a lista de códigos após o filtro CULT.',
- lista:'O portal não mostrou a lista de pedidos anteriores.',abertura:'Não foi possível abrir um dos pedidos.',
+ lista:'A lista de pedidos anteriores não carregou.',abertura:'Não foi possível abrir um dos pedidos.',
  bloqueado:'Há pedido sem acesso ao resultado.',troca:'O portal não mudou para o pedido anterior.',
  tempo:'Terminou o tempo de consulta dos pedidos anteriores.'
 }
@@ -44,9 +44,9 @@ export function avisoHistorico(r:any){
 }
 const useLab=criarConsulta<Coleta>('/api/lab-diagnogest',r=>({itens:r.blocos,leitura:r.leitura,aviso:[r.leitura&&r.estado==='conferir'?'Resumo automático indisponível. Abra a leitura original.':situacoes[r.estado]??'Consulta incompleta.',r.estado==='liberado'&&r.pendentes?'Há exames pendentes.':'',r.incompletos?'Alguns exames precisam de conferência.':'',avisoHistorico(r)].filter(Boolean).join(' ')}))
 export function AvisoLab(props:LeitoPortal){
- const {itens,aviso}=useLab(props)
+ const {itens,aviso,incompleta}=useLab(props)
  const novo=itens.some(b=>!repetida(props.s,b))
- if(!novo&&aviso!==situacoes.pendente)return null
+ if(!novo&&!incompleta&&aviso!==situacoes.pendente)return null
  return <span className="text-xs font-bold text-primary">Laboratório · {aviso}</span>
 }
 export function PortalLaboratorio(props:LeitoPortal&{onAdicionar:(b:BlocoLabGasoP6)=>void;ocupadoEditor:boolean}){
@@ -55,11 +55,11 @@ export function PortalLaboratorio(props:LeitoPortal&{onAdicionar:(b:BlocoLabGaso
  if(!props.numero||!props.setor||!cnes)return null
  const novos=itens.filter(b=>!repetida(s,b))
  const nota=aviso?.replace(/^Resultado disponível[ ]*/,'')
- if(!pronto||ocupado||(!leitura&&!novos.length&&!nota))return null
+ if(!pronto||ocupado&&!novos.length||(!leitura&&!novos.length&&!nota))return null
  return <div key={chave} className="space-y-2 text-xs">
   {nota&&<div className="flex flex-wrap items-center justify-between gap-1">
    <strong role="status">{nota}</strong>
-   {nota!==situacoes.pendente&&<button type="button" className="ml-auto min-h-8 rounded border px-2" disabled={ocupadoEditor} onClick={atualizar}>Tentar novamente</button>}
+   {nota!==situacoes.pendente&&<button type="button" className="ml-auto min-h-8 rounded border px-2" disabled={ocupadoEditor||ocupado} onClick={atualizar}>Tentar novamente</button>}
   </div>}
   {leitura&&<details className="border-t pt-1"><summary className="cursor-pointer py-2 font-semibold text-primary">Ver leitura original do laboratório</summary>
    <div className="whitespace-pre-wrap break-words rounded bg-background p-2">{leitura}</div>

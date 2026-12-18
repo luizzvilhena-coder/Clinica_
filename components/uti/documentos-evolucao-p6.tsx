@@ -153,7 +153,7 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  add('EXAME FÍSICO:',...linhasExame)
 
  const labsSalvos=linhasHistoricoLabP6(s.labHistory||[])
- const labsRecentes=opcoes.todosLabs?labsSalvos:labsSalvos.slice(0,2)
+ const labsRecentes=opcoes.todosLabs?labsSalvos:labsSalvos.filter(({item})=>item.date===labsSalvos[0]?.item.date)
  const labs=labsRecentes.flatMap(({item})=>{
   const texto=resultadosEmLinhaLabP6(item,s)
   const quando=fmtDate(item.date)+(item.horaColeta?' · '+item.horaColeta:'')

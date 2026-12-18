@@ -22,9 +22,12 @@ export function pacienteValido(s:PacientePortal){
 export function compactarLaudo(texto:string){
  return texto.replace(/[\u200B\uFEFF]/g,'').split(/\r\n?|\n|\u2028|\u2029/).map(l=>l.replace(/\s+/g,' ').trim()).filter(Boolean).join('\n')
 }
+export function laudoProvisorio(texto:string){
+ return /\b(?:PRE[ -]?LAUDO|PRELIMINAR|RASCUNHO|NAO (?:ASSINAD[OA]|LIBERAD[OA]|FINALIZAD[OA])|AGUARDANDO (?:A )?(?:ASSINATURA|LIBERACAO|REVISAO)|(?:LAUDO|DOCUMENTO|RESULTADO) PROVISORIO|EM ELABORACAO|PENDENTE DE ASSINATURA|SEM ASSINATURA)\b/.test(normalizar(texto))
+}
 export function extrairConclusao(documento:string){
  const texto=documento.replace(/\r/g,'').replace(/\u00a0/g,' ').trim()
- if(/(?:pré[- ]?laudo|rascunho|não assinado|aguardando assinatura|laudo provisório)/i.test(texto))return ''
+ if(laudoProvisorio(texto))return ''
  const marcadores=Array.from(texto.matchAll(/(?:^|\n)[ \t]*(?:conclus[aã]o(?: diagn[oó]stica)?|impress[aã]o(?: diagn[oó]stica| radiol[oó]gica)?|opini[aã]o|hip[oó]tese diagn[oó]stica)[ \t]*(?:[:\-–]|\n)/gi))
  if(marcadores.length!==1)return ''
  const m=marcadores[0]
@@ -32,20 +35,25 @@ export function extrairConclusao(documento:string){
  return conteudo.length>=3&&conteudo.length<=6000?compactarLaudo(conteudo):''
 }
 export function textoParaAdicionar(e:Estudo){
- if(e.estado==='pendente'||e.motivo||!e.leitura&&!e.conclusao)return ''
+ if(e.estado!=='liberado'||e.motivo||!e.leitura&&!e.conclusao)return ''
  const original=compactarLaudo(e.leitura||'')
- if(/pré[- ]?laudo|rascunho|não assinado|aguardando assinatura|laudo provisório/i.test(original))return ''
+ if(laudoProvisorio(original)||laudoProvisorio(e.conclusao||''))return ''
  if(e.estado==='liberado'&&e.conclusao)return compactarLaudo(e.conclusao)
  const linhas=original.split('\n')
  const inicio=linhas.findIndex(l=>/^(?:achados|análise|descrição|relatório|laudo|técnica)(?:\s*[:–-]|$)/i.test(l))
  const corpo=linhas.slice(Math.max(inicio,0)).filter(l=>! /^(?:paciente|nome(?: do paciente)?|data de nascimento|nascimento|d\.?n\.?|idade|sexo|registro|convênio|prontuário|solicitante|cpf|data (?:do exame|de emissão)|unidade|atendimento)\s*:/i.test(l))
  const fim=corpo.findIndex(l=>/^(?:assina(?:tura|do)|médico responsável|dr[a]?\.|crm\b|responsável técnico|data de (?:assinatura|liberação)|emitido em|impresso em)/i.test(l))
  const texto=corpo.slice(0,fim<0?undefined:fim).filter(l=>! /^(?:laudo|relatório|fechar|imprimir|voltar|cancelar|baixar pdf)\s*:?$/i.test(l)).join('\n')
- return texto.length>=3?texto:''
+ return texto.length>=3&&!/^(?:laudo (?:final|assinado|liberado)|carregando\.{0,3}|aguarde\.{0,3}|indisponível|sem laudo|nenhum laudo disponível)$/i.test(texto)?compactarLaudo(texto):''
 }
 export function jaAdicionado(exames:LeitoState['examesImagem'],e:Estudo){
  const texto=textoParaAdicionar(e)
- return exames?.some(x=>x.id===e.id||(!x.id.startsWith('mm-')&&x.data===e.data&&(!x.hora||x.hora===e.hora)&&normalizar(x.tipo)===normalizar(e.tipo)&&!!texto&&normalizar(x.laudo||'')===normalizar(texto)))
+ return exames?.some(x=>{
+  if(e.id.startsWith('mm-p-'))return x.id===e.id
+  if(!x.hora||!e.hora||x.hora!==e.hora||x.data!==e.data||!texto)return false
+  if(x.id===e.id&&e.id.startsWith('mm-r-'))return true
+  return x.id===e.id&&normalizar(x.tipo)===normalizar(e.tipo)&&normalizar(x.laudo||'')===normalizar(texto)
+ })
 }
 export function incorporarEstudos(st:LeitoState,identidade:string,estudos:Estudo[]){
  if(identidadePortal(st)!==identidade)return st

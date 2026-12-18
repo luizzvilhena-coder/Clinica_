@@ -4,7 +4,7 @@ import {criarConsulta,type LeitoPortal} from './consulta-portais'
 type Props=LeitoPortal&{onAdicionar:(e:Estudo,laudo:string,par?:Estudo)=>void}
 const useImagem=criarConsulta<Estudo>('/api/imagem-mobilemed',r=>({
  itens:r.estudos,
- aviso:!r.validouUnidade?'Não foi possível conferir a unidade no Mobilemed.':
+ aviso:r.listaIncompleta?'A lista de exames de imagem não carregou.':!r.validouUnidade?'Não foi possível conferir a unidade no Mobilemed.':
  r.parcial?'Consulta parcial. Alguns laudos precisam de conferência.':
  r.estudos.length?'':
  r.homonimo?'Nascimento divergente. Nenhum laudo importado.':''
@@ -13,11 +13,11 @@ function registrado(s:Props['s'],e:Estudo){
  return jaAdicionado(s.examesImagem,e)
 }
 export function AvisoImagem(props:LeitoPortal){
- const {itens}=useImagem(props)
+ const {itens,aviso,incompleta}=useImagem(props)
  const novos=itens.filter(x=>!registrado(props.s,x))
  const liberados=novos.filter(x=>x.estado==='liberado').length
  const pendentes=novos.filter(x=>x.estado==='pendente').length
- if(!novos.length)return null
+ if(!novos.length)return incompleta?<span className="text-xs font-bold text-primary">Imagem · {aviso}</span>:null
  return <span className="text-xs font-bold text-primary">Imagem · {[
   liberados?liberados===1?'Laudo liberado':liberados+' laudos liberados':'',
   pendentes?pendentes===1?'Laudo pendente':pendentes+' laudos pendentes':'',
@@ -30,11 +30,11 @@ export function PortalImagem(props:Props){
  const {chave,cnes,pronto,itens,ocupado,atualizar,aviso}=useImagem(props)
  if(!props.numero||!props.setor||!cnes)return null
  const novos=itens.filter(e=>!registrado(s,e))
- if(!pronto||ocupado||(!novos.length&&!aviso))return null
+ if(!pronto||ocupado&&!novos.length||(!novos.length&&!aviso))return null
  return <div key={chave} className="min-w-0 space-y-1 text-xs">
   {aviso&&<div className="flex flex-wrap items-center justify-between gap-1">
    <span role="status">{aviso}</span>
-   <button type="button" className="ml-auto min-h-8 rounded border px-2" onClick={atualizar}>Tentar novamente</button>
+   <button type="button" className="ml-auto min-h-8 rounded border px-2" disabled={ocupado} onClick={atualizar}>Tentar novamente</button>
   </div>}
   {novos.map(e=>{
    const rotulo=e.data.split('-').reverse().join('/')+' '+e.hora+' · '+e.tipo+(e.referencia?' · '+e.referencia:'')

@@ -532,14 +532,13 @@ function lerTextoNormalizado(texto: string, ano: number, linhaOriginal?:(inicio:
 
 export function mesclarLaboratorioDatado(historico: LabSnapshot[], data: string, texto: string) {
   const blocos=separarLaboratoriosPorData(texto,Number(data.slice(0,4)))
-  const bloco=blocos.find(b=>b.date===data)||(blocos.length===1?blocos[0]:undefined)
-  const values=bloco?.values||parseLabText(texto)
-  if(!Object.keys(values).length)return historico
-  const anterior=historico.find(x=>x.date===data)
-  const textoFinal=anterior?.text?.includes(texto)?anterior.text:[anterior?.text,texto].filter(Boolean).join('\n')
-  const extras=[...(anterior?.values.outrosExames||[]),...(values.outrosExames||[])]
-  const outrosExames=[...new Map(extras.map(x=>[norm(x.nome),x])).values()]
-  return [...historico.filter(x=>x.date!==data),{date:data,text:textoFinal,values:{...anterior?.values,...values,...(outrosExames.length?{outrosExames}:{})}}].sort((a,b)=>a.date.localeCompare(b.date))
+  const candidatos=blocos.length?blocos.filter(b=>!b.date||b.date===data):[{date:data,text:texto,values:parseLabText(texto),horaColeta:''}]
+  const novos:LabSnapshot[]=[]
+  for(const b of candidatos){
+    if(!Object.keys(b.values).length||[...historico,...novos].some(x=>x.date===data&&(x.horaColeta||'')===(b.horaColeta||'')&&x.text===b.text))continue
+    novos.push({...b,date:data})
+  }
+  return novos.length?[...historico,...novos].sort((a,b)=>a.date.localeCompare(b.date)):historico
 }
 
 
