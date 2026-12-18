@@ -26,7 +26,7 @@ const causas:Record<string,string>={
  endereco:'endereço inválido',modulo:'módulo ausente',biblioteca:'biblioteca ausente',arquivo:'arquivo ausente',
  versao:'versão incompatível',permissao:'permissão negada',fechado:'o navegador encerrou a sessão',
  script:'erro de script',unidade:'o hospital não pôde ser confirmado',origem:'endereço do portal diferente do esperado',
- campo:'o campo não manteve o valor preenchido',conta:'formato da conta inválido',recusado:'o portal recusou o login',
+ tipo:'o portal não exibiu um campo seguro de senha',campo:'o campo não manteve o valor preenchido',conta:'formato da conta inválido',recusado:'o portal recusou o login',
  verificacao:'o portal solicitou verificação adicional',erro:'falha não identificada nesta etapa'
 }
 const mensagens:Record<string,string>={

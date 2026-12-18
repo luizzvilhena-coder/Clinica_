@@ -39,7 +39,7 @@ export type EtapaPortal=(codigo:string)=>void
 export function falhaPortal(erro:unknown,etapa:string){
  // Nunca transmitir mensagens do navegador, pois podem conter dados da ficha.
  const texto=erro instanceof Error?erro.message:''
- const classe=['campo','conta','origem','unidade','recusado','verificacao'].includes(texto)?texto:
+ const classe=['campo','tipo','conta','origem','unidade','recusado','verificacao'].includes(texto)?texto:
   /strict mode violation/i.test(texto)?'multiplo':
   /execution context was destroyed|navigation interrupted|frame was detached/i.test(texto)?'navegacao':
   /invalid url/i.test(texto)?'endereco':
@@ -139,26 +139,25 @@ async function lerJanela(page:Page,alvo:ReturnType<Page['locator']>,p:PacientePo
   }
  }
 }
-// Os formulários normalizam o identificador ao perder foco. A senha é sempre literal.
+// Identificadores e senhas podem ser formatados ou mascarados pelo portal.
+// O avanço da tela e a unidade autenticada validam o login. Não reler credenciais.
 export async function preencherEntrada(campo:import('playwright-core').Locator,valor:string,tipo:'usuario'|'senha'|'nome'='usuario'){
- const pagina=campo.page()
- const confere=(lido:string)=>tipo==='senha'?lido===valor:
-  tipo==='nome'?normalizar(lido)===normalizar(valor):lido.trim().toLowerCase()===valor.trim().toLowerCase()
- for(let i=0;i<3;i++){
-  await campo.waitFor({state:'visible'})
-  if(tipo==='senha'&&await campo.getAttribute('type')!=='password')throw Error('campo')
+ await campo.waitFor({state:'visible'})
+ if(tipo!=='nome'){
+  if(tipo==='senha'&&(await campo.getAttribute('type'))?.toLowerCase()!=='password')throw Error('tipo')
   await campo.click()
-  if(i===1){
-   await campo.fill('')
-   await campo.pressSequentially(valor,{delay:35})
-  }else{
-   await campo.fill(valor)
-  }
-  if(tipo!=='nome')await campo.press('Tab')
-  await pagina.waitForTimeout(i===0?350:550)
-  if(await campo.isVisible()&&confere(await campo.inputValue()))return
+  await campo.fill(valor)
+  await campo.dispatchEvent('change')
+  await campo.press('Tab')
+  return
  }
- throw Error('campo')
+ // A pesquisa continua exigindo nome e nascimento na linha do resultado.
+ await campo.fill(valor)
+ await campo.page().waitForTimeout(350)
+ if(normalizar(await campo.inputValue())!==normalizar(valor)){
+  await campo.fill('')
+  await campo.pressSequentially(valor,{delay:30})
+ }
 }
 // Classificar avisos visíveis sem transmitir texto, credenciais ou dados clínicos.
 export async function identificarErroLogin(page:Page,erro:unknown):Promise<never>{
