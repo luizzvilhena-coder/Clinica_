@@ -3,6 +3,7 @@ import {comAutorRota,contextoAutorAtual} from '@/lib/contexto-profissional-serve
 import {supabaseServer} from '@/lib/supabase-server'
 import {setorSolicitado} from '@/lib/setor-api'
 import {identidadePortal,pacienteValido} from '@/lib/portal-imagem'
+import {BuscaCulturas} from '@/lib/culturas-diagnogest'
 import {lerDiagnogest} from '@/lib/diagnogest-server'
 import {falhaPortal,abrirPortal} from '@/lib/mobilemed-server'
 import {contaDoPortal} from '@/lib/sessao-portal-server'
@@ -45,9 +46,16 @@ async function consultar(req:NextRequest){
   const timer=setTimeout(fechar,70000)
   req.signal.addEventListener('abort',fechar,{once:true})
   try{
-   const resultado=await lerDiagnogest(page,acesso,p,cnes,passo)
+   const culturas=req.nextUrl.searchParams.get('culturas')==='1'?new BuscaCulturas():undefined
+   const falhas=new Set<string>()
+   const resultado=await lerDiagnogest(page,acesso,p,cnes,passo,{culturas,falhas})
    if(!await paciente())return resposta({erro:'leito'},409)
-   return resposta(resultado)
+   const parcial=!!('historicoParcial' in resultado&&resultado.historicoParcial)
+   if(culturas){
+    const blocos=[...culturas.amostras.values()].sort((a,b)=>(b.data+b.hora).localeCompare(a.data+a.hora))
+    return resposta({blocos,estado:resultado.estado,pedidos:culturas.pedidos.size,historicoParcial:parcial||culturas.parcial,falhas:[...falhas]})
+   }
+   return resposta({...resultado,falhas:[...falhas]})
   }finally{
    clearTimeout(timer)
    req.signal.removeEventListener('abort',fechar)

@@ -1,0 +1,85 @@
+import {createHash} from 'node:crypto'
+import {normalizar,dataValida,type PacientePortal} from './portal-imagem'
+
+export type AmostraPortal={
+ id:string;tipo:string;material:string;amostra:string;data:string;hora:string;resultadoData:string
+ detalhe:string;sensibilidade:string;leitura:string;estado:'Pendente'|'Resultado disponível'|'Conferir'
+}
+const chave=(s:string)=>createHash('sha256').update(s).digest('hex').slice(0,24)
+const dia=(s?:string)=>s?.replace(/[.-]/g,'/').split('/').reverse().join('-')||''
+const pendente=/\b(?:PENDENTE|AGUARDANDO|EM (?:ANDAMENTO|PROCESSAMENTO|ANALISE|INCUBACAO)|A LIBERAR|NAO LIBERAD[AO]|AINDA NAO DISPONIVEL)\b/
+const marcador=/\b(?:HEMO[ -]?CULTURAS?|URO[ -]?CULTURAS?|COPROCULTURAS?|CULTURAS?|BACTERIOSCOPIA|BACILOSCOPIA|ANTIBIOGRAMA|TSA|HEMO)\b/
+function classificar(titulo:string,material:string,corpo:string){
+ const t=normalizar(titulo),m=normalizar(material)
+ if(!marcador.test(t))return ''
+ if(/\bBACILOSCOPIA\b/.test(t))return 'Baciloscopia'
+ if(/\bHEMO[ -]?CULTURAS?\b/.test(t))return 'Hemocultura'
+ if(/\bURO[ -]?CULTURAS?\b/.test(t))return 'Urocultura'
+ if(/\bHEMO\b/.test(t)&&!/\bCULTURAS?\b/.test(t)){
+  if(/\b(?:ANTIBIOGRAMA|HEMOCULTURA|FRASCO (?:AEROBIO|ANAEROBIO)|MICRO[ -]?ORGANISMO|CRESCIMENTO MICROBIANO)\b/.test(corpo)||/\bAMOSTRA\b/.test(t))return 'Hemocultura'
+  return /^HEMO(?:\s+\d+)?$/.test(t)?'HEMO · conferir exame':''
+ }
+ if(!/\b(?:CULTURAS?|COPROCULTURAS?)\b/.test(t))return /ANTIBIOGRAMA|\bTSA\b/.test(t)?'Antibiograma separado':''
+ const s=t+' '+m
+ if(/\bSANGUE\b/.test(s))return 'Hemocultura'
+ if(/\bURINA\b/.test(s))return 'Urocultura'
+ if(/\b(?:TRAQUEAL|ENDOTRAQUEAL|TRAQUEOBRONQUICA)\b/.test(s))return 'Secreção traqueal'
+ if(/\b(?:LCR|LIQUOR|CEFALORRAQUIDIANO)\b/.test(s))return 'LCR'
+ return 'Culturas diversas'
+}
+export class BuscaCulturas {
+ amostras=new Map<string,AmostraPortal>()
+ pedidos=new Set<string>()
+ parcial=false
+ get completa(){return this.pedidos.size>=10}
+ ler(grupos:string[][][],p:PacientePortal,hoje:string,cabecalho:string){
+  const pedido=normalizar(cabecalho).match(/\b(?:PEDIDO|ATENDIMENTO|REQUISICAO|PROTOCOLO|ORDEM DE SERVICO|OS)\s*[:#-]\s*([0-9][\d./-]{2,})/)?.[1]||''
+  const doc=chave(pedido+'|'+JSON.stringify(grupos))
+  if(this.completa||this.pedidos.has(doc))return
+  this.pedidos.add(doc)
+  const ocorrencias=new Map<string,number>()
+  for(const g of grupos){
+   const linhas=g.map(l=>l.map(c=>c.replace(/\s+/g,' ').trim()).join(' | ').replace(/^(?:\s*\|\s*)+|(?:\s*\|\s*)+$/g,'').trim()).filter(Boolean)
+   if(!linhas.length||linhas.length<2)continue
+   const titulo=linhas[0].split(' | ')[0]
+   if(!marcador.test(normalizar(titulo)))continue
+   const leitura=linhas.join('\n')
+   const texto=leitura.replace(/[|]/g,' ').replace(/\s+/g,' ')
+   const campo=(re:RegExp)=>linhas.map(l=>l.match(re)?.[1]?.trim()).find(Boolean)||''
+   const material=campo(/^(?:material(?: biol[oó]gico)?|s[ií]tio|local(?: da coleta)?|esp[eé]cime)[.:\s|–-]+(.+)/i)
+   const tipo=classificar(titulo,material,normalizar(texto))
+   if(!tipo)continue
+   const coleta=texto.match(/\bcoleta[.:\s-]*(\d\d[./-]\d\d[./-]\d{4})(?:\s*(?:às|[-–])?\s*([01]\d|2[0-3])[:h]([0-5]\d))?/i)
+   const data=dia(coleta?.[1])
+   if(data&&(!dataValida(data)||data>hoje||p.admissaoHospital&&data<p.admissaoHospital))continue
+   const hora=coleta?.[2]?coleta[2]+':'+coleta[3]:''
+   const lib=dia(texto.match(/\b(?:libera[cç][aã]o|liberad[oa] em)[.:\s-]*(\d\d[./-]\d\d[./-]\d{4})/i)?.[1])
+   const resultadoData=dataValida(lib)&&lib<=hoje&&lib>=data?lib:''
+   const amostra=campo(/^(?:amostra|frasco|identifica[cç][aã]o da amostra)[.:\s|–-]+(.+)/i)||titulo.match(/(?:\d+\s*[ªºa°]?\s*amostra|(?:amostra|frasco)\s*[:#-]?\s*\d+)/i)?.[0]||''
+   const resultado:string[]=[],sens:string[]=[]
+   let tabela=false
+   for(const l of linhas.slice(1)){
+    const n=normalizar(l)
+    if(/^(?:LIBERACAO|COLETA|MATERIAL|METODO|ASSINATURA|RESPONSAVEL|NOTA\b|OBSERVA|REFERENCIA|VALORES DE REFERENCIA)/.test(n)){tabela=false;continue}
+    if(/^(?:RESULTADO|MICRO[ -]?ORGANISMO|GERME|AGENTE|PATOGENO|BACTERIA|ISOLADO|IDENTIFICACAO DO MICRORGANISMO|CONTAGEM|CRESCIMENTO|NAO HOUVE CRESCIMENTO|SEM CRESCIMENTO|NEGATIV[AO]|POSITIV[AO])\b/.test(n)){
+     tabela=false
+     resultado.push(l.replace(/^resultado[.:\s|–-]+/i,''))
+     continue
+    }
+    if(/^(?:ANTIBIOGRAMA|ANTIMICROBIANO|ANTIBIOTICO|SENSIBILIDADE|SENSIVEL|RESISTENTE|INTERMEDIARIO|TSA|CIM|MIC)\b/.test(n)||/\|\s*(?:S|R|I|SENSIVEL|RESISTENTE|INTERMEDIARIO)(?:\s*\||$)/.test(n))tabela=true
+    if(tabela)sens.push(l)
+   }
+   const detalhe=resultado.filter(Boolean).join(' · ')
+   const sensibilidade=sens.join('\n')
+   const incerto=/PRELIMINAR|PARCIAL|PROVISORIO|CANCELAD[AO]|RECOLETA|AMOSTRA REJEITADA/.test(normalizar(texto))||tipo.includes('conferir')||tipo==='Antibiograma separado'
+   const estado=incerto?'Conferir':pendente.test(normalizar(texto))?'Pendente':resultadoData&&(detalhe||sensibilidade)?'Resultado disponível':'Conferir'
+   const base=[pedido,tipo,normalizar(titulo),data,hora,normalizar(material),normalizar(amostra)].join('|')
+   const ordem=(ocorrencias.get(base)||0)+1
+   ocorrencias.set(base,ordem)
+   const id='dgc-'+chave(base+'|'+ordem)
+   const anterior=this.amostras.get(id)
+   if(anterior&&anterior.leitura!==leitura){this.parcial=true;continue}
+   this.amostras.set(id,{id,tipo,material:material||(tipo==='Culturas diversas'?titulo:''),amostra:amostra||(ordem>1?'Registro '+ordem:''),data,hora,resultadoData,detalhe,sensibilidade,leitura,estado})
+  }
+ }
+}

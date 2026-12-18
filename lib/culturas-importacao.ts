@@ -48,11 +48,11 @@ export function aplicarCulturaImportada(s:LeitoState, valor:string, data:string)
 
 
 // Shared presentation only; keep collection, request and result dates in the chart.
-export function textoCulturaCompactoP6(nome:string,registro:{data?:string;coletaData?:string;solicitacao?:string;resultadoData?:string;detalhe?:string;sensibilidade?:string;pendente?:boolean}){
+export function textoCulturaCompactoP6(nome:string,registro:{material?:string;amostra?:string;hora?:string;data?:string;coletaData?:string;solicitacao?:string;resultadoData?:string;detalhe?:string;sensibilidade?:string;pendente?:boolean}){
  const dataBr=(v?:string)=>String(v||'').replace(/^(\d{4})-(\d{2})-(\d{2})$/,'$3/$2/$1')
  const coleta=registro.coletaData||registro.data||'',solicitacao=registro.solicitacao||'',liberacao=registro.resultadoData||''
  const dataExibicao=coleta?dataBr(coleta):solicitacao?'(sol. '+dataBr(solicitacao)+')':liberacao?'(lib. '+dataBr(liberacao)+')':''
- const titulo=[nome,dataExibicao].filter(Boolean).join(' ')
+ const titulo=[nome,registro.material,registro.amostra,dataExibicao,registro.hora].filter(Boolean).join(' ')
  if(registro.pendente)return {nome,dataExibicao,titulo,texto:'PENDENTE',linha:titulo+': PENDENTE'}
  const detalhe=String(registro.detalhe||'').trim().replace(/^resultado\s*:\s*/i,'')
  const sens=String(registro.sensibilidade||'').trim()

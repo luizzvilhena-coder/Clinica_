@@ -1,6 +1,7 @@
 'use client'
 import {InclusaoRegistroP6} from '../inclusao-registro-p6'
 import {FaixaCartoesP6} from '../faixa-cartoes-p6'
+import {PortalCulturas} from '../portal-culturas'
 import {PortalLaboratorio} from '../portal-laboratorio'
 import {LaboratorioManualRapidoP6} from '../laboratorio-manual-rapido-p6'
 import { Clock } from 'lucide-react'
@@ -165,7 +166,8 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
             <PainelCulturas data-p6-frame={parte==='culturas'?'none':undefined} className={'order-2 rounded-lg border border-teal-500/40 bg-teal-500/10 p-3 '+(parte==='separado'?'hidden':'')}>
         {parte!=='culturas'&&<summary className="cursor-pointer text-base font-extrabold">Culturas <span className="ml-2 text-sm font-medium text-muted-foreground">{[...culturasEmUso,...outrasEmUso].join(' · ')||'Não informado'}</span></summary>}
         <div className="mt-1 space-y-3">
-          <InclusaoRegistroP6 rotulo="Adicionar cultura" desabilitado={!culturaSelecionada||(culturaSelecionada==='outra'&&!culturaPersonalizada.trim())||salvando} onAdicionar={()=>{
+          {parte!=='separado'&&<PortalCulturas s={s} setor={setor} hospital={hospital} numero={numero} update={update} confirmarSalvamento={confirmarSalvamento}/>}
+          <InclusaoRegistroP6 rotulo="Adicionar cultura"  desabilitado={!culturaSelecionada||(culturaSelecionada==='outra'&&!culturaPersonalizada.trim())||salvando} onAdicionar={()=>{
               const tipo=culturaSelecionada==='outra'?culturaPersonalizada.trim():culturaSelecionada;
               const id=crypto.randomUUID();
               update(st=>{const anterior=st.culturas[tipo]||{on:false,detalhe:'',data:''};const nova:ColetaCulturaP6={id,on:true,detalhe:'',data:'',sensibilidade:''};return {...st,culturas:{...st.culturas,[tipo]:{...anterior,coletas:[...(anterior.coletas||[]),nova]}}}});
@@ -186,7 +188,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
             return <div key={tipo} className="p6-cultura-cartao space-y-1.5 rounded-md border border-border bg-background p-2">
               <strong className="text-sm">{tipo}</strong>
               {coletas.map((c,i)=><div key={c.id} className="p6-cultura-registro flex items-center gap-2 rounded border bg-card p-2 text-xs">
-                <div className="flex-1"><b>{coletas.length>1?`Registro ${i+1} · `:''}{dataBR(c.data)}</b> · {c.pendente?'PENDENTE':<>{c.detalhe?.trim()||'Patógeno não informado'}{c.sensibilidade?.trim()?' · '+c.sensibilidade:''}</>}</div>
+                <div className="flex-1"><b>{coletas.length>1?`Registro ${i+1} · `:''}{dataBR(c.data)}{'hora' in c&&c.hora?' · '+c.hora:''}{'material' in c&&c.material?' · '+c.material:''}{'amostra' in c&&c.amostra?' · '+c.amostra:''}</b> · {c.pendente?'PENDENTE':<>{c.detalhe?.trim()||'Patógeno não informado'}{c.sensibilidade?.trim()?' · '+c.sensibilidade:''}</>}</div>
                 <div className="p6-acoes-registro">
                 <button type="button" className="p6-acao-excluir rounded border border-red-500/40 px-2 py-1" onClick={()=>{
                   if(!window.confirm('Excluir somente este registro de '+tipo+'?'))return;

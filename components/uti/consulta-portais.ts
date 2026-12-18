@@ -82,12 +82,15 @@ function renovarSessao(forcar=false){
  }
  return renovacao
 }
+const filaLaboratorio={atual:Promise.resolve()}
 export function criarConsulta<T>(url:string,interpretar:(r:any)=>Resposta<T>){
  // Apenas em memória e durante a visualização deste paciente.
  const ativos=new Map<string,Estado<T>>()
- let fila=Promise.resolve()
+ const lab=url.includes('lab-diagnogest')
+ const fila=lab?filaLaboratorio:{atual:Promise.resolve()}
  function iniciar(chave:string,setor:string,numero:number,cnes:string,identidade:string){
   let atual=true,pendente=false
+  let conferidos:T[]=[]
   let retomada:number|undefined,jaRetomou=false
   const ctrl=new AbortController()
   const estado:Estado<T>={ouvintes:new Set(),consultar,cancelar}
@@ -102,7 +105,7 @@ export function criarConsulta<T>(url:string,interpretar:(r:any)=>Resposta<T>){
    if(!navigator.onLine){exibir({itens:[],aviso:avisoFalha(url,0,'offline')});return}
    pendente=true
    exibir({itens:[],aviso:'Aguardando consulta…',ocupado:true})
-   fila=fila.then(async()=>{
+   fila.atual=fila.atual.then(async()=>{
     if(!atual)return
     try{
      if(estaOculto()){exibir({itens:[],aviso:'Consulta pausada.'});return}
@@ -158,13 +161,17 @@ export function criarConsulta<T>(url:string,interpretar:(r:any)=>Resposta<T>){
       exibir({itens:[],aviso:avisoFalha(url,res.status,'formato')})
       return
      }
-     exibir(interpretar(r))
+     const leitura=interpretar(r)
+     if(lab&&leitura.itens.length)conferidos=leitura.itens
+     if(lab&&conferidos.length&&!leitura.itens.length&&['nomeCadastro','nome','cabecalho'].includes(r.estado)){
+      exibir({...leitura,itens:conferidos,aviso:leitura.aviso+' Exibindo a última consulta conferida deste leito.'})
+     }else exibir(leitura)
     }catch{exibir({itens:[],aviso:avisoFalha(url,0,'rede')})}
     finally{pendente=false}
    })
   }
   const reabrir=()=>{if(document.visibilityState==='visible'&&(!estado.dados||estado.dados.aviso==='Consulta pausada.'||estado.dados.aviso.includes('-401)')))consultar()}
-  const inicio=setTimeout(consultar,url.includes('lab-diagnogest')?1700:850)
+  const inicio=setTimeout(consultar,url.includes('culturas=1')?8000:lab?1700:850)
   const hora=setInterval(consultar,3600000)
   window.addEventListener('online',consultar)
   document.addEventListener('visibilitychange',reabrir)

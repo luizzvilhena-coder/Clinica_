@@ -1,11 +1,13 @@
 import {labGasoSalvoP6,type BlocoLabGasoP6} from '@/lib/laboratorio-gasometria-p6'
 import {criarConsulta,type LeitoPortal} from './consulta-portais'
 
-const situacoes:Record<string,string>={
+export const situacoes:Record<string,string>={
  'sem-exames':'',
  pendente:'Resultado pendente',
  conferir:'Não foi possível conferir o resultado. Use a leitura manual abaixo.',
- nome:'O nome completo não coincide com o cadastro ou laudo.',
+ nomeCadastro:'A busca não encontrou o nome completo na lista do laboratório.',
+ nascimentoCadastro:'Cadastro localizado, mas a data de nascimento não confere.',
+ nome:'O nome no cabeçalho do laudo não confere com o do leito.',
  nascimento:'A data de nascimento não foi localizada ou não coincide com a do leito.',
  duplicado:'Há mais de um cadastro com o mesmo nome e nascimento.',
  cabecalho:'O laudo não mostrou nome e nascimento completos para confirmar a identidade.',
@@ -22,7 +24,17 @@ function repetida(s:LeitoPortal['s'],b:Coleta){
   l.values[k as keyof typeof l.values]===v))
  return !!laboratorio&&(b.gasometrias||[]).every(g=>s.gasometriasP6?.some(x=>mesmaHora(x.data,x.horaColeta)&&x.tipo===g.tipo&&JSON.stringify(x.valores)===JSON.stringify(g.valores)&&JSON.stringify(x.complementares)===JSON.stringify(g.complementares)))
 }
-const useLab=criarConsulta<Coleta>('/api/lab-diagnogest',r=>({itens:r.blocos,leitura:r.leitura,aviso:[r.leitura&&r.estado==='conferir'?'Resumo automático indisponível. Abra a leitura original.':situacoes[r.estado]??'Consulta incompleta.',r.estado==='liberado'&&r.pendentes?'Há exames pendentes.':'',r.incompletos?'Alguns exames precisam de conferência.':'',r.historicoParcial?'Histórico parcial. Não foi possível conferir todos os pedidos anteriores.':''].filter(Boolean).join(' ')}))
+const motivos:Record<string,string>={
+ lista:'O portal não mostrou a lista de pedidos anteriores.',abertura:'Não foi possível abrir um dos pedidos.',
+ bloqueado:'Há pedido sem acesso ao resultado.',troca:'O portal não mudou para o pedido anterior.',
+ tempo:'Terminou o tempo de consulta dos pedidos anteriores.'
+}
+export function avisoHistorico(r:any){
+ const mensagens=(r.falhas||[]).filter((k:string)=>k!==r.estado||r.blocos.length).map((k:string)=>motivos[k]||situacoes[k]).filter(Boolean)
+ if(mensagens.length)return mensagens.join(' ')
+ return r.historicoParcial?'Um ou mais pedidos não puderam ser lidos.':''
+}
+const useLab=criarConsulta<Coleta>('/api/lab-diagnogest',r=>({itens:r.blocos,leitura:r.leitura,aviso:[r.leitura&&r.estado==='conferir'?'Resumo automático indisponível. Abra a leitura original.':situacoes[r.estado]??'Consulta incompleta.',r.estado==='liberado'&&r.pendentes?'Há exames pendentes.':'',r.incompletos?'Alguns exames precisam de conferência.':'',avisoHistorico(r)].filter(Boolean).join(' ')}))
 export function AvisoLab(props:LeitoPortal){
  const {itens,aviso}=useLab(props)
  const novo=itens.some(b=>!repetida(props.s,b))
