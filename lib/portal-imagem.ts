@@ -7,7 +7,7 @@ export type Estudo={id:string;data:string;hora:string;tipo:string;estado:'penden
 export const normalizar=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim().replace(/\s+/g,' ')
 export function unidadePlantao(nome:string){
  const n=normalizar(nome)
- return HOSPITAIS_DOCUMENTOS.find(h=>[h.nome,h.rotulo,h.cnes,...(h.cnes==='2694778'?['PS do Guamá','Guamá','Humberto Maradei Pereira (Guamá)']:['Mário Pinotti','HPSM Mário Pinotti'])].some(v=>normalizar(v)===n))?.cnes
+ return HOSPITAIS_DOCUMENTOS.find(h=>[h.nome,h.rotulo,h.cnes,...(h.cnes==='2694778'?['PS do Guamá','PS Guamá','PSM Guamá','HPSM Guamá','Guamá','Humberto Maradei Pereira (Guamá)']:['Mário Pinotti','HPSM Mário Pinotti','PS da 14','PS 14','PSM 14','HPSM 14','PS da 14 de Março','PSM da 14','HPSM da 14','PS Mário Pinotti'])].some(v=>normalizar(v)===n))?.cnes
 }
 export function dataValida(data:string){
  return /^\d{4}-\d{2}-\d{2}$/.test(data)&&Number.isFinite(Date.parse(data))&&new Date(data).toISOString().slice(0,10)===data

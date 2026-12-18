@@ -20,33 +20,13 @@ function identificarUnidade(texto:string){
 export function unidadeLab(texto:string,cnes:UnidadeImagem){
  return identificarUnidade(texto)===cnes
 }
-async function conferirContaLab(page:Page,cnes:UnidadeImagem,usuario:string){
- const cabecalho=page.locator('[id=nomeUsuario]:visible,[id=nomeUnidade]:visible,[id=nomeConvenio]:visible,[id=nomeInstituicao]:visible,[id=nomeEmpresa]:visible,[id=nomeHospital]:visible')
- const login=rotuloLab(usuario)
- const limite=Date.now()+6000
- let estado='ausente'
- do{
-  if(new URL(page.url()).origin!==origem)throw Error('origem')
-  const campos=await cabecalho.evaluateAll(els=>els.map(el=>{
-   const e=el as HTMLElement
-   const dados=[e.innerText,e.textContent,e.title,e.getAttribute('aria-label'),e.getAttribute('data-original-title')]
-   if(e instanceof HTMLInputElement&&e.type!=='password')dados.push(e.value)
-   for(const filho of e.querySelectorAll<HTMLElement>('[title],[aria-label]'))dados.push(filho.title,filho.getAttribute('aria-label'))
-   return {conta:e.id==='nomeUsuario',dados:dados.filter((v):v is string=>!!v?.trim())}
-  }))
-  const hospital=identificarUnidade(campos.flatMap(c=>c.dados).join(' '))
-  if(hospital==='ambiguo')throw Error('ambiguo')
-  if(hospital&&hospital!==cnes)throw Error('divergente')
-  if(hospital===cnes)return
-  // Quando o cabeçalho mostra só o login, exigir correspondência exata com a
-  // conta exclusiva desta unidade, sem aceitar coincidências parciais.
-  const usuarioVisivel=campos.some(c=>c.conta&&c.dados.some(v=>rotuloLab(v).replace(/^(?:USUARIO|LOGIN|ACESSO) /,'')===login))
-  const outra=process.env[cnes==='2694778'?'ECLINIC_LAB_PINOTTI_USUARIO':'ECLINIC_LAB_GUAMA_USUARIO']
-  if(login&&usuarioVisivel&&outra&&rotuloLab(outra)!==login&&await page.locator('[id=a_41]:visible,input[id=input_97]:visible').count())return
-  estado=campos.some(c=>c.dados.length)?'rotulo':'ausente'
-  await page.waitForTimeout(250)
- }while(Date.now()<limite)
- throw Error(estado)
+// O servidor seleciona a conta pelo CNES antes de abrir uma sessão nova.
+// Um hospital explicitamente divergente continua impedindo a consulta.
+async function conferirUnidadeInformada(page:Page,cnes:UnidadeImagem){
+ const unidades=page.locator('[id=nomeUnidade]:visible,[id=nomeHospital]:visible,[id=nomeInstituicao]:visible,[id=nomeUsuario]:visible')
+ const hospital=identificarUnidade((await unidades.allInnerTexts()).join(' '))
+ if(hospital==='ambiguo')throw Error('ambiguo')
+ if(hospital&&hospital!==cnes)throw Error('divergente')
 }
 export function resumirDiagnogest(texto:string,p:PacientePortal,hoje:string){
  const nome=texto.match(/(?:^|\n)\s*(?:paciente|nome(?: do paciente)?)\s*:[ \t]*([^\n]+)/i)
@@ -109,14 +89,17 @@ export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePort
  etapa('entrar')
  await page.getByRole('button',{name:'Entrar',exact:true}).click()
  etapa('autenticacao')
- const conta=page.locator('[id=nomeUsuario]:visible')
- await conta.first().waitFor({timeout:16000}).catch(e=>identificarErroLogin(page,e))
+ const campo=page.locator('input[id=input_97]:visible')
+ const pacientes=page.locator('[id=a_41]:visible').filter({hasText:/^\s*Paciente\s*$/i})
+ // A pesquisa só aparece após o login. O texto do cabeçalho é opcional.
+ await campo.or(pacientes).first().waitFor({timeout:16000}).catch(e=>identificarErroLogin(page,e))
  etapa('unidade')
  if(new URL(page.url()).origin!==origem)throw Error('origem')
- await conferirContaLab(page,cnes,acesso.usuario)
+ await conferirUnidadeInformada(page,cnes)
  etapa('filtro')
- const campo=page.locator('input[id=input_97]:visible')
- if(!await campo.isVisible())await page.locator('[id=a_41]:visible').filter({hasText:/^Paciente$/i}).click()
+ if(!await campo.isVisible())await pacientes.click()
+ await campo.waitFor()
+ if(new URL(page.url()).origin!==origem)throw Error('origem')
  await preencherEntrada(campo,p.nomeCompleto.trim(),'nome')
  await campo.press('Enter')
  etapa('lista')
