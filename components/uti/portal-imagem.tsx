@@ -48,11 +48,16 @@ export function PortalImagem(props:Props){
   </div>}
   {novos.map(e=>{
    const rotulo=e.data.split('-').reverse().join('/')+' '+e.hora+' · '+e.tipo
+   if(e.estado==='conferir')return <details key={e.id} className="border-t pt-1">
+    <summary className="cursor-pointer py-2">{rotulo} · <strong className="text-primary">{e.leitura?'Conferir leitura · Ver laudo':'Leitura indisponível · Ver motivo'}</strong></summary>
+    <div className="whitespace-pre-wrap break-words rounded bg-background p-2">{e.leitura||e.motivo||'O texto do laudo não foi recebido.'}</div>
+   </details>
    if(e.estado!=='liberado'||!e.conclusao)return <div key={e.id} className="flex flex-wrap justify-between gap-1 border-t pt-1">
     <span>{rotulo}</span><strong>{e.estado==='pendente'?'Exame realizado · Laudo pendente':'Conferir leitura'}</strong>
    </div>
    return <details key={e.id} className="border-t pt-1"><summary className="cursor-pointer py-2">{rotulo} · <strong className="text-primary">Laudo liberado</strong></summary>
     <div className="whitespace-pre-wrap break-words rounded bg-background p-2"><b>Conclusão</b>{'\n'}{e.conclusao}</div>
+    {e.leitura&&<details><summary className="cursor-pointer py-2 text-primary">Ver laudo original</summary><div className="whitespace-pre-wrap break-words rounded bg-background p-2">{e.leitura}</div></details>}
     <div className="flex justify-end pt-1"><button type="button" className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground" disabled={mensagem?.ocupado} onClick={()=>void confirmar(e)}>Confirmar laudo</button></div>
    </details>
   })}

@@ -8,10 +8,13 @@ const situacoes:Record<string,string>={
  'sem-exames':'',
  pendente:'Resultado pendente',
  conferir:'Não foi possível conferir o resultado. Use a leitura manual abaixo.',
- identidade:'A identificação do paciente precisa ser conferida.',
+ nome:'O nome completo não coincide com o cadastro ou laudo.',
+ nascimento:'A data de nascimento não foi localizada ou não coincide com a do leito.',
+ duplicado:'Há mais de um cadastro com o mesmo nome e nascimento.',
+ cabecalho:'O laudo não mostrou nome e nascimento completos para confirmar a identidade.',
  liberado:'Resultado disponível'
 }
-const useLab=criarConsulta<BlocoLabGasoP6>('/api/lab-diagnogest',r=>({itens:r.blocos,aviso:[situacoes[r.estado]??'Consulta incompleta.',r.estado==='liberado'&&r.pendentes?'Há exames pendentes.':'',r.incompletos?'Alguns exames precisam de conferência.':''].filter(Boolean).join(' ')}))
+const useLab=criarConsulta<BlocoLabGasoP6>('/api/lab-diagnogest',r=>({itens:r.blocos,leitura:r.leitura,aviso:[r.leitura&&r.estado==='conferir'?'Resumo automático indisponível. Abra a leitura original.':situacoes[r.estado]??'Consulta incompleta.',r.estado==='liberado'&&r.pendentes?'Há exames pendentes.':'',r.incompletos?'Alguns exames precisam de conferência.':''].filter(Boolean).join(' ')}))
 export function AvisoLab(props:LeitoPortal){
  const {itens,aviso}=useLab(props)
  const novo=itens.some(b=>!labGasoSalvoP6(props.s,b))
@@ -20,7 +23,7 @@ export function AvisoLab(props:LeitoPortal){
 }
 export function PortalLaboratorio(props:LeitoPortal&Pick<SectionProps,'update'|'confirmarSalvamento'>){
  const {s,update,confirmarSalvamento}=props
- const {cnes,atualizar,itens,pronto,ocupado,aviso,identidade,chave}=useLab(props)
+ const {cnes,atualizar,leitura,itens,pronto,ocupado,aviso,identidade,chave}=useLab(props)
  const [status,definir]=useState({chave:'',texto:'',salvando:false})
  if(!props.numero||!props.setor||!cnes)return null
  async function confirmar(b:BlocoLabGasoP6){
@@ -32,12 +35,15 @@ export function PortalLaboratorio(props:LeitoPortal&Pick<SectionProps,'update'|'
  }
  const novos=itens.filter(b=>!labGasoSalvoP6(s,b))
  const nota=aviso?.replace(/^Resultado disponível[ ]*/,'')
- if(!pronto||ocupado||(!novos.length&&!nota&&status.chave!==chave))return null
+ if(!pronto||ocupado||(!leitura&&!novos.length&&!nota&&status.chave!==chave))return null
  return <div key={chave} className="space-y-2 text-xs">
   {nota&&<div className="flex flex-wrap items-center justify-between gap-1">
    <strong role="status">{nota}</strong>
    {nota!==situacoes.pendente&&<button type="button" className="ml-auto min-h-8 rounded border px-2" disabled={status.salvando} onClick={atualizar}>Tentar novamente</button>}
   </div>}
+  {leitura&&<details className="border-t pt-1"><summary className="cursor-pointer py-2 font-semibold text-primary">Ver leitura original do laboratório</summary>
+   <div className="whitespace-pre-wrap break-words rounded bg-background p-2">{leitura}</div>
+  </details>}
   {novos.map(b=><details key={b.id} className="border-t pt-1">
    <summary className="cursor-pointer py-1 font-semibold">{b.date.split('-').reverse().join('/')} {b.horaColeta} · Resultado disponível</summary>
    <p className="whitespace-pre-wrap break-words rounded bg-background p-2">{b.text}</p>

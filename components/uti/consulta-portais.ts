@@ -4,7 +4,7 @@ import {rotaSetor} from '@/lib/setores-p6'
 import type {SectionProps} from './types'
 
 export type LeitoPortal=Pick<SectionProps,'s'|'numero'|'setor'|'hospital'>
-type Resposta<T>={itens:T[];aviso:string;ocupado?:boolean}
+type Resposta<T>={leitura?:string;itens:T[];aviso:string;ocupado?:boolean}
 type Estado<T>={dados?:Resposta<T>;ouvintes:Set<()=>void>;cancelar:()=>void;consultar:()=>void}
 const etapas:Record<string,string>={
  leito:'Conferência do leito',modulos:'Carregamento do leitor',playwright:'Carregamento do navegador',
@@ -153,7 +153,7 @@ export function criarConsulta<T>(url:string,interpretar:(r:any)=>Resposta<T>){
    }
   },[chave,pronto,cnes,setor,numero,identidade])
   const dados=resposta?.chave===chave?resposta.dados:undefined
-  return {chave,cnes,pronto,identidade,itens:dados?.itens||[],ocupado:dados?.ocupado,
+  return {chave,cnes,pronto,identidade,leitura:dados?.leitura,itens:dados?.itens||[],ocupado:dados?.ocupado,
    atualizar:()=>ativos.get(chave)?.consultar(),aviso:pronto?dados?.aviso:'Informe o nome completo e a data de nascimento para conferir a identidade.'}
  }
 }

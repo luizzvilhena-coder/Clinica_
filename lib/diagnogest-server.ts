@@ -46,10 +46,13 @@ export function resumirDiagnogest(texto:string,p:PacientePortal,hoje:string){
  })
 }
 export function lerLaudoShift(cabecalho:string,grupos:string[][][],p:PacientePortal,hoje:string){
- const nome=cabecalho.match(/(?:^|\n)\s*Paciente\s*:\s*([^\n]+)/i)?.[1]||''
- const nasc=cabecalho.match(/(?:^|\n)\s*(?:D\.\s*|Data de )?Nascimento\s*:\s*(\d\d\/\d\d\/\d{4})/i)?.[1]
- if(normalizar(nome)!==normalizar(p.nomeCompleto)||!nasc||nasc!==dataBR(p.dataNascimento))return {blocos:[],estado:'identidade'}
- const exames:string[]=[]
+ const camposCab=normalizar(cabecalho).replace(/\s*:\s*/g,':')
+ const nome=camposCab.match(/(?:^| )(?:PACIENTE|NOME(?: DO PACIENTE)?):(.+?)(?= (?:SEXO|IDADE|D\.? ?NASC(?:IMENTO)?\.?|NASCIMENTO|DATA (?:DE )?NASCIMENTO|DN|PRONTUARIO|REGISTRO|CONVENIO|ATENDIMENTO|MEDICO):|$)/)?.[1]||''
+ const nasc=camposCab.match(/(?:NASCIMENTO|NASC\.?|D\.?N\.?):(\d\d[/-]\d\d[/-]\d{4})/)?.[1]?.replace(/-/g,'/')
+ if(!nome||!nasc)return {blocos:[],estado:'cabecalho'}
+ if(normalizar(nome)!==normalizar(p.nomeCompleto))return {blocos:[],estado:'nome'}
+ if(nasc!==dataBR(p.dataNascimento))return {blocos:[],estado:'nascimento'}
+ const exames:string[]=[],originais:string[]=[]
  let pendentes=0,incompletos=0
  for(const grupo of grupos){
   const linhas=grupo.map(l=>l.map(c=>c.replace(/\s+/g,' ').trim()).filter(Boolean)).filter(l=>l.length)
@@ -60,6 +63,9 @@ export function lerLaudoShift(cabecalho:string,grupos:string[][][],p:PacientePor
   const liberacao=campos.findIndex(t=>/^libera[cç][aã]o[.:\s]*$/i.test(t))
   if(campos.some(t=>/^(?:pendente|a liberar|em processamento|aguardando liberação)$/i.test(t))){pendentes++;continue}
   if(!titulo||!data||liberacao<0||!/^\d\d\/\d\d\/\d{4}/.test(campos[liberacao+1]||'')){incompletos++;continue}
+  const dia=data[1].split('/').reverse().join('-')
+  if(!dataValida(dia)||dia>hoje||(p.admissaoHospital&&dia<p.admissaoHospital))continue
+  originais.push(linhas.map(l=>l.join('  ')).join('\n'))
   const partes=[titulo,'Coleta: '+data[1]+(data[2]?' '+data[2]:'')]
   for(const [rotulo,...valores] of linhas.slice(1)){
    if(/^(?:material|m[eé]todo|coleta|liberação|assinatura|responsável|liberad[oa]|valores? de refer[eê]ncia|resultados? anteriores|histórico|observação|nota)\b/i.test(rotulo))continue
@@ -72,7 +78,7 @@ export function lerLaudoShift(cabecalho:string,grupos:string[][][],p:PacientePor
   else incompletos++
  }
  const blocos=exames.length?resumirDiagnogest('Paciente: '+nome+'\nNascimento: '+nasc+'\n'+exames.join('\n'),p,hoje):[]
- return {blocos,estado:blocos.length?'liberado':pendentes&&!incompletos?'pendente':'conferir',pendentes,incompletos}
+ return {blocos,leitura:originais.join('\n\n'),estado:blocos.length?'liberado':pendentes&&!incompletos?'pendente':'conferir',pendentes,incompletos}
 }
 export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePortal,cnes:UnidadeImagem,etapa:EtapaPortal=()=>{}){
  etapa('site')
@@ -111,19 +117,27 @@ export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePort
  await preencherEntrada(campo,p.nomeCompleto.trim(),'nome')
  await campo.press('Enter')
  etapa('lista')
- const tabela=tela.locator('table:visible').filter({has:tela.locator('th').filter({hasText:/data nasc/i})}).last()
+ const tabela=tela.locator('table:visible').filter({has:tela.locator('th').filter({hasText:/nasc|^\s*d\.?n\.?$/i})}).last()
  const vazio=tela.getByText('Nada encontrado',{exact:true}).first()
  await tabela.or(vazio).first().waitFor()
- const linhas=tela.locator('tr:visible').filter({has:tela.getByText(dataBR(p.dataNascimento),{exact:true})})
- await linhas.first().or(vazio).first().waitFor({timeout:6500}).catch(()=>{})
- if(await vazio.isVisible()&&!await linhas.count())return {blocos:[],estado:'sem-exames'}
+ const linhas=tabela.locator('tr:visible').filter({has:tela.locator('td')})
+ await linhas.first().or(vazio).first().waitFor({timeout:7000}).catch(()=>{})
+ if(await vazio.isVisible()&&!await tabela.isVisible())return {blocos:[],estado:'sem-exames'}
+ const colunas=(await tabela.locator('th').allTextContents()).map(normalizar)
+ const colunaNasc=colunas.findIndex(t=>/NASC|^D\.?N\.?$/.test(t))
  const exatos=[]
+ let encontrouNome=false
+ const normalNome=(n:string)=>normalizar(n).replace(/[\u200B-\u200D\uFEFF]/g,'').replace(/['’.-]/g,' ').replace(/\s+/g,' ').trim()
  for(const linha of await linhas.all()){
-  const campos=await linha.locator(':scope > td').allInnerTexts()
-  const i=campos.findIndex(t=>normalizar(t)===normalizar(p.nomeCompleto))
-  if(i>=0&&campos[i+1]?.trim()===dataBR(p.dataNascimento))exatos.push(linha.locator(':scope > td').nth(i))
+  const campos=await linha.locator(':scope > td').evaluateAll(tds=>tds.map(td=>[(td as HTMLElement).innerText,td.textContent||'',td.getAttribute('title')||'']))
+  const i=campos.findIndex(valores=>valores.some(t=>normalNome(t)===normalNome(p.nomeCompleto)))
+  if(i<0)continue
+  encontrouNome=true
+  const datas=campos[colunaNasc>=0?colunaNasc:i+1]||[]
+  if(datas.some(t=>t.trim().replace(/[.-]/g,'/').split(/\s/)[0]===dataBR(p.dataNascimento)))exatos.push(linha.locator(':scope > td').nth(i))
  }
- if(exatos.length!==1)return {blocos:[],estado:'identidade'}
+ if(exatos.length>1)return {blocos:[],estado:'duplicado'}
+ if(!exatos.length)return {blocos:[],estado:encontrouNome?'nascimento':await vazio.isVisible()?'sem-exames':'nome'}
  etapa('cadastro')
  await exatos[0].click()
  const hoje=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Belem'})
@@ -134,15 +148,14 @@ export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePort
  const pedido=tela.getByText(/^(?:pedido|atendimento|amostra)\s*[:#-]?\s*\d{3,}/i)
  await ultimo.or(ver).or(pendente).first().waitFor({timeout:7000}).catch(()=>{})
  if(await ultimo.isVisible()&&await ultimo.isEnabled()){
-  const ficha=await tela.locator('body').innerText()
-  if(!normalizar(ficha).includes(normalizar(p.nomeCompleto))||!ficha.includes(dataBR(p.dataNascimento)))return {blocos:[],estado:'identidade'}
  etapa('resultado')
   await ultimo.click()
   await laudo.first().waitFor({state:'visible',timeout:8500}).catch(()=>{})
   if(await laudo.count()){
    await laudo.first().locator('.estiloLinha').first().waitFor()
    const texto=await tela.locator('body').innerText()
-   const cabecalho=texto.split(/imprimir laudo/i).at(-1)?.slice(0,900)||''
+   const inicio=texto.split(/imprimir laudo/i).at(-1)||''
+   const cabecalho=/paciente\s*:/i.test(inicio)?inicio.slice(0,1800):texto.slice(0,1800)
  etapa('resumo')
    const grupos=await laudo.evaluateAll(gs=>gs.map(g=>Array.from(g.querySelectorAll('.estiloLinha')).map(l=>Array.from(l.querySelectorAll<HTMLElement>('.estiloCampo')).map(c=>c.innerText))))
    return lerLaudoShift(cabecalho,grupos,p,hoje)

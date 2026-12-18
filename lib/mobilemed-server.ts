@@ -96,7 +96,7 @@ export async function abrirPortal(host:string,etapa:EtapaPortal=()=>{}){
   return {browser,page:await context.newPage()}
  }catch(e){await browser.close().catch(()=>{});throw e}
 }
-async function lerJanela(page:Frame,alvo:ReturnType<Page['locator']>,p:PacientePortal){
+async function lerJanela(page:Frame,alvo:ReturnType<Page['locator']>,p:PacientePortal,item:Estudo){
  const popup=page.page().waitForEvent('popup',{timeout:2400}).catch(()=>null)
  const dialogo=page.locator('md-dialog.report-review:visible, .modal:visible:not(.ng-hide), [role=dialog]:visible:not(.ng-hide)').first()
  if(await dialogo.isVisible())throw Error('janela anterior')
@@ -107,26 +107,23 @@ async function lerJanela(page:Frame,alvo:ReturnType<Page['locator']>,p:PacienteP
   if(nova)await nova.waitForLoadState('domcontentloaded',{timeout:4500})
   else await dialogo.waitFor({state:'visible',timeout:2200})
   const corpo=nova?nova.locator('body'):dialogo
-  const impresso=corpo.locator('.content-modal-print .ng-binding:visible')
+  const impresso=corpo.locator('.content-modal-print:visible').first()
   if(!nova&&await corpo.evaluate(el=>el.matches('md-dialog.report-review'))){
-   await impresso.first().waitFor({timeout:4000})
-   if(await impresso.count()!==1)return ''
-   const imp=impresso.first()
-   await imp.getByText(/conclus[aã]o|impress[aã]o|opini[aã]o|hip[oó]tese diagn/i).first().waitFor({timeout:2000}).catch(()=>{})
-   if(new URL(page.url()).origin!==origem)return ''
-   return extrairConclusao(await imp.innerText())
+   await impresso.waitFor({timeout:4000}).catch(()=>{})
   }
-  const fontes=[corpo,corpo.frameLocator('iframe:visible').first().locator('body'),corpo.locator('textarea:visible').first()]
+  const fontes=[impresso,corpo.locator('textarea:visible').first(),corpo.frameLocator('iframe:visible').first().locator('body'),corpo]
   for(const fonte of fontes){
    if(!await fonte.isVisible().catch(()=>false))continue
    const caixa=await fonte.evaluate(e=>e.tagName==='TEXTAREA')
    if(!caixa)await fonte.getByText(/conclus[aã]o|impress[aã]o|opini[aã]o|hip[oó]tese diagn/i).first().waitFor({timeout:2500}).catch(()=>{})
    if(tela.url()!=='about:blank'&&new URL(tela.url()).origin!==origem)continue
-   const documento=caixa?await fonte.inputValue():await fonte.innerText({timeout:1500})
+   const documento=(caixa?await fonte.inputValue():await fonte.innerText({timeout:1500})).trim()
+   if(!documento||/pré[- ]?laudo|rascunho|não assinado|aguardando assinatura|laudo provisório/i.test(documento))continue
    const nome=documento.match(/(?:^|\n)\s*(?:paciente|nome(?: do paciente)?)\s*:[ \t]*([^\n]+)/i)
    const nasc=documento.match(/(?:nascimento|d\.?n\.?)\s*:\s*(\d\d)\/(\d\d)\/(\d{4})/i)
    if(nome&&normalizar(nome[1]).split(/\s+(?:IDADE|SEXO|NASCIMENTO|DATA DE NASCIMENTO|REGISTRO)\s*:/)[0].trim()!==normalizar(p.nomeCompleto))return ''
    if(nasc&&nasc[3]+'-'+nasc[2]+'-'+nasc[1]!==p.dataNascimento)return ''
+   if(documento.length>25&&(fonte===impresso||caixa||/achados|técnica|laudo|conclusão|impressão|análise/i.test(documento)))item.leitura=documento
    const conclusao=extrairConclusao(documento)
    if(conclusao)return conclusao
   }
@@ -317,15 +314,16 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
     if(!exame||vistos.has(exame.id))continue
     vistos.add(exame.id)
     if(correspondencias.filter(x=>x.exame?.id===exame.id).length!==1){parcial=true;continue}
-    const item:Estudo={...exame,estado:'conferir'}
+    const item:Estudo={...exame,estado:'conferir',motivo:'Não foi possível identificar um laudo único para este exame.'}
     estudos.push(item)
     const celula=(titulo:string)=>tela.locator('td[title='+JSON.stringify(titulo)+']')
     const linha=linhas.filter({has:celula(l.nome)}).filter({has:celula(l.nascimento)}).filter({has:celula(l.data)})
      .filter({has:tela.locator('img.img-circle[title='+JSON.stringify(l.unidade)+']')})
     if(await linha.count()!==1){parcial=true;continue}
-    const assinado=linha.locator('span.assinado:visible').filter({hasText:/^\s*Assinado\s*$/i})
-    const w=linha.locator('.td-acoes button:visible:has(i.fa-file-word-o:visible), .td-acoes a:visible:has(i.fa-file-word-o:visible)')
+    const assinado=linha.locator('span.assinado:visible, span.colors-prioridade:visible').filter({hasText:/^\s*Assinado\s*$/i})
+    const w=linha.locator('.td-acoes button:visible:has(.fa-file-word-o), .td-acoes a:visible:has(.fa-file-word-o), .td-acoes button:visible[title*="visualizar impressão" i]')
     if(!await assinado.count()){
+     item.motivo='O portal ainda não confirmou a assinatura do laudo.'
      const status=await linha.locator('span.colors-prioridade:visible').allInnerTexts()
      if(status.some(t=>/^(aguardando(?: laudo| assinatura)?|pendente|sem laudo|em (?:laudo|digitação|análise)|não assinado)$/i.test(t.trim())))item.estado='pendente'
      else if(!await w.count()&&await linha.locator('.td-acoes:visible').count()===1&&status.some(t=>/^(realizado|recebido|disponível|aguardando médico|em fila|distribuído|aberto)$/i.test(t.trim())))item.estado='pendente'
@@ -334,7 +332,8 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
     }
     if(Date.now()>limite+14000){parcial=true;continue}
     if(await w.count()!==1){parcial=true;continue}
-    const conclusao=await lerJanela(tela,w,p).catch(()=>'')
+    item.motivo='O portal não retornou o texto da janela do laudo.'
+    const conclusao=await lerJanela(tela,w,p,item).catch(()=>'')
     if(conclusao){item.estado='liberado';item.conclusao=conclusao}
     else parcial=true
    }
