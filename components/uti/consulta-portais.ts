@@ -5,7 +5,7 @@ import type {SectionProps} from './types'
 
 export type LeitoPortal=Pick<SectionProps,'s'|'numero'|'setor'|'hospital'>
 export const ConsultaAtiva=createContext(true)
-type Resposta<T>={incompleta?:boolean;leitura?:string;itens:T[];aviso:string;ocupado?:boolean}
+type Resposta<T>={login?:boolean;incompleta?:boolean;leitura?:string;itens:T[];aviso:string;ocupado?:boolean}
 type Estado<T>={dados?:Resposta<T>;ouvintes:Set<()=>void>;cancelar:()=>void;consultar:()=>void}
 const etapas:Record<string,string>={
  leito:'Conferência do leito',modulos:'Carregamento do leitor',playwright:'Carregamento do navegador',
@@ -40,7 +40,9 @@ const causas:Record<string,string>={
 const mensagens:Record<string,string>={
  configuracao:'Falta configurar a conta desta unidade.',leito:'O leito mudou ou os dados salvos não conferem.',
  ocupado:'Já existe uma consulta em andamento nesta unidade.',dados:'Dados do leito ou da unidade inválidos.',
- portal:'Portal indisponível.',rede:'A conexão com o eClinic falhou.',offline:'Sem internet.',
+ portal:'Portal indisponível.',rede:'O servidor não respondeu ao pedido.',offline:'Sem internet.',
+ interrompida:'A transmissão foi interrompida antes do fim da consulta.',tempo:'O portal excedeu o tempo de espera.',
+ banco:'O banco não respondeu à conferência do leito.',servico:'O serviço de consulta está indisponível.',
  formato:'O leitor não conseguiu interpretar a resposta do servidor.'
 }
 const http:Record<number,string>={
@@ -101,7 +103,10 @@ function renovarSessao(forcar=false):Promise<AcessoConsulta>{
 let aba=''
 const filaLaboratorio={atual:Promise.resolve()}
 const pendenciasLogin=new Set<()=>void>()
-const expirada='Sessão do eClinic expirada. Entre novamente para retomar a consulta.'
+const expirada='Sessão do eClinic expirada. Entre novamente para retomar os pedidos desta aba.'
+export function entrarParaRetomar(){
+ window.location.assign('/login?next='+encodeURIComponent(window.location.pathname+window.location.search))
+}
 let leitores=0,manutencao:number|undefined
 function manterSessao(){
  if(++leitores===1)manutencao=window.setInterval(()=>{
@@ -139,7 +144,7 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
  const lab=url.includes('lab-diagnogest')
  const fila=lab?filaLaboratorio:{atual:Promise.resolve()}
  function iniciar(chave:string,setor:string,numero:number,cnes:string,identidade:string,slot:string,hash:string){
-  let atual=true,pendente=false,esperandoLogin=false,retomarAoVoltar=false,tentativas=0
+  let atual=true,pendente=false,esperandoLogin=false,retomarAoVoltar=false,tentativas=0,renovacoes=0
   let retomada:number|undefined,controle:AbortController|undefined
   const parar=manterSessao()
   const salvo=memoria.get(chave)
@@ -182,7 +187,13 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
    if(!atual||signal?.aborted)return false
    if(acesso.estado==='temporaria'){falha('Não foi possível conferir a sessão do eClinic agora.',true);return false}
    if(acesso.estado==='expirada'){
-    marcarLogin(true);exibir({itens:[],incompleta:true,aviso:expirada});return false
+    marcarLogin(true)
+    if(renovacoes<2){
+     const espera=[2000,5000][renovacoes++]
+     exibir({itens:[],ocupado:true,aviso:'Renovando a sessão do eClinic…'})
+     retomada=window.setTimeout(aposLogin,espera)
+    }else exibir({itens:[],incompleta:true,login:true,aviso:expirada})
+    return false
    }
    if(acesso.estado!=='ok'||!acesso.autor||autor&&autor!==acesso.autor){
     marcarLogin(false);limpar()
@@ -190,12 +201,13 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
     return false
    }
    autor=acesso.autor
+   renovacoes=0
    marcarLogin(false)
    return true
   }
   function consultar(automatica=false){
    if(!atual||pendente)return
-   if(!automatica)tentativas=0
+   if(!automatica){tentativas=0;renovacoes=0}
    window.clearTimeout(retomada);retomada=undefined
    if(estaOculto()){retomarAoVoltar=true;return}
    retomarAoVoltar=false
@@ -204,12 +216,40 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
    const ctrl=new AbortController()
    controle=ctrl
    exibir({itens:conferidos,leitura:original,aviso:'Aguardando consulta…',ocupado:true})
+   let fase='sessao'
    async function executar(){
     if(!await autorizar(esperandoLogin,ctrl.signal)||ctrl.signal.aborted)return
     exibir({itens:conferidos,leitura:original,aviso:url.includes('culturas=1')?'Buscando culturas no laboratório…':'Consultando exames…',ocupado:true})
     const buscar=async()=>{
-     const res=await fetch(rotaSetor(url,setor),{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',credentials:'same-origin',signal:ctrl.signal,
+     fase='envio'
+     const res=await fetch(rotaSetor(url,setor),{method:'POST',headers:{'Content-Type':'application/json',Accept:lab?'application/x-ndjson':'application/json'},cache:'no-store',credentials:'same-origin',signal:ctrl.signal,
       body:JSON.stringify({numero,cnes,identidade,aba:aba||=crypto.randomUUID()})})
+     fase='recebimento'
+     if(lab&&res.ok&&res.body&&res.headers.get('content-type')?.includes('application/x-ndjson')){
+      const leitor=res.body.getReader(),decoder=new TextDecoder()
+      let buffer=''
+      try{
+       while(!ctrl.signal.aborted&&atual){
+        const {value,done}=await leitor.read()
+        if(done)break
+        buffer+=decoder.decode(value,{stream:true})
+        const linhas=buffer.split('\n')
+        buffer=linhas.pop()||''
+        for(const linha of linhas){
+         if(!linha.trim())continue
+         const pacote=JSON.parse(linha)
+         if(pacote.status&&pacote.dados)return {res:{status:Number(pacote.status),ok:pacote.status===200},r:pacote.dados}
+         if(pacote.parcial&&Array.isArray(pacote.blocos)&&atual&&controle===ctrl&&!ctrl.signal.aborted){
+          const itens=new Map(conferidos.map(item=>[item.id,item]))
+          for(const b of pacote.blocos)if(b?.id)itens.set(b.id,b)
+          conferidos=[...itens.values()]
+          exibir({itens:conferidos,leitura:original,ocupado:true,aviso:'Resultados conferidos. Consultando os outros pedidos…'})
+         }
+        }
+       }
+       throw Error('interrompida')
+      }finally{leitor.releaseLock()}
+     }
      const r=await res.json().catch(()=>null)
      return {res,r}
     }
@@ -224,7 +264,9 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
     if(!atual||ctrl.signal.aborted||controle!==ctrl)return
     if(res.status===401){
      validaAte=0
-     marcarLogin(true);exibir({itens:[],incompleta:true,aviso:expirada});return
+     // A rota pode recusar uma requisição mesmo com o login válido.
+     if(await autorizar(true,ctrl.signal)&&!ctrl.signal.aborted)falha('O eClinic confirmou o login, mas a consulta não foi autorizada. Revalidando o pedido.',true)
+     return
     }
     if(res.status===403||res.status===409||r?.erro==='leito'){
      limpar()
@@ -233,7 +275,7 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
     }
     if(!res.ok||r?.erro||r?.error){
      const codigo=String(r?.codigo||'')
-     const temporaria=r?.erro==='ocupado'||(!r?.erro&&[408,429,500,502,503,504].includes(res.status))||
+     const temporaria=['ocupado','tempo','servico','banco','rede'].includes(r?.erro)||(!r?.erro&&[408,429,500,502,503,504].includes(res.status))||
        r?.erro==='portal'&&/-(?:tempo|expirou|interrompida|rede|navegacao|encerrada|dns|fechado|recusada)$/.test(codigo)
      if(/-(?:unidade|divergente|ambiguo|origem|conta|recusado|verificacao)$/.test(codigo))limpar()
      const aviso=codigo.startsWith('lista-')&&temporaria?'A lista de exames não carregou.':avisoFalha(url,res.status,r?.erro,r?.codigo)
@@ -241,6 +283,7 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
      return
     }
     if(!Array.isArray(lab?r?.blocos:r?.estudos)){falha(avisoFalha(url,0,'formato'),true);return}
+    fase='leitura'
     const leitura=interpretar(r)
     const parcial=!!(r.historicoParcial||r.parcial||r.incompletos||r.falhas?.length||r.estado==='conferir')
     if((r.validouUnidade===false&&!r.listaIncompleta)||r.homonimo||['duplicado','nomeCadastro','nascimentoCadastro'].includes(r.estado)){
@@ -267,7 +310,13 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
     if(!atual||ctrl.signal.aborted)return
     const limite=window.setTimeout(()=>ctrl.abort(),80000)
     try{await aguardar(executar(),ctrl.signal)}
-    catch{if(atual)falha(ctrl.signal.aborted?'O portal excedeu o tempo de espera.':avisoFalha(url,0,'rede'),true)}
+    catch(erro){
+     if(!atual||controle!==ctrl)return
+     const motivo=ctrl.signal.aborted?'tempo':!navigator.onLine?'offline':fase==='envio'?'rede':
+      fase==='sessao'?'servico':fase==='leitura'||erro instanceof SyntaxError?'formato':'interrompida'
+     if(motivo==='offline')retomarAoVoltar=true
+     falha(avisoFalha(url,0,motivo),motivo!=='offline'&&motivo!=='formato')
+    }
     finally{window.clearTimeout(limite);pendente=false;ctrl.abort()}
    }
    fila.atual=fila.atual.then(processar,processar).catch(()=>{})
@@ -333,7 +382,7 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
    }
   },[chave,pronto,cnes,setor,numero,identidade,aberto])
   const dados=resposta?.chave===chave?resposta.dados:undefined
-  return {chave,cnes,pronto,identidade,leitura:dados?.leitura,itens:dados?.itens||[],ocupado:dados?.ocupado,incompleta:dados?.incompleta,
+  return {chave,cnes,pronto,identidade,leitura:dados?.leitura,itens:dados?.itens||[],ocupado:dados?.ocupado,incompleta:dados?.incompleta,login:dados?.login,
    atualizar:()=>ativos.get(chave)?.consultar(),aviso:pronto?dados?.aviso:'Informe o nome completo e a data de nascimento para conferir a identidade.'}
  }
 }

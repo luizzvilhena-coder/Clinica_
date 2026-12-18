@@ -2,7 +2,7 @@ import {setorAtual} from '@/lib/setor-api'
 import {setoresNegados} from '@/lib/permissoes-setores'
 import {NextRequest,NextResponse} from 'next/server'
 import {assinarAcesso,mesmaOrigem} from '@/lib/acesso-assinado'
-import {contextoSessao,gravarSessao} from '@/lib/autenticacao-profissional'
+import {contextoSessao,gravarSessao,manterConectado} from '@/lib/autenticacao-profissional'
 export async function middleware(req:NextRequest){
  const path=req.nextUrl.pathname
  if(path==='/login'||path.startsWith('/login/')||path.startsWith('/api/auth/')||path==='/api/auth'||path.startsWith('/_next/')||path==='/favicon.ico'||path==='/manifest.json'||/^\/(?:icon|apple-icon|placeholder)/.test(path)||path.startsWith('/formularios/')||path.startsWith('/documentos/'))return NextResponse.next()
@@ -21,7 +21,7 @@ export async function middleware(req:NextRequest){
    headers.set('x-clinica-contexto',await assinarAcesso({...sessao.contexto,metodo:req.method,caminho:path},'contexto-rota'))
    const escopo=req.nextUrl.clone();if(path.startsWith('/api/')&&Array.isArray(sessao.contexto.setoresPermitidos)&&!sessao.contexto.administrador)escopo.searchParams.set('setor',path.startsWith('/api/enfermaria')?'Enfermaria':setorAtual(req))
    const res=escopo.href!==req.nextUrl.href?NextResponse.rewrite(escopo,{request:{headers}}):NextResponse.next({request:{headers}})
-   if(sessao.sessao)gravarSessao(res,sessao.sessao)
+   if(sessao.sessao)gravarSessao(res,sessao.sessao,manterConectado(req))
    res.headers.set('Cache-Control','private, no-store');return res
   }
  }catch{return NextResponse.json({error:'Não foi possível conferir sua sessão. Tente novamente.'},{status:503,headers:{'Cache-Control':'no-store'}})}

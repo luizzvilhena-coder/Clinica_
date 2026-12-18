@@ -13,7 +13,7 @@ export const preferredRegion='gru1'
 export const maxDuration=90
 const resposta=(body:object,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'private, no-store'}})
 const reservar=controleDeConsultas()
-async function consultar(req:NextRequest){
+async function consultar(req:NextRequest,signal:AbortSignal,emitir?:(item:object)=>void){
  const autor=contextoAutorAtual()
  const setor=setorSolicitado(req)
  if(!setor||autor?.modo!=='profissional'||!autor.autor?.id||req.headers.get('origin')!==req.nextUrl.origin)return resposta({erro:'acesso'},403)
@@ -24,7 +24,7 @@ async function consultar(req:NextRequest){
  const vinculo=cnes+':'+autor.autor.id
  const acesso=contaDoPortal('LAB',cnes)
  if(!acesso)return resposta({erro:'configuracao'},503)
- const vaga=reservar(vinculo,aba,req.signal)
+ const vaga=reservar(vinculo,aba,signal)
  if(!vaga)return resposta({erro:'ocupado'},429)
  let etapa='leito'
  const passo=(nome:string)=>{etapa=nome}
@@ -34,20 +34,39 @@ async function consultar(req:NextRequest){
    let consulta=db.from(setor==='UTI'?'uti_leitos':'p6_setor_leitos').select('dados').eq('numero',numero)
    if(setor!=='UTI')consulta=consulta.eq('setor',setor)
    const {data,error}=await consulta.maybeSingle()
+   if(error)throw Error('banco')
    const p=data?.dados
-   return !error&&p&&pacienteValido(p)&&identidadePortal(p)===identidade?p:null
+   return p&&pacienteValido(p)&&identidadePortal(p)===identidade?p:null
   }
   const p=await paciente()
   if(!p)return resposta({erro:'leito'},409)
-  if(vaga.interrompida())return resposta({erro:'rede'},408)
+  if(vaga.interrompida())return resposta({erro:'tempo'},408)
   const {browser,page}=await abrirPortal('dgs.shiftcloud.com.br',passo)
   const fechar=()=>{void browser.close().catch(()=>{})}
+  let progresso:ReturnType<typeof setInterval>|undefined
   vaga.vincular(fechar)
-  if(vaga.interrompida())return resposta({erro:'rede'},408)
+  if(vaga.interrompida())return resposta({erro:'tempo'},408)
   try{
    const culturas=req.nextUrl.searchParams.get('culturas')==='1'?new BuscaCulturas(cnes):undefined
    const falhas=new Set<string>()
    const ctx:RevisaoPortal={culturas,falhas}
+   if(emitir){
+    let versao='',verificando=false
+    progresso=setInterval(async()=>{
+     if(verificando||vaga.interrompida())return
+     const blocos=culturas?culturas.resultados():ctx.conferidos||[]
+     const marca=blocos.map(b=>b.id).join('|')
+     if(!marca||marca===versao)return
+     verificando=true
+     try{
+      if(!await paciente()){vaga.encerrar();return}
+      if(!vaga.interrompida()){
+       emitir({parcial:true,blocos})
+       versao=marca
+      }
+     }catch{/* A resposta final exige nova conferência. */}finally{verificando=false}
+    },3500)
+   }
    const resultado=await lerDiagnogest(page,acesso,p,cnes,passo,ctx).catch(e=>{
     if(e instanceof Error&&['origem','ambiguo','divergente'].includes(e.message))throw e
     if(!ctx.conferidos?.length&&!culturas?.amostras.size)throw e
@@ -64,9 +83,43 @@ async function consultar(req:NextRequest){
    }
    return resposta({...resultado,estado,retomar,historicoParcial:parcial,falhas:[...falhas]})
   }finally{
+   clearInterval(progresso)
    vaga.encerrar()
   }
- }catch(erro){return resposta(falhaPortal(erro,etapa),502)}
+ }catch(erro){
+  if(erro instanceof Error&&erro.message==='banco')return resposta({erro:'banco'},503)
+  return resposta(falhaPortal(erro,etapa),502)
+ }
  finally{vaga.encerrar()}
 }
-export const POST=comAutorRota(consultar)
+// Manter o JSON para clientes antigos. Na leitura progressiva, cada linha
+// completa é independente e somente o último pacote encerra a consulta.
+export const POST=comAutorRota(async(req:NextRequest)=>{
+ if(req.headers.get('accept')!=='application/x-ndjson')return consultar(req,req.signal)
+ const cancelar=new AbortController()
+ const parar=()=>cancelar.abort()
+ req.signal.addEventListener('abort',parar,{once:true})
+ if(req.signal.aborted)parar()
+ const encoder=new TextEncoder()
+ const stream=new ReadableStream<Uint8Array>({
+  start(controller){
+   const emitir=(item:object)=>{
+    if(cancelar.signal.aborted)return
+    try{controller.enqueue(encoder.encode(JSON.stringify(item)+'\n'))}catch{parar()}
+   }
+   emitir({ativo:true})
+   const sinal=setInterval(()=>emitir({ativo:true}),4500)
+   const encerrar=()=>{clearInterval(sinal);try{controller.close()}catch{}}
+   cancelar.signal.addEventListener('abort',encerrar,{once:true})
+   void consultar(req,cancelar.signal,emitir).then(async res=>{
+    emitir({status:res.status,dados:await res.json()})
+   }).catch(()=>emitir({status:503,dados:{erro:'servico'}})).finally(()=>{
+    req.signal.removeEventListener('abort',parar)
+    cancelar.signal.removeEventListener('abort',encerrar)
+    encerrar()
+   })
+  },
+  cancel:parar
+ })
+ return new Response(stream,{headers:{'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'private, no-store, no-transform','X-Accel-Buffering':'no'}})
+})

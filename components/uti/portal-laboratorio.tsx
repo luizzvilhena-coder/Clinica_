@@ -1,5 +1,5 @@
 import {labGasoSalvoP6,type BlocoLabGasoP6} from '@/lib/laboratorio-gasometria-p6'
-import {criarConsulta,type LeitoPortal} from './consulta-portais'
+import {criarConsulta,entrarParaRetomar,type LeitoPortal} from './consulta-portais'
 
 export const situacoes:Record<string,string>={
  'sem-exames':'',
@@ -51,15 +51,15 @@ export function AvisoLab(props:LeitoPortal){
 }
 export function PortalLaboratorio(props:LeitoPortal&{onAdicionar:(b:BlocoLabGasoP6)=>void;ocupadoEditor:boolean}){
  const {s,onAdicionar,ocupadoEditor}=props
- const {cnes,atualizar,leitura,itens,pronto,ocupado,aviso,chave}=useLab(props)
+ const {cnes,atualizar,leitura,itens,pronto,ocupado,aviso,chave,login}=useLab(props)
  if(!props.numero||!props.setor||!cnes)return null
  const novos=itens.filter(b=>!repetida(s,b))
  const nota=aviso?.replace(/^Resultado disponível[ ]*/,'')
- if(!pronto||ocupado&&!novos.length||(!leitura&&!novos.length&&!nota))return null
+ if(!pronto||ocupado&&!novos.length&&!aviso?.includes('Renovando')||(!leitura&&!novos.length&&!nota))return null
  return <div key={chave} className="space-y-2 text-xs">
   {nota&&<div className="flex flex-wrap items-center justify-between gap-1">
    <strong role="status">{nota}</strong>
-   {nota!==situacoes.pendente&&<button type="button" className="ml-auto min-h-8 rounded border px-2" disabled={ocupadoEditor||ocupado} onClick={atualizar}>Tentar novamente</button>}
+   {!ocupado&&nota!==situacoes.pendente&&<button type="button" className="ml-auto min-h-8 rounded border px-2" disabled={ocupadoEditor||ocupado} onClick={login?entrarParaRetomar:atualizar}>{login?'Entrar no eClinic':'Tentar novamente'}</button>}
   </div>}
   {leitura&&<details className="border-t pt-1"><summary className="cursor-pointer py-2 font-semibold text-primary">Ver leitura original do laboratório</summary>
    <div className="whitespace-pre-wrap break-words rounded bg-background p-2">{leitura}</div>

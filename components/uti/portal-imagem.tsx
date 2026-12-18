@@ -1,5 +1,5 @@
 import {parAbdomePelve,jaAdicionado,compactarLaudo,textoParaAdicionar,type Estudo} from '@/lib/portal-imagem'
-import {criarConsulta,type LeitoPortal} from './consulta-portais'
+import {criarConsulta,entrarParaRetomar,type LeitoPortal} from './consulta-portais'
 
 type Props=LeitoPortal&{onAdicionar:(e:Estudo,laudo:string,par?:Estudo)=>void}
 const useImagem=criarConsulta<Estudo>('/api/imagem-mobilemed',r=>({
@@ -27,14 +27,14 @@ export function AvisoImagem(props:LeitoPortal){
 }
 export function PortalImagem(props:Props){
  const {s,onAdicionar}=props
- const {chave,cnes,pronto,itens,ocupado,atualizar,aviso}=useImagem(props)
+ const {chave,cnes,pronto,itens,ocupado,atualizar,aviso,login}=useImagem(props)
  if(!props.numero||!props.setor||!cnes)return null
  const novos=itens.filter(e=>!registrado(s,e))
  if(!pronto||ocupado&&!novos.length||(!novos.length&&!aviso))return null
  return <div key={chave} className="min-w-0 space-y-1 text-xs">
   {aviso&&<div className="flex flex-wrap items-center justify-between gap-1">
    <span role="status">{aviso}</span>
-   <button type="button" className="ml-auto min-h-8 rounded border px-2" disabled={ocupado} onClick={atualizar}>Tentar novamente</button>
+   <button type="button" className="ml-auto min-h-8 rounded border px-2" disabled={ocupado} onClick={login?entrarParaRetomar:atualizar}>{login?'Entrar no eClinic':'Tentar novamente'}</button>
   </div>}
   {novos.map(e=>{
    const rotulo=e.data.split('-').reverse().join('/')+' '+e.hora+' · '+e.tipo+(e.referencia?' · '+e.referencia:'')
