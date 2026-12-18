@@ -1,7 +1,7 @@
-import {jaAdicionado,compactarLaudo,textoParaAdicionar,type Estudo} from '@/lib/portal-imagem'
+import {parAbdomePelve,jaAdicionado,compactarLaudo,textoParaAdicionar,type Estudo} from '@/lib/portal-imagem'
 import {criarConsulta,type LeitoPortal} from './consulta-portais'
 
-type Props=LeitoPortal&{onAdicionar:(e:Estudo,laudo:string)=>void}
+type Props=LeitoPortal&{onAdicionar:(e:Estudo,laudo:string,par?:Estudo)=>void}
 const useImagem=criarConsulta<Estudo>('/api/imagem-mobilemed',r=>({
  itens:r.estudos,
  aviso:!r.validouUnidade?'Não foi possível conferir a unidade no Mobilemed.':
@@ -37,7 +37,8 @@ export function PortalImagem(props:Props){
    <button type="button" className="ml-auto min-h-8 rounded border px-2" onClick={atualizar}>Tentar novamente</button>
   </div>}
   {novos.map(e=>{
-   const rotulo=e.data.split('-').reverse().join('/')+' '+e.hora+' · '+e.tipo
+   const rotulo=e.data.split('-').reverse().join('/')+' '+e.hora+' · '+e.tipo+(e.referencia?' · '+e.referencia:'')
+   const par=parAbdomePelve(e,novos)
    const texto=textoParaAdicionar(e)
    const original=compactarLaudo(e.leitura||'')
    if(e.estado==='pendente')return <div key={e.id} className="flex flex-wrap justify-between gap-1 border-t pt-1">
@@ -48,7 +49,9 @@ export function PortalImagem(props:Props){
     {e.motivo&&<p>{e.motivo}</p>}
     <div className="whitespace-pre-line break-words rounded bg-background p-2 leading-tight">{texto||original||(!e.motivo&&'O texto do laudo não foi recebido.')}</div>
     {texto&&original&&texto!==original&&<details><summary className="cursor-pointer py-2 text-primary">Ver documento completo</summary><div className="whitespace-pre-line break-words rounded bg-background p-2 leading-tight">{original}</div></details>}
-    {texto&&<div className="flex justify-end pt-1"><button type="button" className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground" onClick={()=>onAdicionar(e,texto)}>Adicionar</button></div>}
+    {par&&<p className="pt-2 font-semibold">Mesmo laudo em {par.tipo}.</p>}
+    {texto&&<div className="flex flex-wrap justify-end gap-2 pt-1">
+     {par&&<button type="button" className="rounded border border-primary px-3 py-2 font-semibold text-primary" onClick={()=>onAdicionar(e,texto,par)}>Adicionar aos dois</button>}<button type="button" className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground" onClick={()=>onAdicionar(e,texto)}>Adicionar</button></div>}
    </details>
   })}
 

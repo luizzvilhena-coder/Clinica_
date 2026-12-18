@@ -300,7 +300,7 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
  const vazia=tela.getByText(/listagem vazia|nenhum (?:exame|registro|resultado)|n[aã]o (?:foram )?encontrad[oa]s? (?:exames|registros)/i).first()
  const hoje=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Belem'})
  const estudos:Estudo[]=[]
- const vistos=new Set<string>()
+ const ocorrencias=new Map<string,number>()
  let parcial=false,validouUnidade=contaConferida,homonimo=false
  const limite=Date.now()+9500
  do{
@@ -327,37 +327,58 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
    const correspondencias=candidatos.map(l=>({l,exame:conferirLinha(l,p,cnes,hoje)}))
    homonimo=correspondencias.some(({l})=>l.nascimento.replace(/^Nascimento:\s*/i,'').split('/').reverse().join('-')!==p.dataNascimento)
    for(const {l,exame} of correspondencias){
-    if(!exame||vistos.has(exame.id))continue
-    vistos.add(exame.id)
-    if(correspondencias.filter(x=>x.exame?.id===exame.id).length!==1){parcial=true;continue}
-    const item:Estudo={...exame,tipo:descreverImagem(exame.tipo,l.indicadores),estado:'conferir',motivo:'Não foi possível identificar um laudo único para este exame.'}
-    estudos.push(item)
+    if(!exame)continue
+    const tipo=descreverImagem(exame.tipo,l.indicadores)
+    // Uma data e um horário podem reunir vários procedimentos da mesma pessoa.
+    // Vincular o W à célula do procedimento na própria linha já conferida.
     const celula=(titulo:string)=>tela.locator('td[title='+JSON.stringify(titulo)+']')
-    const linha=linhas.filter({has:celula(l.nome)}).filter({has:celula(l.nascimento)}).filter({has:celula(l.data)})
-     .filter({has:tela.locator('img.img-circle[title='+JSON.stringify(l.unidade)+']')})
-    if(await linha.count()!==1){parcial=true;continue}
-    // O W identifica o documento. O texto do status só determina se a
-    // conclusão pode ser oferecida para gravação como resultado definitivo.
+    const palavras=exame.tipo.split(/\s+/).map(t=>t.replace(/[.*+?^$()|[\]{}\\]/g,'\\$&'))
+    const procedimento=celula(l.tipo).or(tela.locator('td:not([title]),td[title=""]').filter({hasText:new RegExp('^\\s*'+palavras.join('\\s+')+'\\s*$','i')}))
+    const candidatas=linhas.filter({has:celula(l.nome)}).filter({has:celula(l.nascimento)}).filter({has:celula(l.data)})
+     .filter({has:tela.locator('img.img-circle[title='+JSON.stringify(l.unidade)+']')}).filter({has:procedimento})
+    const chave=JSON.stringify([l.nome,l.nascimento,l.data,l.unidade,l.tipo])
+    const posicao=ocorrencias.get(chave)||0
+    ocorrencias.set(chave,posicao+1)
+    const linha=candidatas.nth(posicao)
+    const mesmas=correspondencias.filter(x=>x.exame?.id===exame.id).length
+    const sequencia=correspondencias.slice(0,correspondencias.findIndex(x=>x.l===l)).filter(x=>x.exame?.id===exame.id).length
+    const idLinha=sequencia?exame.id+'-e'+(sequencia+1):exame.id
+    const base:Estudo={...exame,id:idLinha,tipo,estado:'conferir',referencia:mesmas>1?'Exame '+(sequencia+1)+' de '+mesmas:undefined}
+    const conferir=async()=>linha.evaluate(tr=>{
+     const cells=Array.from((tr as HTMLTableRowElement).cells)
+     const i=cells.findIndex(td=>/^Nascimento:/i.test(td.title.trim()))
+     return [cells[i+1]?.title,cells[i]?.title.trim(),cells[i+3]?.title,tr.querySelector('img.img-circle[title]')?.getAttribute('title'),cells[i+2]?.title||cells[i+2]?.innerText]
+    },undefined,{timeout:1200}).then(campos=>JSON.stringify(campos)===chave).catch(()=>false)
+    if(!await conferir()){
+     estudos.push({...base,motivo:'A linha deste procedimento mudou durante a consulta. Atualize a lista.'})
+     parcial=true;continue
+    }
     const status=await linha.locator('span.assinado:visible,span.colors-prioridade:visible').allInnerTexts()
     const assinado=status.some(t=>/^(assinado|laudo assinado|laudo liberado)$/i.test(t.trim()))
     const pendente=status.some(t=>/^(aguardando(?: laudo| assinatura)?|pendente|sem laudo|em (?:laudo|digitação|análise)|não assinado)$/i.test(t.trim()))
     const botoes=linha.locator('.td-acoes :is(button,a,[role=button]):visible:has(.fa-file-word-o,.fa-file-word)')
-    const w=await botoes.count()?botoes:linha.locator('.td-acoes :is(button,a,[role=button]):visible:is([title*="visualizar impressão" i],[title*="visualizar laudo" i],[aria-label*="visualizar laudo" i]),.td-acoes i.fa-file-word-o:visible')
+    const outros=linha.locator('.td-acoes :is(button,a,[role=button]):visible:is([title*="visualizar impressão" i],[title*="visualizar laudo" i],[aria-label*="visualizar laudo" i])')
+    const w=await botoes.count()?botoes:await outros.count()?outros:linha.locator('.td-acoes :is(i.fa-file-word-o,i.fa-file-word):visible')
     const quantidade=await w.count()
-    if(!quantidade&&!assinado){
-     item.estado='pendente'
+    if(!quantidade){
+     if(!assinado)estudos.push({...base,estado:'pendente'})
+     else{estudos.push({...base,motivo:'O botão do laudo não apareceu nesta linha.'});parcial=true}
      continue
     }
-    if(quantidade!==1){item.motivo=quantidade?'Mais de um documento encontrado para o mesmo exame.':'O botão do laudo não apareceu na lista de exames.';parcial=true;continue}
-    if(Date.now()>limite+26000){item.motivo='O tempo da consulta terminou antes de abrir este laudo.';parcial=true;continue}
-    item.motivo='O portal não retornou o texto da janela do laudo.'
-    const conclusao=await lerJanela(tela,w,p,item).catch(()=>'')
-    if(item.leitura){
-     item.tipo=descreverImagem(exame.tipo,l.indicadores,item.leitura)
-     if(!item.motivo?.startsWith('Documento preliminar'))item.motivo=pendente?'Documento em processamento no portal. Apenas para leitura.':''
-     if(assinado&&!pendente&&conclusao){item.estado='liberado';item.conclusao=conclusao}
-    }else if(pendente)item.estado='pendente'
-    else parcial=true
+    for(let d=0;d<quantidade;d++){
+     const item:Estudo={...base,id:d?idLinha+'-d'+(d+1):idLinha,referencia:[base.referencia,quantidade>1?'Documento '+(d+1)+' de '+quantidade:''].filter(Boolean).join(' · ')}
+     estudos.push(item)
+     if(Date.now()>limite+26000){item.motivo='O tempo da consulta terminou antes de abrir este laudo.';parcial=true;break}
+     if(d&&(!await conferir()||await w.count()!==quantidade)){item.motivo='A lista de documentos mudou durante a leitura.';parcial=true;break}
+     item.motivo='O portal não retornou o texto da janela do laudo.'
+     const conclusao=await lerJanela(tela,w.nth(d),p,item).catch(()=>'')
+     if(item.leitura){
+      item.tipo=descreverImagem(exame.tipo,l.indicadores,item.leitura)
+      if(!item.motivo?.startsWith('Documento preliminar'))item.motivo=pendente?'Documento em processamento no portal. Apenas para leitura.':''
+      if(assinado&&!pendente&&conclusao){item.estado='liberado';item.conclusao=conclusao}
+     }else if(pendente)item.estado='pendente'
+     else parcial=true
+    }
    }
    break
   }

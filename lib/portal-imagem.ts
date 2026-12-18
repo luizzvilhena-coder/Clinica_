@@ -3,7 +3,7 @@ import {HOSPITAIS_DOCUMENTOS} from './hospitais-documentos-p6'
 
 export type UnidadeImagem='2694778'|'2337339'
 export type PacientePortal=Pick<LeitoState,'nomeCompleto'|'dataNascimento'|'admissaoHospital'|'prontuario'>
-export type Estudo={id:string;data:string;hora:string;tipo:string;estado:'pendente'|'liberado'|'conferir';conclusao?:string;leitura?:string;motivo?:string}
+export type Estudo={id:string;referencia?:string;data:string;hora:string;tipo:string;estado:'pendente'|'liberado'|'conferir';conclusao?:string;leitura?:string;motivo?:string}
 export const normalizar=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim().replace(/\s+/g,' ')
 export function unidadePlantao(nome:string){
  const n=normalizar(nome)
@@ -56,4 +56,19 @@ export function incorporarEstudos(st:LeitoState,identidade:string,estudos:Estudo
   exames.push({id:e.id,tipo:e.tipo,data:e.data,hora:e.hora,laudo,solicitado:false})
  }
  return exames.length===(st.examesImagem||[]).length?st:{...st,examesImagem:exames}
+}
+
+// Só oferecer gravação conjunta quando o texto integral coincidir nas duas regiões.
+export function parAbdomePelve(e:Estudo,itens:Estudo[]){
+ const regiao=(x:Estudo)=>{
+  const nome=normalizar(x.tipo)
+  if(!/^(?:TC|CT|TOMOGRAFIA)\b/.test(nome)||/CONFERIR MODALIDADE/.test(nome))return ''
+  if(/\b(?:PELVE|PELVIS|PELVIC[AO]|ABDOMEN? INFERIOR|BACIA)\b/.test(nome))return 'pelve'
+  return /\bABDOMEN?\b/.test(nome)?'abdome':''
+ }
+ const a=regiao(e)
+ const texto=compactarLaudo(e.leitura||'')
+ if(!a||!texto||!textoParaAdicionar(e))return
+ const iguais=itens.filter(x=>x.data===e.data&&x.hora===e.hora&&regiao(x)&&textoParaAdicionar(x)&&compactarLaudo(x.leitura||'')===texto)
+ if(iguais.length===2)return iguais.find(x=>regiao(x)!==a)
 }
