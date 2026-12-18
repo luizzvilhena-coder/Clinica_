@@ -139,7 +139,8 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
  etapa('site')
  // A página de entrada mostra o formulário antes de ligar os eventos.
  // Observar apenas o tipo de falha, nunca a URL, os campos ou o corpo.
- let diagnostico='',chamadas=0
+ let diagnostico='',chamadas=0,script=false
+ page.once('pageerror',()=>{script=true})
  const observar=(req:import('playwright-core').Request)=>{
   if(['xhr','fetch'].includes(req.resourceType()))chamadas++
  }
@@ -157,8 +158,10 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
  await email.waitFor({timeout:15000})
  if(new URL(page.url()).origin!==origem)throw Error('origem')
  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(acesso.usuario)){etapa('email');throw Error('conta')}
- await email.fill(acesso.usuario)
- await email.press('Tab')
+ await email.click()
+ await email.fill('')
+ await email.pressSequentially(acesso.usuario,{delay:25})
+ if(await email.inputValue()!==acesso.usuario){etapa('email');throw Error('campo')}
  const proximo=page.getByRole('button',{name:/^pr[oó]ximo$/i})
  const senha=page.locator('input[type=password]:visible')
  chamadas=0
@@ -169,7 +172,8 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
   await senha.waitFor({timeout:16000})
  }catch(e){
   if(diagnostico.startsWith('net::'))throw Error(diagnostico)
-  etapa(diagnostico||(chamadas?'servico':'formulario'))
+  const avisos=await page.locator('body').innerText({timeout:1000}).catch(()=>'')
+  etapa(diagnostico||(/captcha|rob[oô]/i.test(avisos)?'verificacao':/inválido|incorreto|não encontrado|não cadastrad/i.test(avisos)?'cadastro':chamadas?'servico':script?'pagina':'formulario'))
   throw e
  }finally{
   page.off('request',observar).off('requestfailed',falhou).off('response',resposta)
