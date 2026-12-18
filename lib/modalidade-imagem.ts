@@ -45,9 +45,10 @@ export function descreverImagem(tipo:string,indicadores:string[]=[],laudo=''){
  const uso=contraste([titulo,...indicadores,tecnica].join('\n'))
  if(!uso&&modo!=='TC'&&modo!=='RM')return nome
  const base=nome.replace(/\s*(?:·|-)?\s*(?:com contraste|sem contraste|contraste não informado|conferir contraste)$/i,'').trim()
- return base+' · '+(uso||'contraste não informado')
+ return uso?base+' · '+uso:base
 }
 
 export function nomeImagemSalva(tipo:string){
- return torax.test(chave(tipo))?descreverImagem(tipo):tipo
+ const titulo=tipo.replace(/\s*·\s*contraste não informado$/i,'').trim()
+ return torax.test(chave(titulo))?descreverImagem(titulo):titulo
 }

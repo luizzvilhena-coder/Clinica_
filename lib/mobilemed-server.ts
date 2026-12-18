@@ -97,11 +97,11 @@ export async function abrirPortal(host:string,etapa:EtapaPortal=()=>{}){
   return {browser,page:await context.newPage()}
  }catch(e){await browser.close().catch(()=>{});throw e}
 }
-async function lerJanela(page:Frame,alvo:ReturnType<Page['locator']>,p:PacientePortal,item:Estudo){
+async function lerJanela(page:Frame,abrir:()=>Promise<void>,p:PacientePortal,item:Estudo){
  const popup=page.page().waitForEvent('popup',{timeout:2400}).catch(()=>null)
  const dialogo=page.locator('md-dialog.report-review:visible, .modal:visible:not(.ng-hide), [role=dialog]:visible:not(.ng-hide)').first()
  if(await dialogo.isVisible())throw Error('janela anterior')
- await alvo.click({timeout:2200})
+ await abrir()
  const nova=await Promise.race([popup,dialogo.waitFor({state:'visible',timeout:2500}).then(()=>null).catch(()=>popup)])
  const tela=nova||page
  try{
@@ -300,7 +300,7 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
  const vazia=tela.getByText(/listagem vazia|nenhum (?:exame|registro|resultado)|n[aã]o (?:foram )?encontrad[oa]s? (?:exames|registros)/i).first()
  const hoje=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Belem'})
  const estudos:Estudo[]=[]
- const ocorrencias=new Map<string,number>()
+
  let parcial=false,validouUnidade=contaConferida,homonimo=false
  const limite=Date.now()+9500
  do{
@@ -329,37 +329,54 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
    for(const {l,exame} of correspondencias){
     if(!exame)continue
     const tipo=descreverImagem(exame.tipo,l.indicadores)
-    // Uma data e um horário podem reunir vários procedimentos da mesma pessoa.
-    // Vincular o W à célula do procedimento na própria linha já conferida.
-    const celula=(titulo:string)=>tela.locator('td[title='+JSON.stringify(titulo)+']')
-    const palavras=exame.tipo.split(/\s+/).map(t=>t.replace(/[.*+?^$()|[\]{}\\]/g,'\\$&'))
-    const procedimento=celula(l.tipo).or(tela.locator('td:not([title]),td[title=""]').filter({hasText:new RegExp('^\\s*'+palavras.join('\\s+')+'\\s*$','i')}))
-    const candidatas=linhas.filter({has:celula(l.nome)}).filter({has:celula(l.nascimento)}).filter({has:celula(l.data)})
-     .filter({has:tela.locator('img.img-circle[title='+JSON.stringify(l.unidade)+']')}).filter({has:procedimento})
-    const chave=JSON.stringify([l.nome,l.nascimento,l.data,l.unidade,l.tipo])
-    const posicao=ocorrencias.get(chave)||0
-    ocorrencias.set(chave,posicao+1)
-    const linha=candidatas.nth(posicao)
     const mesmas=correspondencias.filter(x=>x.exame?.id===exame.id).length
     const sequencia=correspondencias.slice(0,correspondencias.findIndex(x=>x.l===l)).filter(x=>x.exame?.id===exame.id).length
     const idLinha=sequencia?exame.id+'-e'+(sequencia+1):exame.id
     const base:Estudo={...exame,id:idLinha,tipo,estado:'conferir',referencia:mesmas>1?'Exame '+(sequencia+1)+' de '+mesmas:undefined}
-    const conferir=async()=>linha.evaluate(tr=>{
-     const cells=Array.from((tr as HTMLTableRowElement).cells)
-     const i=cells.findIndex(td=>/^Nascimento:/i.test(td.title.trim()))
-     return [cells[i+1]?.title,cells[i]?.title.trim(),cells[i+3]?.title,tr.querySelector('img.img-circle[title]')?.getAttribute('title'),cells[i+2]?.title||cells[i+2]?.innerText]
-    },undefined,{timeout:1200}).then(campos=>JSON.stringify(campos)===chave).catch(()=>false)
-    if(!await conferir()){
-     estudos.push({...base,motivo:'A linha deste procedimento mudou durante a consulta. Atualize a lista.'})
+    // A grade pode ser redesenhada ao fechar um laudo. Reencontrar o
+    // procedimento e acionar seu W na mesma leitura do DOM, sem guardar posição.
+    const obter=async(documento=-1,total=0)=>{
+     for(let tentativa=0;tentativa<3;tentativa++){
+      if(!tela.url().startsWith(origem+'/'))throw Error('origem')
+      const atual=await linhas.evaluateAll((trs,ref)=>{
+       const limpar=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toUpperCase()
+       const visivel=(e:HTMLElement)=>!!e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'
+       const correspondentes=trs.filter(tr=>{
+        const cells=Array.from((tr as HTMLTableRowElement).cells)
+        const i=cells.findIndex(td=>/^Nascimento:/i.test(td.title.trim()))
+        if(i<0||!cells[i+3])return false
+        const unidade=tr.querySelector('img.img-circle[title]')?.getAttribute('title')||''
+        return limpar(cells[i+1].title)===limpar(ref.nome)&&limpar(cells[i].title)===limpar(ref.nascimento)
+         &&limpar(cells[i+3].title)===limpar(ref.data)&&limpar(unidade)===limpar(ref.unidade)
+         &&limpar(cells[i+2].title||cells[i+2].innerText)===limpar(ref.tipo)
+       })
+       if(correspondentes.length!==ref.mesmas)return null
+       const tr=correspondentes[ref.sequencia]
+       if(!tr)return null
+       const status=Array.from(tr.querySelectorAll<HTMLElement>('span.assinado,span.colors-prioridade')).filter(visivel).map(e=>e.innerText.trim())
+       const icones=Array.from(tr.querySelectorAll<HTMLElement>('.td-acoes .fa-file-word-o,.td-acoes .fa-file-word'))
+       const alvos=Array.from(new Set(icones.map(e=>e.closest<HTMLElement>('button,a,[role=button]')||e).filter(visivel)))
+       const botoes=alvos.length?alvos:Array.from(tr.querySelectorAll<HTMLElement>('.td-acoes button,.td-acoes a,.td-acoes [role=button]')).filter(e=>visivel(e)&&/visualizar (?:impressao|laudo)/i.test(limpar([e.title,e.getAttribute('aria-label'),e.getAttribute('data-original-title')].join(' '))))
+       if(ref.documento>=0){
+        const w=botoes[ref.documento]
+        if(!w||ref.total!==botoes.length||!w.isConnected||w.matches(':disabled,[aria-disabled=true]'))return null
+        w.click()
+       }
+       return {status,quantidade:botoes.length}
+      },{nome:l.nome,nascimento:l.nascimento,unidade:l.unidade,data:l.data,tipo:l.tipo,mesmas,sequencia,documento,total})
+      if(atual)return atual
+      await tela.waitForTimeout(300)
+     }
+     return null
+    }
+    const alvo=await obter()
+    if(!alvo){
+     estudos.push({...base,motivo:'O portal não manteve este exame na lista após a atualização.'})
      parcial=true;continue
     }
-    const status=await linha.locator('span.assinado:visible,span.colors-prioridade:visible').allInnerTexts()
+    const {status,quantidade}=alvo
     const assinado=status.some(t=>/^(assinado|laudo assinado|laudo liberado)$/i.test(t.trim()))
     const pendente=status.some(t=>/^(aguardando(?: laudo| assinatura)?|pendente|sem laudo|em (?:laudo|digitação|análise)|não assinado)$/i.test(t.trim()))
-    const botoes=linha.locator('.td-acoes :is(button,a,[role=button]):visible:has(.fa-file-word-o,.fa-file-word)')
-    const outros=linha.locator('.td-acoes :is(button,a,[role=button]):visible:is([title*="visualizar impressão" i],[title*="visualizar laudo" i],[aria-label*="visualizar laudo" i])')
-    const w=await botoes.count()?botoes:await outros.count()?outros:linha.locator('.td-acoes :is(i.fa-file-word-o,i.fa-file-word):visible')
-    const quantidade=await w.count()
     if(!quantidade){
      if(!assinado)estudos.push({...base,estado:'pendente'})
      else{estudos.push({...base,motivo:'O botão do laudo não apareceu nesta linha.'});parcial=true}
@@ -369,9 +386,13 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
      const item:Estudo={...base,id:d?idLinha+'-d'+(d+1):idLinha,referencia:[base.referencia,quantidade>1?'Documento '+(d+1)+' de '+quantidade:''].filter(Boolean).join(' · ')}
      estudos.push(item)
      if(Date.now()>limite+26000){item.motivo='O tempo da consulta terminou antes de abrir este laudo.';parcial=true;break}
-     if(d&&(!await conferir()||await w.count()!==quantidade)){item.motivo='A lista de documentos mudou durante a leitura.';parcial=true;break}
      item.motivo='O portal não retornou o texto da janela do laudo.'
-     const conclusao=await lerJanela(tela,w.nth(d),p,item).catch(()=>'')
+     const conclusao=await lerJanela(tela,async()=>{
+      if(!await obter(d,quantidade)){
+       item.motivo='O botão do laudo não ficou disponível para este exame.'
+       throw Error('semacao')
+      }
+     },p,item).catch(()=>'')
      if(item.leitura){
       item.tipo=descreverImagem(exame.tipo,l.indicadores,item.leitura)
       if(!item.motivo?.startsWith('Documento preliminar'))item.motivo=pendente?'Documento em processamento no portal. Apenas para leitura.':''

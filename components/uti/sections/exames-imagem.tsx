@@ -66,7 +66,7 @@ export function ExamesImagem({s,update,confirmarSalvamento,hoje,hospital,numero,
  }
  const salvar=()=>{
   const anterior=origem?.tipo||(editId?.startsWith('mm-')?s.examesImagem?.find(e=>e.id===editId)?.tipo:'')
-  const sufixo=anterior?.match(/ · (?:sem contraste|contraste não informado|conferir contraste)$/i)?.[0]||''
+  const sufixo=anterior?.match(/ · (?:sem contraste|conferir contraste)$/i)?.[0]||''
   const projecao=tipo==='RX'&&local==='Tórax'?anterior?.match(/ \((?:AP|PA)\)$/i)?.[0]||'':''
   const nome=tipo==='Outro'?outro.trim():temRegiao?`${/^Angio-(?:TC|RM)\b/i.test(local)?local:`${tipo} DE ${local}`}${projecao}${lado&&LATERAIS.test(local)?` (${lado})`:''}${(tipo==='TC'||tipo==='RM')?(contraste?' · com contraste':sufixo):''}`:tipo
   const texto=compactarLaudo(laudo)
