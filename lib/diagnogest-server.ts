@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto'
 import type {Page} from 'playwright-core'
 import {normalizar,dataValida,type PacientePortal,type UnidadeImagem} from './portal-imagem'
-import type {AcessoPortal,EtapaPortal} from './mobilemed-server'
+import {preencherEntrada,type AcessoPortal,type EtapaPortal} from './mobilemed-server'
 import {lerLaboratorioLocalP6} from './importacao-laboratorio-local-p6'
 import {textoResumoLabGasoP6,temResultadosLabGasoP6} from './laboratorio-gasometria-p6'
 
@@ -66,16 +66,17 @@ export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePort
  const usuario=page.locator('#control_42:visible')
  await usuario.waitFor({timeout:15000})
  if(new URL(page.url()).origin!==origem)throw Error('origem')
- await usuario.fill(acesso.usuario)
- await page.locator('#control_45[type=password]').fill(acesso.senha)
+ await preencherEntrada(usuario,acesso.usuario)
+ await preencherEntrada(page.locator('#control_45[type=password]'),acesso.senha)
  await page.getByRole('button',{name:'Entrar',exact:true}).click()
  etapa('autenticacao')
- const conta=page.locator('#nomeUsuario')
- await conta.waitFor()
- if(new URL(page.url()).origin!==origem||!unidadeLab(await conta.innerText(),cnes))throw Error('unidade')
+ const conta=page.locator('[id=nomeUsuario]:visible')
+ await conta.first().waitFor({timeout:14000})
+ etapa('unidade')
+ if(new URL(page.url()).origin!==origem||!unidadeLab((await conta.allInnerTexts()).join(' '),cnes))throw Error('unidade')
  etapa('filtro')
- if(!await page.locator('#input_97').isVisible())await page.locator('#a_41').filter({hasText:/^Paciente$/i}).click()
- const campo=page.locator('#input_97')
+ if(!await page.locator('input[id=input_97]:visible').isVisible())await page.locator('[id=a_41]:visible').filter({hasText:/^Paciente$/i}).click()
+ const campo=page.locator('input[id=input_97]:visible')
  await campo.fill(p.nomeCompleto.trim())
  await campo.press('Enter')
  etapa('lista')

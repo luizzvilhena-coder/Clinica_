@@ -39,7 +39,10 @@ export type EtapaPortal=(codigo:string)=>void
 export function falhaPortal(erro:unknown,etapa:string){
  // Nunca transmitir mensagens do navegador, pois podem conter dados da ficha.
  const texto=erro instanceof Error?erro.message:''
- const classe=/ERR_CONNECTION_TIMED_OUT|ETIMEDOUT/.test(texto)?'expirou':
+ const classe=/strict mode violation/i.test(texto)?'multiplo':
+  /execution context was destroyed|navigation interrupted|frame was detached/i.test(texto)?'navegacao':
+  /invalid url/i.test(texto)?'endereco':
+  /ERR_CONNECTION_TIMED_OUT|ETIMEDOUT/.test(texto)?'expirou':
   /ERR_CONNECTION_RESET|ECONNRESET/.test(texto)?'interrompida':
   /ERR_CONNECTION_REFUSED|ECONNREFUSED/.test(texto)?'recusada':
   /ERR_CONNECTION_CLOSED/.test(texto)?'encerrada':
@@ -135,6 +138,16 @@ async function lerJanela(page:Page,alvo:ReturnType<Page['locator']>,p:PacientePo
   }
  }
 }
+// Algumas telas reinicializam os campos depois do carregamento. Conferir o
+// preenchimento antes do único envio e jamais repetir uma autenticação.
+export async function preencherEntrada(campo:import('playwright-core').Locator,valor:string){
+ for(let i=0;i<3;i++){
+  await campo.fill(valor)
+  await campo.page().waitForTimeout(320)
+  if(await campo.inputValue()===valor)return
+ }
+ throw Error('campo')
+}
 export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePortal,cnes:UnidadeImagem,etapa:EtapaPortal=()=>{}){
  etapa('site')
  // A página de entrada mostra o formulário antes de ligar os eventos.
@@ -158,10 +171,7 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
  await email.waitFor({timeout:15000})
  if(new URL(page.url()).origin!==origem)throw Error('origem')
  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(acesso.usuario)){etapa('email');throw Error('conta')}
- await email.click()
- await email.fill('')
- await email.pressSequentially(acesso.usuario,{delay:25})
- if(await email.inputValue()!==acesso.usuario){etapa('email');throw Error('campo')}
+ await preencherEntrada(email,acesso.usuario)
  const proximo=page.getByRole('button',{name:/^pr[oó]ximo$/i})
  const senha=page.locator('input[type=password]:visible')
  chamadas=0
@@ -179,7 +189,7 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
   page.off('request',observar).off('requestfailed',falhou).off('response',resposta)
  }
  if(new URL(page.url()).origin!==origem)throw Error('origem')
- await senha.fill(acesso.senha)
+ await preencherEntrada(senha,acesso.senha)
  etapa('entrar')
  const entrar=page.getByRole('button',{name:/^(?:entrar|acessar|login)$/i})
  if(await entrar.count()===1)await entrar.click()
