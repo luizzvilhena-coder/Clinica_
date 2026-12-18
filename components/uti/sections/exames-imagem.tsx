@@ -68,7 +68,7 @@ export function ExamesImagem({s,update,confirmarSalvamento,hoje,hospital,numero,
  const exames=imagensPorDataP6(s).filter(x=>!!x.laudo?.trim())
  const excluir=()=>{
   if(!editId||!window.confirm('Excluir este exame de imagem?'))return
-  update(st=>({...st,...(editId.startsWith('mm-')?{imagensIgnoradas:[...((st as {imagensIgnoradas?:string[]}).imagensIgnoradas||[]),editId]}:{}),examesImagem:(st.examesImagem||[]).filter(a=>a.id!==editId),
+  update(st=>({...st,examesImagem:(st.examesImagem||[]).filter(a=>a.id!==editId),
    p6Pendencias:(st.p6Pendencias||[]).filter(p=>p.id!=='imagem:'+editId)}))
   limpar()
  }
@@ -77,7 +77,7 @@ export function ExamesImagem({s,update,confirmarSalvamento,hoje,hospital,numero,
   setAberto(true)
  }
  return <div ref={editorRef} data-p6-frame="none" className="space-y-2 px-2 pb-2 pt-1">
-  <PortalImagem s={s} update={update} numero={numero} setor={setor} hospital={hospital}/>
+  <PortalImagem s={s} update={update} confirmarSalvamento={confirmarSalvamento} numero={numero} setor={setor} hospital={hospital}/>
   <InclusaoRegistroP6 rotulo="Adicionar exame de imagem" aberto={aberto} onAdicionar={adicionar}>
    <select aria-label="Selecionar exame de imagem" value={tipo} onChange={e=>{setTipo(e.target.value as Modalidade);setRegiao('');setRegiaoLivre('');setLado('');setContraste(false)}} className="w-full min-w-0 rounded border bg-background px-2 text-xs"><option value="">Selecionar...</option>{TIPOS.map(x=><option key={x} value={x}>{({TC:'Tomografia computadorizada',RX:'Radiografia',USG:'Ultrassonografia',RM:'Ressonância magnética'} as Record<string,string>)[x]||x}</option>)}</select>
   </InclusaoRegistroP6>

@@ -4,7 +4,7 @@ import {supabaseServer} from '@/lib/supabase-server'
 import {setorSolicitado} from '@/lib/setor-api'
 import {identidadePortal,pacienteValido} from '@/lib/portal-imagem'
 import {abrirPortal,lerMobilemed} from '@/lib/mobilemed-server'
-import {abrir,selar,duracao} from '@/lib/sessao-portal-server'
+import {contaDoPortal} from '@/lib/sessao-portal-server'
 
 export const runtime='nodejs'
 export const maxDuration=60
@@ -15,16 +15,12 @@ async function consultar(req:NextRequest){
  const setor=setorSolicitado(req)
  if(!setor||autor?.modo!=='profissional'||!autor.autor?.id||req.headers.get('origin')!==req.nextUrl.origin)return resposta({erro:'acesso'},403)
  if(!req.headers.get('content-type')?.includes('application/json')||Number(req.headers.get('content-length'))>5000)return resposta({erro:'dados'},400)
- const {numero,cnes,identidade,usuario,senha,sair}=await req.json().catch(()=>null)||{}
+ const {numero,cnes,identidade}=await req.json().catch(()=>null)||{}
  if(!Number.isInteger(numero)||numero<1||numero>10||(cnes!=='2694778'&&cnes!=='2337339'))return resposta({erro:'dados'},400)
- const cookie='ec_imagem_'+cnes,vinculo=cookie+':'+autor.autor.id
- const opcoes={httpOnly:true,secure:true,sameSite:'strict' as const,path:'/api/imagem-mobilemed'}
- const limpar=(r:NextResponse)=>{r.cookies.set(cookie,'',{...opcoes,maxAge:0});return r}
- if(sair)return limpar(resposta({erro:'conectar'}))
- const novo=typeof usuario==='string'&&typeof senha==='string'
- if(novo&&(!usuario.trim()||usuario.length>180||!senha||senha.length>240))return resposta({erro:'dados'},400)
- const acesso=novo?{usuario:usuario.trim(),senha}:abrir(req.cookies.get(cookie)?.value,vinculo)
- if(!acesso)return resposta({erro:'conectar'})
+ if(!autor.administrador)return resposta({erro:'acesso'},403)
+ const vinculo=cnes+':'+autor.autor.id
+ const acesso=contaDoPortal('IMAGEM',cnes)
+ if(!acesso)return resposta({erro:'configuracao'},503)
  const agora=Date.now()
  for(const [k,t] of ocupados)if(t<=agora)ocupados.delete(k)
  if(ocupados.has(vinculo))return resposta({erro:'ocupado'},429)
@@ -47,15 +43,13 @@ async function consultar(req:NextRequest){
   try{
    const resultado=await lerMobilemed(page,acesso,p,cnes)
    if(!await paciente())return resposta({erro:'leito'},409)
-   const r=resposta(resultado)
-   if(novo&&resultado.validouUnidade)r.cookies.set(cookie,selar(acesso,vinculo),{...opcoes,maxAge:duracao})
-   return r
+   return resposta(resultado)
   }finally{
    clearTimeout(timer)
    req.signal.removeEventListener('abort',fechar)
    await browser.close().catch(()=>{})
   }
  }catch{return resposta({erro:'portal'},502)}
- finally{ocupados.set(vinculo,Date.now()+4000)}
+ finally{ocupados.delete(vinculo)}
 }
 export const POST=comAutorRota(consultar)

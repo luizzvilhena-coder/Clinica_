@@ -83,6 +83,7 @@ import {SeletorCartoesP6} from './faixa-cartoes-p6'
 import { AvaliacaoBeiraLeito } from './avaliacao-beira-leito'
 import { Laboratorio } from './sections/laboratorio'
 import { Gasometria } from './sections/gasometria'
+import {AvisoImagem} from './portal-imagem'
 import { ExamesImagem } from './sections/exames-imagem'
 import { BundleUti } from './sections/bundle-uti'
 import { ITENS_BUNDLE, usaBundleUti } from '@/lib/bundle-uti'
@@ -1470,6 +1471,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
           {!cabecalhoNaLateral&&<span data-leito-numero="true" className="flex w-9 shrink-0 items-center justify-center text-2xl font-black tabular-nums text-blue-700 sm:w-11 sm:text-3xl" aria-hidden="true">{rotuloLeitoP6(setor,numero)}</span>}
           <span className="flex min-w-0 flex-col items-start justify-center gap-0.5 text-left">
             <span className="w-full break-words text-left text-sm font-extrabold leading-tight tracking-wide sm:text-base" title={nomeCabecalho}>{nomeCabecalho||s.iniciais||'Leito livre'}</span>
+            {!somenteLeitura&&<AvisoImagem s={s} numero={numero} hospital={hospital} setor={setor}/>}
             {idadeCabecalho&&<span className="w-full text-left text-[11px] font-semibold leading-tight sm:text-xs">{idadeCabecalho}</span>}
             {hdCabecalho&&<span className="w-full truncate text-left text-[10px] font-normal leading-tight text-slate-600 sm:text-[11px]" title={'Hipótese diagnóstica: '+s.diag}>HD: {hdCabecalho}</span>}
             {syncStatus==='erro'&&<span className="text-[9px] font-bold text-red-700">NÃO SALVO</span>}

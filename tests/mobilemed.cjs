@@ -2,7 +2,7 @@ const assert=require('node:assert/strict')
 const load=require('./helpers/carregar-ts.cjs')()
 const {conferirLinha,lerMobilemed,abrirPortal,origem}=load('lib/mobilemed-server')
 const {incorporarEstudos,identidadePortal,extrairConclusao,unidadePlantao,pacienteValido}=load('lib/portal-imagem')
-const {selar,abrir}=load('lib/sessao-portal-server')
+const {contaDoPortal}=load('lib/sessao-portal-server')
 const p={nomeCompleto:'Paciente Fictício',dataNascimento:'1990-01-01',admissaoHospital:'2026-01-01',prontuario:'teste'}
 const l={nome:'PACIENTE FICTICIO',nascimento:'Nascimento: 01/01/1990',unidade:'HPSM Guamá Humberto Maradei',data:'05/01/26 14:33',tipo:'TC Exemplo'}
 const guama='2694778',pinotti='2337339',hoje='2026-01-06'
@@ -25,15 +25,17 @@ assert.equal(inicial.examesImagem.length,1)
 assert.equal(incorporarEstudos(inicial,chave,[{...estudo,conclusao:'Outro'}]),inicial)
 assert.equal(incorporarEstudos(p,chave,[{...estudo,estado:'pendente'}]),p)
 assert.equal(incorporarEstudos({...p,nomeCompleto:'Outra Pessoa'},chave,[estudo]).examesImagem,undefined)
-assert.equal(incorporarEstudos({...p,imagensIgnoradas:[estudo.id]},chave,[estudo]).examesImagem,undefined)
-process.env.CLINICA_SESSION_SECRET=require('node:crypto').randomBytes(32).toString('hex')
 const cred={usuario:'teste@example.invalid',senha:require('node:crypto').randomUUID()}
-const dado=selar(cred,guama+'-profissional')
-assert(!dado.includes(cred.senha))
-assert.deepEqual(abrir(dado,guama+'-profissional'),cred)
-assert.equal(abrir(dado,pinotti+'-profissional'),null)
-assert.equal(abrir(dado,guama+'-outro'),null)
-assert.equal(abrir('X0'+dado.slice(3),guama+'-profissional'),null)
+process.env.ECLINIC_IMAGEM_GUAMA_USUARIO=cred.usuario
+process.env.ECLINIC_IMAGEM_GUAMA_SENHA=cred.senha
+delete process.env.ECLINIC_IMAGEM_PINOTTI_SENHA
+delete process.env.ECLINIC_LAB_GUAMA_SENHA
+process.env.VERCEL_ENV='production'
+assert.deepEqual(contaDoPortal('IMAGEM',guama),cred)
+assert.equal(contaDoPortal('IMAGEM',pinotti),null)
+assert.equal(contaDoPortal('LAB',guama),null)
+process.env.VERCEL_ENV='preview'
+assert.equal(contaDoPortal('IMAGEM',guama),null)
 async function simular(cnes){
  const {browser,page}=await abrirPortal('laudos.mobilemed.com.br')
  try{
@@ -49,4 +51,4 @@ async function simular(cnes){
   assert(r.homonimo)
  }finally{await browser.close()}
 }
-Promise.resolve().then(()=>simular(guama)).then(()=>simular(pinotti)).then(()=>console.log('OK · duas unidades simuladas, homônimo, conclusão, pendência, troca de leito, duplicação e sessão cifrada.')).catch(e=>{console.error(e);process.exitCode=1})
+Promise.resolve().then(()=>simular(guama)).then(()=>simular(pinotti)).then(()=>console.log('OK · duas unidades simuladas, homônimo, conclusão, pendência, troca de leito, duplicação e contas de servidor isoladas.')).catch(e=>{console.error(e);process.exitCode=1})

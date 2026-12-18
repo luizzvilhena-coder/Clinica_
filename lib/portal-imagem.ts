@@ -31,9 +31,8 @@ export function extrairConclusao(documento:string){
 export function incorporarEstudos(st:LeitoState,identidade:string,estudos:Estudo[]){
  if(identidadePortal(st)!==identidade)return st
  const exames=[...(st.examesImagem||[])]
- const ignorados=(st as LeitoState&{imagensIgnoradas?:string[]}).imagensIgnoradas||[]
  for(const e of estudos){
-  if(e.estado!=='liberado'||!e.conclusao||ignorados.includes(e.id)||!e.id.startsWith('mm-')||!dataValida(e.data))continue
+  if(e.estado!=='liberado'||!e.conclusao||!e.id.startsWith('mm-')||!dataValida(e.data))continue
   if(exames.some(x=>x.id===e.id||(x.data===e.data&&normalizar(x.tipo)===normalizar(e.tipo)&&normalizar(x.laudo||'')===normalizar(e.conclusao!))))continue
   exames.push({id:e.id,tipo:e.tipo,data:e.data,laudo:e.conclusao,solicitado:false})
  }
