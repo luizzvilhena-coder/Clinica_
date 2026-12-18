@@ -47,8 +47,9 @@ import {lerLocalPlantao} from '@/lib/local-plantao'
 import {plantaoAtual,CHAVE_CONFIRMACAO_PLANTAO} from '@/lib/plantao-atual'
 import {ConfirmacaoPlantaoP6} from './confirmacao-plantao-p6'
 import { ConsultaAtiva } from './consulta-portais'
-import { linhasHistoricoLabP6,coletasUltimoDiaP6,resultadosEmLinhaLabP6 } from '@/lib/laboratorio-gasometria-p6'
-import { currentLab, LAB_FIELDS, labTrend, previousLab } from '@/lib/lab-history'
+import { CAMPOS_HEMOGRAMA, campoExato } from '@/lib/laudo-laboratorio-pontilhado'
+import { linhasHistoricoLabP6,coletasUltimoDiaP6 } from '@/lib/laboratorio-gasometria-p6'
+import { currentLab, LAB_FIELDS, labTrend, parseLabText, type LabSnapshot } from '@/lib/lab-history'
 import {dataUltimaAlteracaoResumoP6} from '@/lib/carimbos-resumo-p6'
 import { Activity, X, Search } from 'lucide-react'
 import { consultarLeitosP6 } from '@/lib/leitura-leitos-em-lote-p6'
@@ -202,6 +203,19 @@ function dataAtbP6(v?:string){
  return v.replace(/[^\d/]/g,'')
 }
 /** Datas clínicas dos registros, não o carimbo de edição do prontuário. */
+// Filtro exclusivo da exibição no Resumo dos Leitos.
+const camposResumoLeitos=LAB_FIELDS.filter(([key])=>!CAMPOS_HEMOGRAMA.has(key)||key==='hb'||key==='ht'||key==='leuco')
+function examesResumoLeitos(coleta:LabSnapshot){
+ const values=Object.keys(coleta.values||{}).length?coleta.values:parseLabText(coleta.text||'')
+ const campos=camposResumoLeitos.filter(([key])=>values[key])
+ const extras=(values.outrosExames||[]).filter(({nome})=>{
+  const campo=campoExato(nome)?.[0]
+  if(campo&&CAMPOS_HEMOGRAMA.has(campo))return ['hb','ht','leuco'].includes(campo)
+  const rotulo=nome.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim()
+  return !/^(?:hemograma|eritrograma|leucograma|plaquetograma|hemacias?|eritrocitos?|rbc|hm|vcm|mcv|hcm|mch|chcm|mchc|rdw|plaquet\w*|plaq|plq|plt|vpm|mpv|pdw|retic\w*|blastos?|(?:pro|meta)?mielo\w*|linf\w*|neut\w*|monocitos?|mon|mono|eos\w*|baso\w*|bast\w*|seg\w*|granulocitos?|serie (?:branca|vermelha|plaquetaria)|observacoes do hemograma)\b/i.test(rotulo)
+ })
+ return {values,campos,extras}
+}
 function dataTituloResumoLeitosP6(valor?:string):string{
  const iso=valor?.match(/^(\d{4})-(\d{2})-(\d{2})/)
  return iso?iso[3]+'/'+iso[2]+'/'+iso[1]:''
@@ -247,7 +261,8 @@ function badgesTopicoP6(s:LeitoState|undefined,id:string,setor?:string):BadgeCli
   const coletas=coletasUltimoDiaP6(s.labHistory||[])
   const linhas=coletas.length?coletas:[{date:'',horaColeta:'',values:currentLab(s),text:''}]
   return linhas.flatMap(c=>{
-   const resultados=resultadosEmLinhaLabP6(c,s)
+   const {values,campos,extras}=examesResumoLeitos(c)
+   const resultados=[...campos.map(([key,label])=>key==='sorologias'?values[key]:label+' '+values[key]),...extras.map(e=>e.nome+' '+e.valor)].join(' / ')
    const data=c.date?dataAtbP6(c.date):dataUltimaAlteracaoResumoP6(s.datasUltimaAlteracaoTopicosP6?.laboratorio)
    return resultados?[{label:[data,c.horaColeta,resultados].filter(Boolean).join(' | '),kind:'laboratorio' as const}]:[]
   })
@@ -1578,16 +1593,15 @@ export function Painel({ setor }: { setor: string }) {
 <CartaoRecolhivelResumoP6 titulo="Sinais vitais" setor={setor} somenteLeitura={somenteLeitura} onEditar={()=>{if(leitoSelecionado)window.dispatchEvent(new CustomEvent('uti:editar-card-resumo',{detail:{numero:leitoSelecionado,setor,topico:'7',escala:escalaResumo,identidade:identidadeCondutas(leitoSelecionado,setor,resumo)}}))}} classeCorpo="p6-resumo-sinais-card"><div className="p6-resumo-sinais-cabecalho"><div className="mt-1 pr-10"><button type="button" disabled={somenteLeitura} aria-pressed={controlesSemAlteracoesAtivo(resumo,hoje)} onClick={()=>{if(!leitoSelecionado)return;const identidade=identidadeCondutas(leitoSelecionado,setor,resumo);setResumo(alternarControlesSemAlteracoes(resumo,hoje));window.dispatchEvent(new CustomEvent('uti:controles-sem-alteracoes',{detail:{numero:leitoSelecionado,setor,identidade}}))}} className={'min-h-9 rounded-md border px-2 py-1 text-[10px] font-bold lg:text-xs '+(controlesSemAlteracoesAtivo(resumo,hoje)?'border-emerald-700 bg-emerald-600 text-white':'border-border bg-card text-primary')}>Sem alterações?</button></div></div><SinaisVitaisResumo s={resumo} pediatria={setor==='Pediatria'} setor={setor}/>{!resumoUtiP6(setor)&&<div className="p6-resumo-eliminacoes mt-2" aria-label="Funções de eliminações"><b className="text-[11px] lg:text-sm uppercase text-primary">Funções de eliminações</b><FuncoesEliminacoesP6 s={resumo} resumo somenteLeitura={somenteLeitura} onChange={alteracao=>{if(!leitoSelecionado||somenteLeitura)return;const identidade=identidadeCondutas(leitoSelecionado,setor,resumo);setResumo(atual=>atual&&leitoSelecionadoRef.current===leitoSelecionado&&identidadeCondutas(leitoSelecionado,setor,atual)===identidade?alterarEliminacoesP6(atual,alteracao):atual);window.dispatchEvent(new CustomEvent('uti:funcoes-eliminacoes',{detail:{numero:leitoSelecionado,setor,identidade,alteracao}}))}}/></div>}<div className="p6-resumo-sinais-foto"><FotoSinaisVitaisResumo key={`${setor}-${leitoSelecionado}`} s={resumo} numero={leitoSelecionado} setor={setor}/></div></CartaoRecolhivelResumoP6>,
 <CartaoRecolhivelResumoP6 titulo="Laboratório" setor={setor} somenteLeitura={somenteLeitura} onEditar={()=>{if(leitoSelecionado)window.dispatchEvent(new CustomEvent('uti:editar-card-resumo',{detail:{numero:leitoSelecionado,setor,topico:'8',escala:escalaResumo,identidade:identidadeCondutas(leitoSelecionado,setor,resumo)}}))}} data={ultimaDataLaboratorioResumoLeitosP6(resumo)} complemento={<span className="p6-laboratorio-comparativo text-muted-foreground" title="Setas comparam cada resultado ao exame anterior disponível">↑ ↓ Comparativo com o anterior</span>}>{
  coletasResumo.filter(c=>c.date===coletasResumo[0]?.date).map((latest,indice)=>{
-  const values=latest.values
+  const {values,campos,extras}=examesResumoLeitos(latest)
+  if(!campos.length&&!extras.length)return null
   return <div className="p6-resumo-labs flex flex-wrap text-[11px] lg:text-sm" key={indice}>
    {latest.horaColeta&&<b>{latest.horaColeta}</b>}
-   {LAB_FIELDS.filter(([key])=>values[key]).map(([key,label])=>{
+   {campos.map(([key,label])=>{
     const trend=labTrend(values[key]||'',coletasResumo.slice(indice+1).find(c=>c.values[key])?.values[key]||'')
     return <span key={key} className="inline-flex items-center gap-0.5 border-r border-border/60 last:border-0">{key==='sorologias'?values[key]:`${label} ${values[key]}`} <b className={trend==='up'?'ml-0.5 text-xs font-semibold leading-none text-emerald-600 dark:text-emerald-400':trend==='down'?'ml-0.5 text-xs font-semibold leading-none text-red-600 dark:text-red-400':'ml-0.5 text-xs font-medium leading-none text-muted-foreground'} aria-label={trend==='up'?'Aumentou':trend==='down'?'Diminuiu':trend==='same'?'Estável':'Sem comparação'}>{trend==='up'?'▲':trend==='down'?'▼':trend==='same'?'→':''}</b></span>
    })}
-   {values.outrosExames?.map((e,i)=><span key={i}>{e.nome} {e.valor}</span>)}
-   {values.observacaoHemograma&&<span>{values.observacaoHemograma}</span>}
-   {!Object.keys(values).length&&latest.text}
+   {extras.map((e,i)=><span key={i}>{e.nome} {e.valor}</span>)}
   </div>
  })
 }<ClearanceResumoP6 key={identidadeCondutas(leitoSelecionado,setor,resumo)} s={resumo} numero={leitoSelecionado} setor={setor} somenteLeitura={somenteLeitura} onLaboratorio={()=>window.dispatchEvent(new CustomEvent('uti:editar-card-resumo',{detail:{numero:leitoSelecionado,setor,topico:'8',escala:escalaResumo,identidade:identidadeCondutas(leitoSelecionado,setor,resumo)}}))}/><ResumoGasometria s={resumo} className="mt-2 rounded border p-1"/></CartaoRecolhivelResumoP6>,
