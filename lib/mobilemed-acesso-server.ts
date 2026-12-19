@@ -1,6 +1,5 @@
 import {NextRequest,NextResponse} from 'next/server'
 import {comAutorRota,contextoAutorAtual} from './contexto-profissional-server'
-import {acessoPremiumAtual} from './premium-auth'
 import type {UnidadeImagem} from './portal-imagem'
 
 export function contaMobilemed(cnes:UnidadeImagem){
@@ -16,7 +15,7 @@ export function contaMobilemed(cnes:UnidadeImagem){
 export function comAutorMobilemed(handler:(req:NextRequest)=>Promise<Response>){
  return comAutorRota(async(req:NextRequest)=>{
   const c=contextoAutorAtual()
-  if(c?.modo!=='profissional'||!c.autor?.id||!c.administrador||!acessoPremiumAtual(req.cookies.get('p6_premium')?.value)){
+  if(c?.modo!=='profissional'||!c.autor?.id||!c.administrador){
    return NextResponse.json({erro:'acesso'},{status:403,headers:{'Cache-Control':'private, no-store'}})
   }
   return handler(req)

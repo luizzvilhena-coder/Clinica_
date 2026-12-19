@@ -19,7 +19,7 @@ async function consultar(req:NextRequest){
  const {numero,cnes,identidade,aba,concluidos}=await req.json().catch(()=>null)||{}
  if(!Number.isInteger(numero)||numero<1||numero>10||(cnes!=='2694778'&&cnes!=='2337339'))return resposta({erro:'dados'},400)
  if(!autor.administrador)return resposta({erro:'acesso'},403)
- const vinculo=cnes+':'+autor.autor.id
+ const vinculo=JSON.stringify([cnes,autor.autor.id,setor,numero,identidade])
  const acesso=contaMobilemed(cnes)
  if(!acesso)return resposta({erro:'configuracao'},503)
  const vaga=reservar(vinculo,aba,req.signal)

@@ -92,7 +92,14 @@ export async function abrirPortal(host:string,etapa:EtapaPortal=()=>{}){
   context.setDefaultTimeout(9000)
   await context.route('**/*',route=>{
    const u=new URL(route.request().url())
-   const permitido=u.protocol==='https:'&&(u.hostname===host||(host==='laudos.mobilemed.com.br'&&u.hostname.endsWith('.mobilemed.com.br')))&&!u.port
+   // Bibliotecas públicas referenciadas pela própria tela de login. Bloquear
+   // essas dependências pode impedir a inicialização do formulário.
+   const biblioteca=u.hostname==='cdn.jsdelivr.net'&&route.request().method()==='GET'&&route.request().resourceType()==='script'&&[
+    '/npm/qrcode/build/qrcode.min.js',
+    '/npm/@elastic/apm-rum@5/dist/bundles/elastic-apm-rum.umd.min.js',
+    '/npm/lz-string@1.5.0/libs/lz-string.min.js',
+   ].includes(u.pathname)
+   const permitido=u.protocol==='https:'&&(u.hostname===host||(host==='laudos.mobilemed.com.br'&&u.hostname.endsWith('.mobilemed.com.br'))||biblioteca)&&!u.port
    return permitido?route.continue():route.abort('blockedbyclient')
   })
   return {browser,page:await context.newPage()}
@@ -206,9 +213,10 @@ export async function aguardarPainel(inicio:Page,host:string,localizar:(f:Frame)
 }
 export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePortal,cnes:UnidadeImagem,etapa:EtapaPortal=()=>{},estudos:Estudo[]=[],concluidos=new Set<string>(),fim=Date.now()+68000){
  etapa('site')
- // A tela pode recriar o campo enquanto inicializa. Usar os eventos de
- // teclado e confirmar a próxima etapa; requisições de fundo não provam login.
+ // A tela pode recriar o campo enquanto inicializa. Confirmar a próxima
+ // etapa; requisições de fundo não provam que o formulário avançou.
  await page.goto(origem+'/login?t='+Date.now(),{waitUntil:'domcontentloaded',timeout:18000})
+ await page.waitForLoadState('networkidle',{timeout:2200}).catch(()=>{})
  etapa('entrada')
  const email=page.locator('input[type=email]:visible')
  await email.waitFor({timeout:15000})
@@ -219,9 +227,7 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
  for(let tentativa=0;tentativa<2;tentativa++){
   if(await senha.isVisible())break
   etapa('email')
-  await email.fill('')
-  await email.pressSequentially(acesso.usuario.trim(),{delay:20})
-  await email.press('Tab')
+  await preencherEntrada(email,acesso.usuario.trim())
   if(new URL(page.url()).origin!==origem)throw Error('origem')
   etapa('proximo')
   if(!await senha.isVisible()&&await proximo.isVisible()){

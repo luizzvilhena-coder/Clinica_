@@ -11,11 +11,12 @@ function registrado(s:Props['s'],e:Estudo){
  return jaAdicionado(s.examesImagem,e)
 }
 export function AvisoImagem(props:LeitoImagem){
- const {itens,aviso,incompleta}=useConsultaImagem(props)
+ const {itens,aviso,incompleta,ocupado,ativa}=useConsultaImagem(props)
+ if(!ativa)return null
  const novos=itens.filter(x=>!registrado(props.s,x))
  const liberados=novos.filter(x=>x.estado==='liberado').length
  const pendentes=novos.filter(x=>x.estado==='pendente').length
- if(!novos.length)return incompleta?<span className="text-xs font-bold text-primary">Imagem · {aviso}</span>:null
+ if(!novos.length)return aviso||ocupado||incompleta?<span role="status" className="text-xs font-bold text-primary">Imagem · {aviso||'Consultando MobileMed…'}</span>:null
  return <span className="text-xs font-bold text-primary">Imagem · {[
   liberados?liberados===1?'Laudo liberado':liberados+' laudos liberados':'',
   pendentes?pendentes===1?'Laudo pendente':pendentes+' laudos pendentes':'',
@@ -25,19 +26,14 @@ export function AvisoImagem(props:LeitoImagem){
 }
 export function PortalImagem(props:Props){
  const {s,onAdicionar}=props
- const {chave,cnes,pronto,itens,ocupado,atualizar,aviso,automatico,alterarAutomatico,podeConsultar}=useConsultaImagem(props)
- if(!props.numero||!props.setor||!cnes)return null
+ const {chave,cnes,pronto,itens,ocupado,atualizar,aviso,podeConsultar}=useConsultaImagem(props)
  const novos=ultimosDias(itens)
- if(!pronto||!podeConsultar&&!novos.length&&!aviso)return null
- return <div key={chave} className="min-w-0 space-y-1 text-xs">
-  {podeConsultar&&<div className="flex flex-wrap items-center justify-between gap-1">
-   <label className="flex items-center gap-1"><input type="checkbox" checked={automatico} onChange={e=>alterarAutomatico(e.target.checked)}/>Consultar imagens ao abrir o leito</label>
-   {!aviso&&<button type="button" disabled={ocupado} className="rounded border px-2 py-1" onClick={atualizar}>{ocupado?'Consultando…':'Atualizar imagens'}</button>}
-  </div>}
-  {aviso&&<div className="flex flex-wrap items-center justify-between gap-1">
-   <span role="status">{aviso}</span>
-   <button type="button" className="ml-auto min-h-8 rounded border px-2" disabled={ocupado} onClick={atualizar}>Atualizar</button>
-  </div>}
+ return <div key={chave} aria-label="Consulta MobileMed" className="min-w-0 space-y-1 rounded border border-primary/30 p-2 text-xs">
+  <strong className="text-primary">MobileMed · Imagens e laudos</strong>
+  <div className="flex flex-wrap items-center justify-between gap-2">
+   <span role="status" aria-live="polite">{aviso||'Laudos consultados deste leito.'}</span>
+   <button type="button" className="ml-auto min-h-8 rounded border border-primary px-3 font-semibold text-primary disabled:opacity-50" disabled={ocupado||!podeConsultar} onClick={atualizar}>{ocupado?'Consultando…':'Atualizar'}</button>
+  </div>
   {novos.map(e=>{
    const rotulo=e.data.split('-').reverse().join('/')+' '+e.hora+' · '+e.tipo+(e.referencia?' · '+e.referencia:'')
    if(registrado(s,e))return <div key={e.id} className="border-t py-1 font-semibold">{rotulo} · Laudo já incluído</div>
