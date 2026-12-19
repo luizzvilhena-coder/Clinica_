@@ -103,6 +103,53 @@ function renovarSessao(forcar=false):Promise<AcessoConsulta>{
 }
 let aba=''
 const filaLaboratorio={atual:Promise.resolve()}
+type EnvioDgs=()=>Promise<Response>
+type PedidoDgs={culturas:boolean;signal:AbortSignal;enviar:(signal:AbortSignal)=>Promise<Response>;executar:(enviar?:EnvioDgs)=>Promise<void>}
+const aguardandoDgs=new Map<string,PedidoDgs>()
+// Somente pedidos simultâneos da mesma internação compartilham a sessão.
+// Cada leitor consome seu canal e pode ser interrompido independentemente.
+function agendarDgs(chave:string,pedido:PedidoDgs){
+ const anterior=aguardandoDgs.get(chave)
+ const enfileirar=(fn:()=>Promise<void>)=>{
+  filaLaboratorio.atual=filaLaboratorio.atual.then(fn,fn).catch(()=>{})
+ }
+ if(!anterior||anterior.signal.aborted||anterior.culturas===pedido.culturas){
+  aguardandoDgs.set(chave,pedido)
+  window.setTimeout(()=>{
+   if(aguardandoDgs.get(chave)!==pedido)return
+   aguardandoDgs.delete(chave)
+   enfileirar(()=>pedido.executar())
+  },160)
+  return
+ }
+ aguardandoDgs.delete(chave)
+ const [lab,cult]=pedido.culturas?[anterior,pedido]:[pedido,anterior]
+ enfileirar(async()=>{
+  if(lab.signal.aborted)return cult.executar()
+  if(cult.signal.aborted)return lab.executar()
+  const ctrl=new AbortController()
+  const parar=()=>{if(lab.signal.aborted&&cult.signal.aborted)ctrl.abort()}
+  for(const p of [lab,cult])p.signal.addEventListener('abort',parar,{once:true})
+  const respostas=new Map<number,Promise<[Response,Response]>>()
+  const canal=(i:0|1)=>{
+   let n=0
+   return async()=>{
+    const numero=n++
+    let par=respostas.get(numero)
+    if(!par){
+     par=lab.enviar(ctrl.signal).then((r):[Response,Response]=>[r,r.clone()])
+     respostas.set(numero,par)
+    }
+    return (await par)[i]
+   }
+  }
+  try{await Promise.all([lab.executar(canal(0)),cult.executar(canal(1))])}
+  finally{
+   for(const p of [lab,cult])p.signal.removeEventListener('abort',parar)
+   ctrl.abort()
+  }
+ })
+}
 const pendenciasLogin=new Set<()=>void>()
 const expirada='O eClinic não confirmou sua sessão. A consulta será retomada quando o acesso voltar.'
 // Só a preferência é local. O servidor continua escolhendo a conta pelo CNES.
@@ -149,6 +196,7 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
  const ativos=new Map<string,Estado<T>>()
  const memoria=new Map<string,{autor:string;dados:Resposta<T>;ate:number}>()
  const lab=url.includes('lab-diagnogest')
+ const culturas=url.includes('culturas=1')
  const fila=lab?filaLaboratorio:{atual:Promise.resolve()}
  const preferencia=(cnes:string)=>'p6:consultar-ao-abrir:'+(lab?'lab:':'imagem:')+cnes
  function iniciar(chave:string,setor:string,numero:number,cnes:string,identidade:string,slot:string,hash:string,aberto:boolean){
@@ -249,7 +297,15 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
    controle=ctrl
    exibir({itens:esperandoLogin?[]:conferidos,leitura:esperandoLogin?undefined:original,aviso:'Aguardando consulta…',ocupado:true})
    let fase='sessao'
-   async function executar(){
+   const enviar=(signal:AbortSignal,junto=false)=>fetch(rotaSetor(junto?'/api/lab-diagnogest?comCulturas=1':url,setor),{
+    method:'POST',headers:{'Content-Type':'application/json',Accept:lab&&!convencional?'application/x-ndjson':'application/json'},
+    cache:'no-store',credentials:'same-origin',signal,
+    body:JSON.stringify({numero,cnes,identidade,aba:aba||=crypto.randomUUID(),concluidos:automatica?[...concluidos].slice(0,48):[]})
+   })
+   async function executar(compartilhado?:EnvioDgs){
+    const canalCultura=!!compartilhado&&culturas
+    const separar=(dados:any)=>canalCultura&&dados?.blocos&&!dados.erro?
+     dados.culturasDaFicha||{blocos:[],estado:'conferir',historicoParcial:true,retomar:true,falhas:['retornoProcedimento']}:dados
     // O próprio POST confere a sessão, o administrador, a unidade e o paciente.
     // Uma pré-consulta /auth indisponível não deve impedir um POST autorizado.
     if(esperandoLogin&&!await autorizar(true,ctrl.signal)||ctrl.signal.aborted)return
@@ -257,8 +313,7 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
     exibir({itens:conferidos,leitura:original,aviso:url.includes('culturas=1')?'Buscando culturas no laboratório…':'Consultando exames…',ocupado:true})
     const buscar=async()=>{
      fase='envio'
-     const res=await fetch(rotaSetor(url,setor),{method:'POST',headers:{'Content-Type':'application/json',Accept:lab&&!convencional?'application/x-ndjson':'application/json'},cache:'no-store',credentials:'same-origin',signal:ctrl.signal,
-      body:JSON.stringify({numero,cnes,identidade,aba:aba||=crypto.randomUUID(),concluidos:automatica?[...concluidos].slice(0,48):[]})})
+     const res=await (compartilhado?compartilhado():enviar(ctrl.signal))
      fase='recebimento'
      const responsavel=res.headers.get('x-eclinic-autor')
      if(!atual||ctrl.signal.aborted||controle!==ctrl)throw Error('interrompida')
@@ -279,7 +334,14 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
         for(const linha of linhas){
          if(!linha.trim())continue
          const pacote=JSON.parse(linha)
-         if(pacote.status&&pacote.dados)return {res:{status:Number(pacote.status),ok:pacote.status===200},r:pacote.dados}
+         if(canalCultura&&pacote.fimCulturas)return {res:{status:200,ok:true},r:pacote.fimCulturas}
+         if(pacote.status&&pacote.dados)return {res:{status:Number(pacote.status),ok:pacote.status===200},r:separar(pacote.dados)}
+         if(canalCultura&&pacote.parcial){
+          if(!pacote.amostras?.length)continue
+          pacote.blocos=pacote.amostras
+          pacote.andamentos=[]
+          pacote.concluidos=[]
+         }
          if(pacote.parcial&&Array.isArray(pacote.blocos)&&atual&&controle===ctrl&&!ctrl.signal.aborted){
           for(const id of pacote.concluidos||[])concluidos.add(id)
           const itens=new Map(conferidos.map(item=>[item.id,item]))
@@ -293,7 +355,7 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
       }finally{leitor.releaseLock()}
      }
      const r=await res.json().catch(()=>null)
-     return {res,r}
+     return {res,r:separar(r)}
     }
     let {res,r}=await buscar()
     if(ctrl.signal.aborted||!atual)return
@@ -353,7 +415,7 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
     tentativas=0;recuperando=false
     guardar(leitura);exibir(leitura)
    }
-   const processar=async()=>{
+   const processar=async(compartilhado?:EnvioDgs)=>{
     if(!atual)return
     if(ctrl.signal.aborted){
      pendente=false
@@ -362,7 +424,7 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
      return
     }
     const limite=window.setTimeout(()=>ctrl.abort(),80000)
-    try{await aguardar(executar(),ctrl.signal)}
+    try{await aguardar(executar(compartilhado),ctrl.signal)}
     catch(erro){
      if(!atual||controle!==ctrl)return
      const motivo=!navigator.onLine?'offline':ctrl.signal.aborted?'tempo':fase==='envio'?'rede':
@@ -373,7 +435,10 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
     }
     finally{window.clearTimeout(limite);pendente=false;ctrl.abort()}
    }
-   fila.atual=fila.atual.then(processar,processar).catch(()=>{})
+   if(lab)agendarDgs(JSON.stringify([chave,autor,esperandoLogin,convencional]),{
+    culturas,signal:ctrl.signal,enviar:signal=>enviar(signal,true),executar:processar
+   })
+   else fila.atual=fila.atual.then(()=>processar(),()=>processar()).catch(()=>{})
   }
   const reabrir=()=>{
    if(!atual||document.hidden||!navigator.onLine||pendente)return
@@ -396,7 +461,7 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
     conferidos=salvo.dados.itens;original=salvo.dados.leitura
    }
    consultar()
-  },restaurar?0:url.includes('culturas=1')?1700:lab?450:300)
+  },restaurar?0:lab?450:300)
   const hora=window.setInterval(()=>{
    if(automatico()&&!document.hidden&&!esperandoLogin&&retomada===undefined)consultar()
   },3600000)

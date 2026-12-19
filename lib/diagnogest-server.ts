@@ -12,7 +12,7 @@ const dataBR=(s:string)=>s.split('-').reverse().join('/')
 const normalNome=(n:string)=>normalizar(n).replace(/[\u200B-\u200D\uFEFF]/g,'').replace(/['’.-]/g,' ').replace(/\s+/g,' ').trim()
 type Andamento={id:string;date:string;horaColeta:string;pedido:boolean;situacaoPortal:'pendente'|'incompleto';exame:string}
 const naoPronto=/\b(?:n[aã]o pront[oa]s?|ainda n[aã]o (?:dispon[ií]vel|liberad[oa])|n[aã]o liberad[oa]|pendentes?|aguardando|em (?:processamento|andamento|an[aá]lise|incuba[cç][aã]o)|a liberar|a coletar|n[aã]o coletad[ao])\b/i
-export type RevisaoPortal={publicar?:()=>Promise<void>;anteriores?:Set<string>;concluidos?:Set<string>;retomados?:number;andamentos?:Map<string,Andamento>;culturas?:BuscaCulturas;falhas:Set<string>;conferidos?:ColetaPortal[];cnes?:UnidadeImagem}
+export type RevisaoPortal={naFicha?:(tela:Frame)=>Promise<boolean>;filtroAtivo?:Frame;publicar?:()=>Promise<void>;anteriores?:Set<string>;concluidos?:Set<string>;retomados?:number;andamentos?:Map<string,Andamento>;culturas?:BuscaCulturas;falhas:Set<string>;conferidos?:ColetaPortal[];cnes?:UnidadeImagem}
 type ReferenciaPedido={codigoPedido:string;codigoAmostra:string;procedimento:string;solicitacao:string}
 
 function identidadeLaudo(cabecalho:string,p:PacientePortal){
@@ -187,7 +187,7 @@ async function caixaProcedimento(tela:Frame){
  })
  return indice>=0?caixas.nth(indice):undefined
 }
-async function filtrarCulturas(tela:Frame){
+async function filtrarCulturas(tela:Frame,ctx:RevisaoPortal){
  if(!tela.url().startsWith(origem+'/'))throw Error('origem')
  const abrir=exibirFiltros(tela)
  let campo=await caixaProcedimento(tela)
@@ -204,10 +204,11 @@ async function filtrarCulturas(tela:Frame){
  }
  if(!campo)return 'campoProcedimento'
  if(!tela.url().startsWith(origem+'/'))throw Error('origem')
- await campo.click({timeout:1800})
- await campo.press('ControlOrMeta+a',{timeout:1500})
- await campo.pressSequentially('CULT',{delay:85,timeout:2200})
- if(normalizar(await campo.inputValue({timeout:1000}))!=='CULT')return 'valorProcedimento'
+ ctx.filtroAtivo=tela
+ await preencherEntrada(campo,'CULT','nome')
+ const atual=await caixaProcedimento(tela)
+ if(!atual||normalizar(await atual.inputValue({timeout:1000}))!=='CULT')return 'valorProcedimento'
+ campo=atual
  await campo.press('Enter',{timeout:2000})
  return ''
 }
@@ -295,6 +296,7 @@ async function lerPedidosDaFicha(tela:Frame,p:PacientePortal,hoje:string,etapa:E
    busca.ler([item.pendencia],p,hoje,'',{amostraPendente:item.amostraPendente,situacao:item.detalheStatus,solicitacao:item.solicitacao,pedido:item.codigoPedido,codigoAmostra:item.codigoAmostra,procedimento:item.procedimento})
   }
  }
+ if(busca?.amostras.size)void ctx.publicar?.()
  const tentados=new Set<string>(),falharam=new Set<string>()
  const avisos=new Map<string,string>()
  const chavePedido=(id:string)=>createHash('sha256').update(JSON.stringify([ctx.cnes,p.nomeCompleto,p.dataNascimento,p.admissaoHospital,id])).digest('hex').slice(0,24)
@@ -415,6 +417,9 @@ async function lerPedidosDaFicha(tela:Frame,p:PacientePortal,hoje:string,etapa:E
     incompletos+=r.incompletos||0
    }else if(pedido.detalheStatus)pendentes++
    else falharam.add(alvo)
+   if(!nova&&busca&&!restantes&&!falharam.size&&await laudo.count()&&await voltar.count()===1){
+    await voltar.click({timeout:1600}).catch(()=>{})
+   }
    if(!nova&&(restantes>0||falharam.size>0)&&(!await pedido.alvo.isVisible()||await laudo.count())&&!await restaurar()){
     ctx.falhas.add('lista');break
    }
@@ -661,72 +666,14 @@ export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePort
  const historico=botaoHistorico(tela)
  const exibir=exibirFiltros(tela)
  await ultimo.or(ver).or(pendente).or(historico).or(exibir).first().waitFor({timeout:7000}).catch(()=>{})
- const limite=Date.now()+(ctx.culturas?43000:38000)
+ const limite=Date.now()+(ctx.culturas?43000:ctx.naFicha?51000:38000)
  const encontrados:ColetaPortal[]=[]
  let parcial=false
  const datas=tela.locator('tr:visible,[role=row]:visible').filter({hasText:/\d\d[./-]\d\d[./-]\d{2}/})
- const buscaCulturas=ctx.culturas
- if(buscaCulturas){
-  etapa('culturas')
-  const busca=buscaCulturas
-  const quadros=()=>[tela,...tela.childFrames()].filter(f=>!f.isDetached()&&f.url().startsWith(origem+'/'))
-  let painel=tela
-  for(const f of quadros()){
-   if(await exibirFiltros(f).isVisible()||await caixaProcedimento(f)){painel=f;break}
-  }
-  let erro=await filtrarCulturas(painel).catch(()=>'envioProcedimento')
-  if(erro==='abrirFiltros'&&await historico.count()===1&&await historico.isEnabled()){
-   await historico.click({timeout:2200}).catch(()=>{})
-   erro=await filtrarCulturas(painel).catch(()=>'envioProcedimento')
-  }
-  if(erro){
-   await page.waitForTimeout(400)
-   for(const f of quadros()){
-    if(await caixaProcedimento(f)||await exibirFiltros(f).isVisible()){
-     painel=f
-     erro=await filtrarCulturas(f).catch(()=>'envioProcedimento')
-     if(!erro)break
-    }
-   }
-  }
-  busca.filtro=!erro
-  if(erro)ctx.falhas.add(erro)
-  // Uma data da ficha pode já estar na tela antes do Enter. Aguardar as
-  // linhas do procedimento ou uma resposta explícita de pesquisa vazia.
-  let lista=painel
-  let filtrados:Awaited<ReturnType<typeof pedidosDaFicha>>=[]
-  let semRegistros=false
-  const ate=Date.now()+(busca.filtro?8000:1800)
-  let estavel=''
-  do{
-   await page.waitForTimeout(300)
-   filtrados=[]
-   const frames=[...new Set([painel,...quadros(),...painel.childFrames()])]
-   let vazioAtual=false
-   for(const f of frames){
-    if(f.isDetached()||!f.url().startsWith(origem+'/'))continue
-    if(await f.locator('[aria-busy=true]:visible,.loading:visible').count())continue
-    const resultado=await pedidosDaFicha(f,p,hoje,true).catch(()=>[])
-    if(resultado.length){lista=f;filtrados=resultado;break}
-    if(f===painel&&await nenhumProcedimento(f).isVisible())vazioAtual=true
-   }
-   const marca=filtrados.map(x=>x.id).join('\n')
-   if(marca&&estavel===marca)break
-   if(vazioAtual&&!marca&&Date.now()>ate-3000){semRegistros=true;break}
-   estavel=marca
-  }while(Date.now()<ate)
-  for(const item of filtrados)if(item.procedimento)busca.filtrados.add(item.id)
-  let parcialCulturas=false
-  if(busca.filtrados.size){
-   const ficha=await lerPedidosDaFicha(lista,p,hoje,etapa,limite,ctx)
-   parcialCulturas=ficha.historicoParcial
-  }
-  busca.listaVisivel=filtrados.length>0||busca.filtro&&semRegistros
-  if(busca.filtro&&!busca.listaVisivel)ctx.falhas.add('retornoProcedimento')
-  if(!busca.filtro&&filtrados.length)ctx.falhas.add('listaCultura')
-  if(Date.now()>=limite)ctx.falhas.add('tempo')
-  if(!busca.listaVisivel||filtrados.length&&!busca.amostras.size)parcialCulturas=true
-  return {blocos:[],estado:busca.amostras.size?'liberado':busca.filtro&&semRegistros&&!ctx.falhas.size?'sem-exames':'conferir',historicoParcial:parcialCulturas}
+ if(ctx.culturas)return lerCulturasDaFicha(tela,p,etapa,limite,ctx,ctx.culturas)
+ if(ctx.naFicha&&!await ctx.naFicha(tela)){
+  ctx.falhas.add('lista')
+  return {blocos:[],estado:'conferir',historicoParcial:true}
  }
  let pedidosPendentes=0
  // O atalho já fornece a última coleta. Entregá-la antes de percorrer
@@ -837,4 +784,93 @@ export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePort
   ctx.falhas.add(lista.length||total?'abertura':'lista')
  }
  return {blocos,estado:blocos.length||ctx.retomados?'liberado':aguardando&&!ctx.falhas.size?'pendente':'conferir',pendentes:pedidosPendentes,historicoParcial:parcial||Date.now()>=limite}
+}
+
+
+// A ficha é a mesma que foi aberta após a validação de nome, nascimento e unidade.
+export async function lerCulturasDaFicha(tela:Frame,p:PacientePortal,etapa:EtapaPortal,limite:number,ctx:RevisaoPortal,buscaCulturas:BuscaCulturas){
+  const page=tela.page()
+  if(tela.isDetached()||!tela.url().startsWith(origem+'/'))throw Error('ficha')
+  if(ctx.cnes)await conferirUnidadeInformada(tela,ctx.cnes)
+  const hoje=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Belem'})
+  etapa('culturas')
+  const busca=buscaCulturas
+  const quadros=()=>[tela,...tela.childFrames()].filter(f=>!f.isDetached()&&f.url().startsWith(origem+'/'))
+  let painel=tela
+  for(const f of quadros()){
+   if(await exibirFiltros(f).isVisible()||await caixaProcedimento(f)){painel=f;break}
+  }
+  let erro=await filtrarCulturas(painel,ctx).catch(()=>'envioProcedimento')
+  if(erro){
+   await page.waitForTimeout(400)
+   for(const f of quadros()){
+    if(await caixaProcedimento(f)||await exibirFiltros(f).isVisible()){
+     painel=f
+     erro=await filtrarCulturas(f,ctx).catch(()=>'envioProcedimento')
+     if(!erro)break
+    }
+   }
+  }
+  busca.filtro=!erro
+  if(erro){
+   ctx.falhas.add(erro)
+   return {blocos:[],estado:'conferir',historicoParcial:true}
+  }
+  // Uma data da ficha pode já estar na tela antes do Enter. Aguardar as
+  // linhas do procedimento ou uma resposta explícita de pesquisa vazia.
+  let lista=painel
+  let filtrados:Awaited<ReturnType<typeof pedidosDaFicha>>=[]
+  let semRegistros=false
+  const inicioFiltro=Date.now()
+  const ate=Math.min(limite,inicioFiltro+8000)
+  let estavel=''
+  do{
+   await page.waitForTimeout(300)
+   filtrados=[]
+   const frames=[...new Set([painel,...quadros(),...painel.childFrames()])]
+   let vazioAtual=false
+   for(const f of frames){
+    if(f.isDetached()||!f.url().startsWith(origem+'/'))continue
+    if(await f.locator('[aria-busy=true]:visible,.loading:visible').count())continue
+    const resultado=await pedidosDaFicha(f,p,hoje,true).catch(()=>[])
+    if(resultado.length){lista=f;filtrados=resultado;break}
+    if(f===painel&&await nenhumProcedimento(f).isVisible())vazioAtual=true
+   }
+   const marca=filtrados.map(x=>x.id).join('\n')
+   if(marca&&estavel===marca)break
+   if(vazioAtual&&!marca&&busca.filtro&&estavel==='vazio'&&Date.now()-inicioFiltro>=3000&&Date.now()<limite-500){semRegistros=true;break}
+   estavel=vazioAtual&&!marca?'vazio':marca
+  }while(Date.now()<ate)
+  for(const item of filtrados)if(item.procedimento)busca.filtrados.add(item.id)
+  let parcialCulturas=false
+  if(busca.filtrados.size){
+   if(ctx.cnes)await conferirUnidadeInformada(lista,ctx.cnes)
+   const ficha=await lerPedidosDaFicha(lista,p,hoje,etapa,limite,ctx)
+   parcialCulturas=ficha.historicoParcial
+  }
+  busca.listaVisivel=filtrados.length>0||busca.filtro&&semRegistros
+  if(busca.filtro&&!busca.listaVisivel)ctx.falhas.add('retornoProcedimento')
+  if(Date.now()>=limite)ctx.falhas.add('tempo')
+  if(!busca.listaVisivel||filtrados.length&&!busca.amostras.size)parcialCulturas=true
+  return {blocos:[],estado:busca.amostras.size?'liberado':busca.filtro&&semRegistros&&!ctx.falhas.size?'sem-exames':'conferir',historicoParcial:parcialCulturas}
+ }
+
+export async function limparFiltroCulturas(ctx:RevisaoPortal){
+ const tela=ctx.filtroAtivo
+ if(!tela)return true
+ if(tela.isDetached()||!tela.url().startsWith(origem+'/'))return false
+ let campo=await caixaProcedimento(tela)
+ if(!campo&&await exibirFiltros(tela).isVisible()){
+  await exibirFiltros(tela).click({timeout:1600})
+  await tela.waitForTimeout(300)
+  campo=await caixaProcedimento(tela)
+ }
+ if(!campo)return false
+ await preencherEntrada(campo,'','nome')
+ campo=await caixaProcedimento(tela)
+ if(!campo||await campo.inputValue({timeout:1000}))return false
+ await campo.press('Enter',{timeout:2000})
+ await tela.waitForTimeout(450)
+ await tela.locator('[aria-busy=true]:visible,.loading:visible').first().waitFor({state:'hidden',timeout:2500})
+ return true
 }

@@ -4,7 +4,7 @@ import {supabaseServer} from '@/lib/supabase-server'
 import {setorSolicitado} from '@/lib/setor-api'
 import {identidadePortal,pacienteValido} from '@/lib/portal-imagem'
 import {BuscaCulturas} from '@/lib/culturas-diagnogest'
-import {lerDiagnogest,type RevisaoPortal} from '@/lib/diagnogest-server'
+import {lerDiagnogest,lerCulturasDaFicha,limparFiltroCulturas,type RevisaoPortal} from '@/lib/diagnogest-server'
 import {controleDeConsultas,falhaPortal,abrirPortal} from '@/lib/mobilemed-server'
 import {contaDoPortal} from '@/lib/sessao-portal-server'
 
@@ -24,6 +24,7 @@ async function consultar(req:NextRequest,signal:AbortSignal,emitir?:(item:object
  const vinculo=cnes+':'+autor.autor.id
  const acesso=contaDoPortal('LAB',cnes)
  if(!acesso)return resposta({erro:'configuracao'},503)
+ const fim=Date.now()+68000
  const vaga=reservar(vinculo,aba,signal)
  if(!vaga)return resposta({erro:'ocupado'},429)
  let etapa='leito'
@@ -48,6 +49,7 @@ async function consultar(req:NextRequest,signal:AbortSignal,emitir?:(item:object
   if(vaga.interrompida())return resposta({erro:'tempo'},408)
   try{
    const culturas=req.nextUrl.searchParams.get('culturas')==='1'?new BuscaCulturas(cnes):undefined
+   const junto=!culturas&&req.nextUrl.searchParams.get('comCulturas')==='1'?new BuscaCulturas(cnes):undefined
    const falhas=new Set<string>()
    const anteriores=new Set<string>(!culturas&&Array.isArray(concluidos)?concluidos.filter(k=>typeof k==='string'&&/^[a-f0-9]{24}$/.test(k)).slice(0,48):[])
    const ctx:RevisaoPortal={culturas,falhas,anteriores,concluidos:new Set()}
@@ -57,24 +59,48 @@ async function consultar(req:NextRequest,signal:AbortSignal,emitir?:(item:object
      if(verificando||vaga.interrompida())return
      const blocos=culturas?culturas.resultados():ctx.conferidos||[]
      const andamentos=Array.from(ctx.andamentos?.values()||[]).filter(a=>a.situacaoPortal==='pendente')
-     const marca=[...blocos,...andamentos].map(b=>b.id).join('|')
+     const amostras=junto?.resultados()
+     const marca=[...blocos,...andamentos,...(amostras||[])].map(b=>b.id+('estado' in b?b.estado:'')).join('|')
      if(!marca||marca===versao)return
      verificando=true
      try{
       if(!await paciente()){vaga.encerrar();return}
       if(!vaga.interrompida()){
-       emitir({parcial:true,blocos,andamentos,concluidos:[...ctx.concluidos!]})
+       emitir({parcial:true,blocos,andamentos,amostras,concluidos:[...ctx.concluidos!]})
        versao=marca
       }
      }catch{/* A resposta final exige nova conferência. */}finally{verificando=false}
     }
     progresso=setInterval(ctx.publicar,3500)
    }
+   let culturasDaFicha:object|undefined
+   if(junto)ctx.naFicha=async tela=>{
+    const erros=new Set<string>()
+    const filtro:RevisaoPortal={culturas:junto,cnes,falhas:erros,publicar:ctx.publicar}
+    let situacao='conferir',incompleta=false
+    try{
+     const busca=await lerCulturasDaFicha(tela,p,passo,Math.min(fim,Date.now()+23000),filtro,junto)
+     situacao=busca.estado
+     incompleta=busca.historicoParcial
+    }catch(e){
+     if(e instanceof Error&&['origem','ambiguo','divergente'].includes(e.message))throw e
+     erros.add(Date.now()>=fim?'tempo':'retornoProcedimento')
+    }
+    incompleta||=junto.parcial||erros.size>0
+    const amostras=junto.resultados().sort((a,b)=>(b.data+b.hora).localeCompare(a.data+a.hora))
+    culturasDaFicha={blocos:amostras,estado:amostras.length?'liberado':incompleta?'conferir':situacao,
+     historicoParcial:incompleta,filtro:junto.filtro,listaVisivel:junto.listaVisivel,pedidos:junto.pedidos.size,
+     falhas:[...erros],retomar:incompleta&&![...erros].some(e=>['nome','nascimento','cabecalho','bloqueado'].includes(e))}
+    if(!await paciente()){vaga.encerrar();return false}
+    if(vaga.interrompida())return false
+    emitir?.({fimCulturas:culturasDaFicha})
+    return limparFiltroCulturas(filtro).catch(()=>false)
+   }
    const resultado=await lerDiagnogest(page,acesso,p,cnes,passo,ctx).catch(e=>{
     if(e instanceof Error&&['origem','ambiguo','divergente'].includes(e.message))throw e
-    if(!ctx.conferidos?.length&&!culturas?.amostras.size)throw e
+    if(!ctx.conferidos?.length&&!culturas?.amostras.size&&!junto?.amostras.size&&!culturasDaFicha)throw e
     falhas.add('tempo')
-    return {blocos:ctx.conferidos||[],estado:'liberado',historicoParcial:true}
+    return {blocos:ctx.conferidos||[],estado:ctx.conferidos?.length?'liberado':'conferir',historicoParcial:true}
    })
    if(!await paciente())return resposta({erro:'leito'},409)
    const parcial=!!(falhas.size||culturas?.parcial||'historicoParcial' in resultado&&resultado.historicoParcial||'incompletos' in resultado&&resultado.incompletos)
@@ -91,7 +117,8 @@ async function consultar(req:NextRequest,signal:AbortSignal,emitir?:(item:object
    const datas=new Set([...new Set([...blocos,...andamento].map(b=>b.date))].sort().reverse().slice(0,5))
    const andamentos=andamento.filter(a=>datas.has(a.date))
    const visiveis=blocos.filter(b=>datas.has(b.date))
-   return resposta({...resultado,concluidos:[...ctx.concluidos!],retomados:ctx.retomados,blocos:visiveis,andamentos,estado:visiveis.length?'liberado':estado,retomar,historicoParcial:parcial||andamentos.some(a=>a.situacaoPortal==='incompleto'),falhas:[...falhas]})
+   if(junto&&!culturasDaFicha) culturasDaFicha={blocos:[],estado,historicoParcial:parcial,retomar,falhas:[...falhas]}
+   return resposta({...resultado,culturasDaFicha,concluidos:[...ctx.concluidos!],retomados:ctx.retomados,blocos:visiveis,andamentos,estado:visiveis.length?'liberado':estado,retomar,historicoParcial:parcial||andamentos.some(a=>a.situacaoPortal==='incompleto'),falhas:[...falhas]})
   }finally{
    clearInterval(progresso)
    vaga.encerrar()
