@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto'
-import {MEDICAMENTOS,prescricaoAuto,type LeitoState} from './uti'
+import {MEDICAMENTOS,prescricaoAuto,createLeito,type LeitoState} from './uti'
 import {somenteNomeAntibioticoP6,antibioticoNoInicioP6} from './antibioticos-alias-p6'
 import {lerBlocoLabGasoP6,textoResumoLabGasoP6} from './laboratorio-gasometria-p6'
 import {numeroClinicoP6} from './numero-clinico-p6'
@@ -95,7 +95,7 @@ export function localizarPacientePlanilha(p:PacienteFonte,leitos:LeitoPlanilha[]
  })
  return {leito:candidatos.length===1?candidatos[0]:undefined,motivo:candidatos.length>1?'Identificação repetida em mais de um leito.':nomes.length&&!candidatos.length?'Identificação ou internação divergente.':!candidatos.length?'Paciente não localizado entre os leitos atuais.':''}
 }
-export function complementarPacientePlanilha(base:LeitoState,p:PacienteFonte,agora=new Date().toISOString()){
+export function complementarPacientePlanilha(base:LeitoState,p:PacienteFonte,agora=new Date().toISOString(),novaFicha=false){
  if(base.planilhaClinicaP6?.hash===p.hash)return {dados:base,adicionados:[] as string[],divergencias:base.planilhaClinicaP6.divergencias,alterado:false}
  const next=structuredClone(base) as Dados,c=p.celulas,adicionados:string[]=[],divergencias=new Set<string>()
  const scalar=(key:string,value:string,rotulo=key)=>{
@@ -190,6 +190,7 @@ export function complementarPacientePlanilha(base:LeitoState,p:PacienteFonte,ago
   const dispositivos=next.p6Integracoes?.dispositivos||[]
   const nome=texto.replace(/\s*\(?\d{1,2}\/\d{1,2}(?:\/\d{2,4})?.*$/,'').trim()||texto
   const conhecido=/^CVC\b/i.test(nome)?['cvcSim','cvcData']:/^SVD\b/i.test(nome)?['svdSim','svdData']:/^SNG\b/i.test(nome)?['sngSim','sngData']:/^SNE\b/i.test(nome)?['sneSim','sneData']:null
+  if(conhecido&&novaFicha){next[conhecido[0]]=true;if(datas[0])next[conhecido[1]]=datas[0];adicionados.push('Dispositivos');continue}
   if(conhecido&&typeof next[conhecido[0]]==='boolean'){
    if(next[conhecido[0]]&&datas[0])scalar(conhecido[1],datas[0],'Data de '+nome)
    if(!next[conhecido[0]])divergencias.add('Dispositivo · '+nome)
@@ -202,7 +203,7 @@ export function complementarPacientePlanilha(base:LeitoState,p:PacienteFonte,ago
  for(const texto of c.slice(106,108).filter(Boolean)){
   const nomes=texto.split(/[\n,+;]+/).map(x=>somenteNomeAntibioticoP6(x.trim())).filter((x):x is string=>!!x)
   lista('atbsPrev',nomes.map(nome=>({nome,data:'',conc:'',vazao:''})),x=>normalPlanilha(x.nome),'Antimicrobianos prévios')
-  if(nomes.length&&next.atbPrevSim!==false)next.atbPrevSim=true
+  if(nomes.length&&(novaFicha||next.atbPrevSim!==false))next.atbPrevSim=true
  }
  // Colunas de registro de antimicrobianos não são a prescrição de doses.
  for(let i=96;i<=104;i+=2){
@@ -212,7 +213,7 @@ export function complementarPacientePlanilha(base:LeitoState,p:PacienteFonte,ago
   const existente=(next.atbs||[]).find((a:any)=>igual(somenteNomeAntibioticoP6(a.nome)||a.nome,nome))
   if(existente){if(data&&existente.data&&existente.data!==data)divergencias.add('Início do antimicrobiano '+nome);continue}
   // Um "não" já confirmado na ficha não é convertido em uso pela importação.
-  if(next.atbSim===false){divergencias.add('Antimicrobianos atuais');continue}
+  if(!novaFicha&&next.atbSim===false){divergencias.add('Antimicrobianos atuais');continue}
   lista('atbs',[{nome,data,conc:'',vazao:''}],x=>normalPlanilha(x.nome),'Antimicrobianos atuais')
   next.atbSim=true
  }
@@ -222,11 +223,11 @@ export function complementarPacientePlanilha(base:LeitoState,p:PacienteFonte,ago
  if(dataPrescricao&&ordens.length){
   const nomes=[...MEDICAMENTOS].sort((a,b)=>b.length-a.length)
   const chaveOrdem=(t:string)=>/^\s*dieta\b/i.test(t)?'DIETA':antibioticoNoInicioP6(t)?.nome||nomes.find(n=>normalPlanilha(t).startsWith(normalPlanilha(n)))||normalPlanilha(t).split(/\d|[+\n]/)[0].trim()
-  const antigas=[...(next.prescManual||[]),...prescricaoAuto(next)].filter(Boolean),novas:string[]=[]
+  const antigas=[...(next.prescManual||[]),...(novaFicha?[]:prescricaoAuto(next))].filter(Boolean),novas:string[]=[]
   for(let i=16;i<66;i++){
    const ordem=c[i];if(!ordem)continue
    if(antigas.some((x:string)=>textual(x)===textual(ordem)))continue
-   if(i>=21&&i<=25&&base.atbSim===false||i>=31&&i<=34&&base.sedoSim===false||i>=40&&i<=41&&base.dvaSim===false){divergencias.add('Prescrição · '+chaveOrdem(ordem));continue}
+   if(!novaFicha&&(i>=21&&i<=25&&base.atbSim===false||i>=31&&i<=34&&base.sedoSim===false||i>=40&&i<=41&&base.dvaSim===false)){divergencias.add('Prescrição · '+chaveOrdem(ordem));continue}
    const semelhantes=antigas.filter((x:string)=>chaveOrdem(x)&&igual(chaveOrdem(x),chaveOrdem(ordem)))
    if(semelhantes.length){divergencias.add('Prescrição · '+chaveOrdem(ordem));continue}
    novas.push(ordem);antigas.push(ordem)
@@ -249,4 +250,46 @@ export function complementarPacientePlanilha(base:LeitoState,p:PacienteFonte,ago
   adicionados.push('Cópia integral da planilha')
  }
  return {dados:next as LeitoState,adicionados:[...new Set(adicionados)],divergencias:divs,alterado:JSON.stringify(next)!==JSON.stringify(base)}
+}
+
+
+export type OperacaoPlanilha =
+ | {tipo:'troca';origem:LeitoPlanilha;destino:LeitoPlanilha}
+ | {tipo:'gravar';destino:LeitoPlanilha;dados:LeitoState;substituicao:boolean}
+export function planejarSincronizacaoPlanilha(pacientes:PacienteFonte[],atuais:LeitoPlanilha[]){
+ const leitos=structuredClone(atuais),operacoes:OperacaoPlanilha[]=[],detalhes:any[]=[]
+ const numero=(p:PacienteFonte)=>Number(/^UTI\s*0?(\d{1,2})$/.exec(normalPlanilha(p.leito))?.[1])
+ const destinos=pacientes.map(numero)
+ if(destinos.some(n=>!Number.isInteger(n)||n<1||n>10)||new Set(destinos).size!==destinos.length)throw Error('Leitos inválidos ou repetidos na planilha. Nenhum leito foi alterado.')
+ const ids=pacientes.map(p=>normalPlanilha(p.nome)+'|'+p.nascimento)
+ if(new Set(ids).size!==ids.length)throw Error('Paciente repetido na planilha. Nenhum leito foi alterado.')
+ const destino=(p:PacienteFonte)=>{
+  let l=leitos.find(l=>l.setor==='UTI'&&l.numero===numero(p))
+  if(!l){l={setor:'UTI',numero:numero(p),dados:{} as LeitoState,versao:0};leitos.push(l)}
+  return l
+ }
+ // Reordenar primeiro as fichas existentes preserva todos os dados em trocas
+ // de leito, inclusive ciclos A/B/C. As versões acompanham cada operação.
+ for(const p of pacientes){
+  const alvo=destino(p)
+  if(localizarPacientePlanilha(p,[alvo]).leito)continue
+  const origem=localizarPacientePlanilha(p,leitos.filter(l=>l.setor==='UTI')).leito
+  if(!origem)continue
+  operacoes.push({tipo:'troca',origem:structuredClone(origem),destino:structuredClone(alvo)})
+  const dados=origem.dados;origem.dados=alvo.dados;alvo.dados=dados
+  origem.versao++;alvo.versao++
+ }
+ for(const p of pacientes){
+  const alvo=destino(p),mesmo=!!localizarPacientePlanilha(p,[alvo]).leito
+  const externa=!mesmo&&localizarPacientePlanilha(p,leitos.filter(l=>l.setor!=='UTI')).leito
+  if(externa){detalhes.push({nome:p.nome,origem:p.leito,situacao:'nao_vinculado',motivo:'Paciente localizado em outro setor; transferência exige conferência.'});continue}
+  const nova=!mesmo,base=nova?createLeito():alvo.dados
+  // O sexo não consta na fonte: não inferir o padrão masculino da ficha vazia.
+  if(nova)base.sexo='' as LeitoState['sexo']
+  const plano=complementarPacientePlanilha(base,p,undefined,nova)
+  const substituicao=nova&&!!alvo.dados?.nomeCompleto
+  if(plano.alterado)operacoes.push({tipo:'gravar',destino:structuredClone(alvo),dados:plano.dados,substituicao})
+  detalhes.push({nome:p.nome,origem:p.leito,destino:'UTI '+alvo.numero,linha:p.linha,situacao:plano.alterado?'pronto':'sem_alteracao',acao:substituicao?'arquivar_e_substituir':nova?'cadastrar':'complementar',adicionados:plano.adicionados,divergencias:plano.divergencias})
+ }
+ return {operacoes,detalhes}
 }

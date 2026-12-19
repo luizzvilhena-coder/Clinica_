@@ -17,7 +17,7 @@ async function executar(req:Request,aplicar:boolean){
   const r=await sincronizarPlanilhaClinica(aplicar,body.fonteHash)
   // O histórico técnico do agendador recebe apenas contagens, sem nomes ou
   // conteúdos dos prontuários. A comparação protegida mantém os detalhes.
-  const resposta=aplicar&&!body.fonteHash?{ok:r.ok,modo:r.modo,pacientesNaPlanilha:r.pacientesNaPlanilha,gravados:r.gravados,semAlteracao:r.semAlteracao,pendentes:r.detalhes.filter(x=>x.situacao==='nao_vinculado'||x.situacao==='alteracao_concorrente').length}:r
+  const resposta=aplicar&&!body.fonteHash?{ok:r.ok,modo:r.modo,pacientesNaPlanilha:r.pacientesNaPlanilha,gravados:r.gravados,substituidos:r.substituidos,transferidos:r.transferidos,semAlteracao:r.semAlteracao,pendentes:r.detalhes.filter(x=>x.situacao==='nao_vinculado'||x.situacao==='alteracao_concorrente').length}:r
   return NextResponse.json(resposta,{headers:{'Cache-Control':'private, no-store'}})
  }catch(e){
   return NextResponse.json({erro:e instanceof Error?e.message:'Não foi possível sincronizar a planilha.'},{status:503,headers:{'Cache-Control':'no-store'}})

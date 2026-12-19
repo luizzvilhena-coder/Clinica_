@@ -1,6 +1,7 @@
 import {createClient} from '@supabase/supabase-js'
-import {createHash} from 'node:crypto'
-import {PLANILHA_CLINICA_ID,PLANILHA_CLINICA_GID,lerCsvPlanilha,lerFontePlanilha,localizarPacientePlanilha,complementarPacientePlanilha,normalPlanilha,type LeitoPlanilha} from './planilha-clinica'
+import {createHash,randomUUID} from 'node:crypto'
+import {isDeepStrictEqual} from 'node:util'
+import {PLANILHA_CLINICA_ID,PLANILHA_CLINICA_GID,lerCsvPlanilha,lerFontePlanilha,planejarSincronizacaoPlanilha,type OperacaoPlanilha,type LeitoPlanilha} from './planilha-clinica'
 import {guardarHistoricoUnico} from './historico-unico'
 
 function cliente(){
@@ -33,40 +34,47 @@ export async function sincronizarPlanilhaClinica(aplicar=false,hashEsperado?:str
  for(const [tabela,r]of [['uti_leitos',uti],['p6_setor_leitos',extras],['uti_painel_estado',estado]] as const){
   if(r.error)throw Error('Não foi possível conferir '+tabela+': '+(r.error.code||'rede')+' · '+r.error.message)
  }
- const leitos:LeitoPlanilha[]=[...(uti.data||[]).map(r=>({...r,setor:'UTI'})),...(extras.data||[])].filter(r=>r.dados?.nomeCompleto)
+ const leitos:LeitoPlanilha[]=[...(uti.data||[]).map(r=>({...r,setor:'UTI'})),...(extras.data||[])]
  const geracao=Number(estado.data?.geracao)
  const hospital=meta.data?.dados?.hospital||''
- const detalhes=[]
- let gravados=0,semAlteracao=0
- for(const p of fonte.pacientes){
-  if(fonte.pacientes.filter(x=>normalPlanilha(x.nome)===normalPlanilha(p.nome)&&x.nascimento===p.nascimento).length>1){detalhes.push({nome:p.nome,origem:p.leito,linha:p.linha,situacao:'nao_vinculado',motivo:'Paciente repetido na planilha.'});continue}
-  const match=localizarPacientePlanilha(p,leitos)
-  if(!match.leito){detalhes.push({nome:p.nome,origem:p.leito,linha:p.linha,situacao:'nao_vinculado',motivo:match.motivo});continue}
-  const l=match.leito,plano=complementarPacientePlanilha(l.dados,p)
-  const detalhe={nome:p.nome,origem:p.leito,destino:l.setor+' '+l.numero,linha:p.linha,situacao:plano.alterado?'pronto':'sem_alteracao',adicionados:plano.adicionados,divergencias:plano.divergencias}
-  if(!plano.alterado){semAlteracao++;detalhes.push(detalhe);continue}
-  if(aplicar){
-   // Uma gravação concorrente ou troca de paciente interrompe este leito.
-   // O próximo ciclo fará uma comparação nova, sem substituir a versão atual.
-   let salvo=false
-   if(l.setor==='UTI'){
-    const r=await db.rpc('p6_salvar_leito',{p_numero:l.numero,p_dados:plano.dados,p_saved_at:Date.now(),p_versao:Number(l.versao),p_geracao:geracao})
-    if(r.error)throw Error('Falha ao gravar um leito. A rotina preservou os demais registros.')
-    salvo=!!r.data&&!r.data.error
-   }else{
-    const atual=await db.from('uti_painel_estado').select('geracao').eq('id',1).single()
-    if(atual.error||Number(atual.data?.geracao)!==geracao)throw Error('O painel mudou durante a sincronização.')
-    const r=await db.from('p6_setor_leitos').update({dados:plano.dados,versao:Number(l.versao)+1,saved_at:Date.now(),updated_at:new Date().toISOString()}).eq('setor',l.setor).eq('numero',l.numero).eq('versao',l.versao).select('versao').maybeSingle()
-    if(r.error)throw Error('Falha ao gravar um leito do setor.')
-    salvo=!!r.data
-   }
-   detalhe.situacao=salvo?'gravado':'alteracao_concorrente'
-   if(salvo){
-    gravados++
-    if(l.setor==='UTI')await guardarHistoricoUnico(db,l.numero,plano.dados,hospital,new Date().toLocaleDateString('sv-SE',{timeZone:'America/Belem'}),'').catch(()=>{detalhe.divergencias.push('Histórico aguardando sincronização')})
-   }
+ const plano=planejarSincronizacaoPlanilha(fonte.pacientes,leitos)
+ const resultado=aplicar?await executarPlanoPlanilha(db,plano,geracao,hospital):{gravados:0,substituidos:0,transferidos:0}
+ return {ok:true,modo:aplicar?'aplicar':'comparar',fonteHash:fonte.hash,pacientesNaPlanilha:fonte.pacientes.length,leitosAtuais:leitos.filter(l=>l.dados?.nomeCompleto).length,...resultado,semAlteracao:plano.detalhes.filter(d=>d.situacao==='sem_alteracao').length,detalhes:plano.detalhes}
+}
+
+const conteudo=(d:any)=>Object.fromEntries(Object.entries(d||{}).filter(([k])=>k!=='_edicaoCondutasP6'&&k!=='_historicoCondutasP6'))
+
+export async function executarPlanoPlanilha(db:any,plano:{operacoes:OperacaoPlanilha[];detalhes:any[]},geracao:number,hospital:string){
+ let gravados=0,substituidos=0,transferidos=0
+ const hoje=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Belem'})
+ for(const op of plano.operacoes){
+  if(op.tipo==='troca'){
+   const {origem:o,destino:d}=op
+   const r=await db.rpc('p6_transferir_ou_trocar_leitos',{p_setor_origem:'UTI',p_numero_origem:o.numero,p_setor_destino:'UTI',p_numero_destino:d.numero,p_versao_origem:o.versao,p_versao_destino:d.versao,p_geracao:geracao,p_confirmar_troca:!!d.dados&&Object.keys(d.dados).length>0})
+   if(r.error||!r.data?.ok)throw Error('Um leito mudou durante a reorganização. A rotina parou para conferir novamente.')
+   transferidos++;continue
   }
-  detalhes.push(detalhe)
+  const l=op.destino
+  if(op.substituicao){
+   // A cópia exata do ocupante anterior precisa estar confirmada no histórico
+   // antes de substituir a ficha. Erros ou leituras divergentes impedem a troca.
+   const a=await db.rpc('p6_guardar_historico',{p_numero:l.numero,p_dados:l.dados,p_hospital:hospital,p_data:hoje,p_turno:''})
+   if(a.error||typeof a.data!=='string')throw Error('Não foi possível arquivar o ocupante anterior. A substituição foi interrompida.')
+   const h=await db.from('uti_historico').select('dados').eq('id',a.data).single()
+   if(h.error||!isDeepStrictEqual(h.data?.dados,l.dados))throw Error('A cópia do ocupante anterior não foi confirmada. A substituição foi interrompida.')
+  }
+  if(!op.substituicao&&!isDeepStrictEqual(l.dados?.condutas,op.dados.condutas)){
+   const d=op.dados as any;d._edicaoCondutasP6={nonce:randomUUID(),contexto:{numero:l.numero,setor:'UTI',paciente:[d.nomeCompleto||d.iniciais,d.dataNascimento,d.prontuario,d.admissaoHospital].map(v=>String(v||'').trim().toUpperCase())}}
+  }
+  const r=await db.rpc('p6_salvar_leito',{p_numero:l.numero,p_dados:op.dados,p_saved_at:Date.now(),p_versao:Number(l.versao),p_geracao:geracao})
+  if(r.error||!r.data||r.data.error)throw Error('Um leito mudou durante a sincronização. A rotina parou para preservar a edição mais recente.')
+  // Ler a versão gravada também confirma que nenhum dado do antigo paciente
+  // foi mantido por engano por um gatilho do banco.
+  const atual=await db.from('uti_leitos').select('dados,versao').eq('numero',l.numero).single()
+  if(atual.error||Number(atual.data?.versao)!==Number(r.data.versao)||!isDeepStrictEqual(conteudo(atual.data?.dados),conteudo(op.dados)))throw Error('A confirmação do leito mudou. A rotina parou para conferir novamente.')
+  gravados++;if(op.substituicao)substituidos++
+  const detalhe=plano.detalhes.find(d=>d.destino==='UTI '+l.numero);if(detalhe)detalhe.situacao='gravado'
+  await guardarHistoricoUnico(db,l.numero,op.dados,hospital,hoje,'').catch(()=>{detalhe?.divergencias.push('Histórico aguardando sincronização')})
  }
- return {ok:true,modo:aplicar?'aplicar':'comparar',fonteHash:fonte.hash,pacientesNaPlanilha:fonte.pacientes.length,leitosAtuais:leitos.length,gravados,semAlteracao,detalhes}
+ return {gravados,substituidos,transferidos}
 }
