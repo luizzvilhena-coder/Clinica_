@@ -1,3 +1,4 @@
+import {RenovarAcessoConsulta} from './renovar-acesso-consulta'
 import {useEffect,useRef,useState} from 'react'
 import type {AmostraPortal} from '@/lib/culturas-diagnogest'
 import {mesmoConteudo} from '@/lib/confirmar-salvamento'
@@ -28,7 +29,7 @@ const campo='block w-full min-w-0 rounded border bg-background p-2 text-sm'
 const botao='rounded bg-primary px-3 py-2 font-bold text-primary-foreground disabled:opacity-50'
 export function PortalCulturas(props:Props){
  const {s,update,confirmarSalvamento}=props
- const {itens,identidade,chave,cnes,pronto,ocupado,atualizar,aviso}=useCulturas(props)
+ const {itens,identidade,chave,cnes,pronto,ocupado,atualizar,aviso,login}=useCulturas(props)
  const [edicao,editar]=useState<AmostraPortal>()
  const [mensagem,avisar]=useState('')
  const [salvando,gravar]=useState(false)
@@ -85,6 +86,7 @@ export function PortalCulturas(props:Props){
    <button type="button" className="ml-auto rounded border px-2 py-1" disabled={ocupado||salvando} onClick={atualizar}>Atualizar</button>
   </div>
   <p role="status">{aviso}</p>
+  {login&&<RenovarAcessoConsulta/>}
   {itens.map(a=>{
    const registro=anterior(s,a)
    const incluida=registro&&!atualizarRegistro(registro.coleta,a)

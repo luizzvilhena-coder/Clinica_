@@ -1,3 +1,4 @@
+import {RenovarAcessoConsulta} from './renovar-acesso-consulta'
 import {parAbdomePelve,jaAdicionado,compactarLaudo,textoParaAdicionar,type Estudo} from '@/lib/portal-imagem'
 import {criarConsulta,type LeitoPortal} from './consulta-portais'
 
@@ -32,7 +33,7 @@ export function AvisoImagem(props:LeitoPortal){
 }
 export function PortalImagem(props:Props){
  const {s,onAdicionar}=props
- const {chave,cnes,pronto,itens,ocupado,atualizar,aviso,automatico,alterarAutomatico,podeConsultar}=useImagem(props)
+ const {chave,cnes,pronto,itens,ocupado,atualizar,aviso,automatico,alterarAutomatico,podeConsultar,login}=useImagem(props)
  if(!props.numero||!props.setor||!cnes)return null
  const novos=ultimosDias(itens)
  if(!pronto||!podeConsultar&&!novos.length&&!aviso)return null
@@ -45,6 +46,7 @@ export function PortalImagem(props:Props){
    <span role="status">{aviso}</span>
    <button type="button" className="ml-auto min-h-8 rounded border px-2" disabled={ocupado} onClick={atualizar}>Atualizar</button>
   </div>}
+  {login&&<RenovarAcessoConsulta/>}
   {novos.map(e=>{
    const rotulo=e.data.split('-').reverse().join('/')+' '+e.hora+' · '+e.tipo+(e.referencia?' · '+e.referencia:'')
    if(registrado(s,e))return <div key={e.id} className="border-t py-1 font-semibold">{rotulo} · Laudo já incluído</div>

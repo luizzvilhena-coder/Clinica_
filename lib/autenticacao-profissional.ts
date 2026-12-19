@@ -13,14 +13,28 @@ export function cookieCadastro(res:NextResponse,valor:string){res.cookies.set(CO
 export function perfilDaLinha(r:Record<string,unknown>):PerfilProfissional{return{id:String(r.id),nomeCompleto:String(r.nome_completo),nomeProfissional:String(r.nome_profissional),crmNumero:String(r.crm_numero),crmUf:String(r.crm_uf),dataNascimento:String(r.data_nascimento||''),cpf:String(r.cpf||''),cns:String(r.cns||'')}}
 // Compartilhar apenas a renovação em curso do mesmo cookie. Um leito
 // não deve invalidar a renovação iniciada por outro na mesma sessão.
-const renovacoes=new Map<string,Promise<Session|null>>()
+type Renovacao={sessao:Session|null;motivo?:string}
+const renovacoes=new Map<string,Promise<Renovacao>>()
+const motivos=new WeakMap<NextRequest,string>()
+export function motivoSessao(req:NextRequest){
+ return motivos.get(req)||(req.cookies.get(COOKIES_PROFISSIONAL.renovacao)?.value?'recusada':
+  req.cookies.get(COOKIES_PROFISSIONAL.acesso)?.value?'semRenovacao':'semCookie')
+}
 async function renovarAcesso(token:string){
  const emCurso=renovacoes.get(token)
  if(emCurso)return emCurso
  // O cliente da renovação muda de sessão. Manter isolada a consulta do perfil.
  const tarefa=clienteAutenticacao().auth.refreshSession({refresh_token:token}).then(({data,error})=>{
   if(error&&(!error.status||error.status>=500||error.status===429))throw Error('Serviço de sessão indisponível')
-  return error?null:data.session
+  if(error){
+   const codigo=error.code||''
+   if(['session_not_found','session_expired','refresh_token_not_found','refresh_token_already_used'].includes(codigo))
+    return {sessao:null,motivo:codigo}
+   if(error.status===408||error.status===409||error.status===425)throw Error('Renovação temporariamente indisponível')
+   return {sessao:null,motivo:'recusada'}
+  }
+  if(!data.session)throw Error('Renovação sem resposta')
+  return {sessao:data.session,motivo:undefined}
  })
  renovacoes.set(token,tarefa)
  try{return await tarefa}finally{renovacoes.delete(token)}
@@ -48,16 +62,25 @@ async function validarProfissional(req:NextRequest){
  const atual=acesso?await db.auth.getUser(acesso):null
  if(atual?.error&&(!atual.error.status||atual.error.status>=500||atual.error.status===429))throw Error('Serviço de sessão indisponível')
  let usuario=atual?.data.user||null,sessao:Session|null=null
- const antecipar=req.nextUrl.pathname==='/api/auth'&&req.headers.get('x-eclinic-consulta')==='1'&&!!acesso&&pertoDoVencimento(acesso)
- if(renovacao&&(!usuario||antecipar)){
-  const nova=await renovarAcesso(renovacao)
+ const caminho=req.nextUrl.pathname
+ const consulta=caminho==='/api/auth'&&req.headers.get('x-eclinic-consulta')==='1'
+ const verificar=consulta&&req.headers.get('x-eclinic-aguardar')==='1'
+ const exame=caminho==='/api/lab-diagnogest'||caminho==='/api/imagem-mobilemed'
+ // Os POSTs dos dois leitores podem correr juntos. Só a chamada de
+ // autenticação serializada deve trocar o cookie por eles.
+ const antecipar=consulta&&!!usuario&&!!acesso&&pertoDoVencimento(acesso)
+ if(renovacao&&!exame&&!verificar&&(!usuario||antecipar)){
+  const {sessao:nova,motivo}=await renovarAcesso(renovacao)
+  if(motivo)motivos.set(req,motivo)
   if(nova&&(!usuario||nova.user.id===usuario.id)){
    sessao=nova
    usuario=nova.user
   }
  }
- if(!usuario?.email_confirmed_at)return null
+ if(!usuario)return null
+ if(!usuario.email_confirmed_at){motivos.set(req,'perfil');return null}
  const r=await db.from('clinica_profissionais').select('*').eq('id',usuario.id).maybeSingle();if(r.error)throw Error('Não foi possível consultar o cadastro profissional.')
+ if(!r.data||r.data.ativo!==true)motivos.set(req,'perfil')
  if(r.data&&r.data.ativo!==true)return null
  return {acessos:{administrador:r.data?.administrador===true,premiumAutomatico:r.data?.premium_automatico===true,setoresPermitidos:Array.isArray(r.data?.setores_permitidos)?r.data.setores_permitidos as string[]:null},db,usuario,perfil:r.data?perfilDaLinha(r.data):null,sessao,acesso:sessao?.access_token||acesso||'',renovacao:sessao?.refresh_token||renovacao||''}
 }
