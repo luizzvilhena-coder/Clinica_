@@ -8,27 +8,64 @@ export type AmostraPortal={
 const chave=(s:string)=>createHash('sha256').update(s).digest('hex').slice(0,24)
 const dia=(s?:string)=>s?.replace(/[.-]/g,'/').split('/').reverse().join('-')||''
 const pendente=/\b(?:PENDENTE|AGUARDANDO|EM (?:ANDAMENTO|PROCESSAMENTO|ANALISE|INCUBACAO)|A LIBERAR|NAO LIBERAD[AO]|AINDA NAO DISPONIVEL)\b/
-const codigoHemo=/\b(?:HME|HEMO|EMO)[ ._-]*0?([12])\b/
-const marcador=/\b(?:CULT|ATB|EMO|(?:HME|HEMO|EMO)[ ._-]*0?[12]|HEMO[ -]?CULTURAS?|URO[ -]?CULTURAS?|COPROCULTURAS?|CULTURAS?|BACTERIOSCOPIA|BACILOSCOPIA|ANTIBIOGRAMA|TSA|HEMO)\b/
-export function procedimentoCultura(texto:string){return marcador.test(normalizar(texto))}
-function classificar(titulo:string,material:string,corpo:string){
+const codigoHemo=/\b(?:HME|HMC|HEMOC?|EMO|HEMO[ ._-]*CULT(?:URA)?)[ ._#-]*0?([1-9])(?:[ªº°]|\b)/
+const sangue=/\bHEMO[ ._-]*CULT(?:URA)?S?/
+const urina=/\bURO[ ._-]*CULT(?:URA)?S?/
+const cultura=/CULTURA|\b(?:[A-Z]*CULT\b|CULT[A-Z0-9_]*|HEMOCULT\d+|UROCULT\d+)/
+const traqueal=/\b(?:ENDO[ -]?)?TRAQUE(?:AL|AIS|IA|OBRONQUIC[AO]S?)\b/
+const secrecao=/^(?:(?:EXAME|PROCEDIMENTO)\s*[:|-]\s*)?(?:SECR(?:ECAO|ECOES)?\.?|ASPIRAD[OA]|ASPIRACAO)\s+(?:(?:DE|DA)\s+)?(?:ENDO[ -]?)?TRAQUE(?:AL|AIS|IA|OBRONQUIC[AO]S?)\b/
+const atb=/\b(?:ANTIBIOGRAMA|TSA|ATB)\b/
+export function procedimentoCultura(texto:string){
+ const t=normalizar(texto)
+ if(/\bHEMOGRAMA\b/.test(t)&&!cultura.test(t))return false
+ return cultura.test(t)||codigoHemo.test(t)||secrecao.test(t)||atb.test(t)||/\b(?:HEMO|EMO|BACTERIOSCOPIA|BACILOSCOPIA)\b/.test(t)
+}
+export function tipoCultura(titulo:string,material='',corpo=''){
  const t=normalizar(titulo),m=normalizar(material)
- if(!marcador.test(t))return ''
- if(codigoHemo.test(t)||/\bEMO\b/.test(t))return 'Hemocultura'
+ if(!procedimentoCultura(t))return ''
+ if(codigoHemo.test(t)||sangue.test(t)||/\bEMO\b/.test(t))return 'Hemocultura'
+ if(urina.test(t))return 'Urocultura'
  if(/\bBACILOSCOPIA\b/.test(t))return 'Baciloscopia'
- if(/\bHEMO[ -]?CULTURAS?\b/.test(t))return 'Hemocultura'
- if(/\bURO[ -]?CULTURAS?\b/.test(t))return 'Urocultura'
- if(/\bHEMO\b/.test(t)&&!/\bCULTURAS?\b/.test(t)){
+ if(secrecao.test(t))return 'Secreção traqueal'
+ if(/\bHEMO\b/.test(t)&&!cultura.test(t)){
   if(/\b(?:ANTIBIOGRAMA|HEMOCULTURA|FRASCO (?:AEROBIO|ANAEROBIO)|MICRO(?:[ -]?O)?RGANISMO|CRESCIMENTO MICROBIANO)\b/.test(corpo)||/\bAMOSTRA\b/.test(t))return 'Hemocultura'
   return /^HEMO(?:\s+\d+)?$/.test(t)?'HEMO · conferir exame':''
  }
- if(!/\b(?:CULT|CULTURAS?|COPROCULTURAS?)\b/.test(t))return /ANTIBIOGRAMA|\b(?:TSA|ATB)\b/.test(t)?'Antibiograma separado':''
+ if(!cultura.test(t))return atb.test(t)?'Antibiograma separado':''
  const s=t+' '+m
+ if(traqueal.test(s))return 'Secreção traqueal'
  if(/\bSANGUE\b/.test(s))return 'Hemocultura'
  if(/\bURINA\b/.test(s))return 'Urocultura'
- if(/\b(?:TRAQUEAL|ENDOTRAQUEAL|TRAQUEOBRONQUICA)\b/.test(s))return 'Secreção traqueal'
  if(/\b(?:LCR|LIQUOR|CEFALORRAQUIDIANO)\b/.test(s))return 'LCR'
  return 'Culturas diversas'
+}
+
+// O Shift pode montar várias culturas em um bloco de texto, inclusive
+// depois de um cabeçalho de microbiologia. Manter o ATB junto da amostra.
+function separarCulturas(grupos:string[][][]){
+ const saida:string[][][]=[]
+ for(const grupo of grupos){
+  let atual:string[][]=[]
+  let temDados=false
+  for(const linha of grupo){
+   const campos=linha.map(c=>c.trim()).filter(Boolean)
+   if(!campos.length)continue
+   const texto=normalizar(campos.join(' '))
+   const campo=/^(?:MATERIAL|AMOSTRA|COLETA|METODO|DATA|LIBERACAO|SITIO|ESPECIME|ORIGEM|LOCAL|SITUACAO|RESULTADO|OBS(?:ERVACAO)?|NOTA|REFERENCIA|PACIENTE|NOME|SOLICITANTE|MICRORGANISMO|MICROORGANISMO|GERME|ISOLADO|INTERPRETACAO|NAO HOUVE|SEM CRESCIMENTO)\b/.test(texto)
+   const titulo=!campo&&procedimentoCultura(texto)&&(!atb.test(texto)||cultura.test(texto)||!atual.length)
+   if(titulo){
+    if(!atual.length||temDados){
+     atual=[campos]
+     saida.push(atual)
+     temDados=false
+    }else atual[0].push(...campos)
+   }else if(atual.length){
+    atual.push(campos)
+    temDados=true
+   }
+  }
+ }
+ return saida
 }
 function codigoAmostra(s:string){
  const valor=normalizar(s).replace(/^(?:AMOSTRA|FRASCO|IDENTIFICACAO DA AMOSTRA)\s*[:.#-]?\s*/,'')
@@ -37,6 +74,24 @@ function codigoAmostra(s:string){
  if(/^\d+\s*[ªºA°]?\s*AMOSTRA$/.test(valor))return String(parseInt(valor,10))
  const codigo=valor.replace(/^0+(?=\d+$)/,'')
  return /^[A-Z\d][A-Z\d./_-]{0,63}$/.test(codigo)&&/\d/.test(codigo)&&codigo!=='0'&&!/^\d\d[/.-]\d\d[/.-]\d{4}$/.test(codigo)?codigo:''
+}
+// Uma linha liberada da lista só é atendida por uma amostra do tipo
+// correspondente. Cada amostra pode satisfazer no máximo uma linha.
+export function culturasFaltantes<T extends {procedimento:string;codigoAmostra:string;material:string}>(itens:T[],lidas:AmostraPortal[]){
+ const livres=[...lidas]
+ return itens.filter(item=>{
+  const tipo=tipoCultura(item.procedimento,item.material)
+  if(!tipo||tipo==='Antibiograma separado'||tipo.includes('conferir'))return false
+  const numero=codigoAmostra(item.codigoAmostra)||normalizar(item.procedimento).match(codigoHemo)?.[1]||''
+  const i=livres.findIndex(a=>{
+   if(numero&&codigoAmostra(a.amostra)!==numero)return false
+   if(tipo==='Culturas diversas'&&item.material&&a.material&&normalizar(item.material)!==normalizar(a.material))return false
+   return tipo===a.tipo||tipo==='Culturas diversas'&&!item.material&&a.tipo==='Secreção traqueal'
+  })
+  if(i<0)return true
+  livres.splice(i,1)
+  return false
+ })
 }
 function normalPedido(valor:string){
  const id=normalizar(valor).replace(/^(?:PEDIDO|ATENDIMENTO|REQUISICAO|PROTOCOLO|ORDEM DE SERVICO|OS)\s*[:#-]?\s*/,'')
@@ -52,26 +107,39 @@ export class BuscaCulturas {
  filtrados=new Set<string>()
  filtro=false
  listaVisivel=false
- ler(grupos:string[][][],p:PacientePortal,hoje:string,cabecalho:string,lista?:{situacao?:string;amostraPendente?:boolean;solicitacao:string;pedido:string;codigoAmostra?:string;procedimento?:string}){
+ ler(grupos:string[][][],p:PacientePortal,hoje:string,cabecalho:string,lista?:{situacao?:string;amostraPendente?:boolean;solicitacao:string;pedido:string;codigoAmostra?:string;procedimento?:string;material?:string}){
   const laudo=normalPedido(normalizar(cabecalho).match(/\b(?:PEDIDO|ATENDIMENTO|REQUISICAO|PROTOCOLO|ORDEM DE SERVICO|OS)\s*[:#-]\s*([A-Z\d./_-]+)/)?.[1]||'')
   const pedidoLista=normalPedido(lista?.pedido||'')
   if(laudo&&pedidoLista&&laudo!==pedidoLista){this.parcial=true;return}
   const pedido=laudo||pedidoLista
   const pedidoPortal=pedido?chave([this.unidade,pedido].join('|')):undefined
-  const doc=chave(pedido+'|'+(lista?.codigoAmostra||'')+'|'+(lista?.solicitacao||'')+'|'+JSON.stringify(grupos))
+  const blocos=separarCulturas(grupos)
+  const associado=blocos.length===1
+  const doc=chave(pedido+'|'+(lista?.codigoAmostra||'')+'|'+(lista?.solicitacao||'')+'|'+JSON.stringify(blocos))
   if(this.pedidos.has(doc))return
   this.pedidos.add(doc)
   const ocorrencias=new Map<string,number>()
-  for(const g of grupos){
+  for(const g of blocos){
    const linhas=g.map(l=>l.map(c=>c.replace(/\s+/g,' ').trim()).join(' | ').replace(/^(?:\s*\|\s*)+|(?:\s*\|\s*)+$/g,'').trim()).filter(Boolean)
    if(!linhas.length||linhas.length<2)continue
-   const titulo=linhas[0].split(' | ').filter(procedimentoCultura).join(' ')||linhas[0].split(' | ')[0]
-   if(!marcador.test(normalizar(titulo)))continue
+   const titulo=linhas[0].replace(/\s*\|\s*/g,' ')
    const leitura=linhas.join('\n')
    const texto=leitura.replace(/[|]/g,' ').replace(/\s+/g,' ')
-   const campo=(re:RegExp)=>linhas.map(l=>l.match(re)?.[1]?.trim()).find(Boolean)||''
-   const material=campo(/^(?:material(?: biol[oó]gico)?|s[ií]tio|local(?: da coleta)?|esp[eé]cime)[.:\s|–-]+(.+)/i)
-   const tipo=classificar(titulo,material,normalizar(texto))
+   const campo=(re:RegExp)=>linhas.map(l=>l.match(re)?.[1]?.split(/\s*\|\s*(?=(?:coleta|libera[cç][aã]o|material|amostra|m[eé]todo|frasco)\b)/i)[0].trim()).find(Boolean)||''
+   const amostraInformada=campo(/^(?:amostra|frasco|identifica[cç][aã]o da amostra)[.:\s|–-]+(.+)/i)
+   const informado=campo(/^(?:material(?: biol[oó]gico| coletado| da amostra)?|s[ií]tio|origem|local(?: da coleta)?|esp[eé]cime)[.:\s|–-]+(.+)/i)||
+    (traqueal.test(normalizar(amostraInformada))?amostraInformada:'')
+   // Se o portal repetir outro laudo, não transferir material ou número
+   // da amostra que foi selecionada para ele.
+   const esperado=associado?tipoCultura(lista?.procedimento||'',lista?.material):''
+   const encontrado=tipoCultura(titulo,informado,normalizar(texto))
+   if(esperado&&encontrado&&esperado!==encontrado&&
+      ![esperado,encontrado].some(v=>v==='Culturas diversas'||v.includes('conferir')||v==='Antibiograma separado')){
+    this.parcial=true
+    continue
+   }
+   const material=informado||(associado?lista?.material||'':'')
+   const tipo=tipoCultura(titulo,material,normalizar(texto))
    if(!tipo)continue
    const coleta=texto.match(/\bcoleta[.:\s-]*(\d\d[./-]\d\d[./-]\d{4})(?:\s*(?:às|[-–])?\s*([01]\d|2[0-3])[:h]([0-5]\d))?/i)
    const data=dia(coleta?.[1])
@@ -80,9 +148,8 @@ export class BuscaCulturas {
    const lib=dia(texto.match(/\b(?:libera[cç][aã]o|liberad[oa] em)[.:\s-]*(\d\d[./-]\d\d[./-]\d{4})/i)?.[1])
    const resultadoData=dataValida(lib)&&lib<=hoje&&lib>=data?lib:''
    const numeroAmostra=normalizar(titulo).match(codigoHemo)?.[1]
-   const associado=grupos.filter(g=>procedimentoCultura(g[0]?.join(' ')||'')).length===1
-   const daLista=associado?codigoAmostra(lista?.codigoAmostra||'')||normalizar(lista?.procedimento||'').match(codigoHemo)?.[1]||'':''
-   const rotuloAmostra=campo(/^(?:amostra|frasco|identifica[cç][aã]o da amostra)[.:\s|–-]+(.+)/i)||titulo.match(/(?:\d+\s*[ªºa°]?\s*amostra|(?:amostra|frasco)\s*[:#-]?\s*\d+)/i)?.[0]||(numeroAmostra?'Amostra '+numeroAmostra:'')
+   const daLista=associado&&(!esperado||tipo===esperado||esperado==='Culturas diversas')?codigoAmostra(lista?.codigoAmostra||'')||normalizar(lista?.procedimento||'').match(codigoHemo)?.[1]||'':''
+   const rotuloAmostra=amostraInformada||titulo.match(/(?:\d+\s*[ªºa°]?\s*amostra|(?:amostra|frasco)\s*[:#-]?\s*\d+)/i)?.[0]||(numeroAmostra?'Amostra '+numeroAmostra:'')
    const amostra=rotuloAmostra&&!pendente.test(normalizar(rotuloAmostra))?rotuloAmostra:daLista?'Amostra '+daLista:''
    const direta=codigoAmostra(rotuloAmostra)||numeroAmostra||''
    const codigo=direta&&daLista&&direta!==daLista?'':direta||daLista
@@ -92,7 +159,7 @@ export class BuscaCulturas {
    for(const l of linhas.slice(1)){
     const n=normalizar(l)
     if(/^(?:LIBERACAO|COLETA|MATERIAL|METODO|ASSINATURA|RESPONSAVEL|NOTA\b|OBSERVA|REFERENCIA|VALORES DE REFERENCIA)/.test(n)){tabela=false;continue}
-    if(/^(?:RESULTADO|MICRO(?:[ -]?O)?RGANISMO|GERME|AGENTE|PATOGENO|BACTERIA|ISOLADO|IDENTIFICACAO DO MICRO(?:[ -]?O)?RGANISMO|CONTAGEM|CRESCIMENTO|NAO HOUVE CRESCIMENTO|SEM CRESCIMENTO|NEGATIV[AO]|POSITIV[AO])\b/.test(n)){
+    if(/^(?:RESULTADO|MICRO(?:[ -]?O)?RGANISMO|GERME|AGENTE|PATOGENO|BACTERIA|ISOLADO|ISOLAMENTO|IDENTIFICACAO DO MICRO(?:[ -]?O)?RGANISMO|CONTAGEM|CRESCIMENTO|NAO HOUVE CRESCIMENTO|SEM CRESCIMENTO|NEGATIV[AO]|POSITIV[AO])\b/.test(n)){
      tabela=false
      resultado.push(l.replace(/^resultado[.:\s|–-]+/i,''))
      continue

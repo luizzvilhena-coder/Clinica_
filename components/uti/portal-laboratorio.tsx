@@ -20,6 +20,33 @@ function ultimosDias(itens:Coleta[]){
  const dias=new Set([...new Set(ordenados.map(b=>b.date))].slice(0,5))
  return ordenados.filter(b=>dias.has(b.date))
 }
+type AvisoDia={id:string;date:string;situacaoPortal:'pendente'|'incompleto';avisos:Coleta[]}
+// Só agrupar a apresentação. As coletas e os marcadores de retomada continuam independentes.
+export function agruparAvisosLaboratorio(itens:Coleta[]){
+ const linhas:(Coleta|AvisoDia)[]=[]
+ const grupos=new Map<string,AvisoDia>()
+ for(const item of ultimosDias(itens)){
+  if(!item.situacaoPortal){linhas.push(item);continue}
+  const id=item.situacaoPortal+'-'+item.date
+  let grupo=grupos.get(id)
+  if(!grupo){
+   grupo={id,date:item.date,situacaoPortal:item.situacaoPortal,avisos:[]}
+   grupos.set(id,grupo)
+   linhas.push(grupo)
+  }
+  if(!grupo.avisos.some(a=>a.id===item.id))grupo.avisos.push(item)
+ }
+ return linhas
+}
+function AvisosDoDia({grupo}:{grupo:AvisoDia}){
+ const qtd=grupo.avisos.length
+ const resumo=grupo.situacaoPortal==='pendente'?(qtd===1?'1 pendente':qtd+' pendentes'):
+  (qtd===1?'1 pedido não abriu':qtd+' pedidos não abriram')
+ return <details className="border-t pt-1">
+  <summary className="cursor-pointer py-1 font-semibold">Laboratório · {grupo.date.split('-').reverse().join('/')} · {resumo}</summary>
+  {grupo.avisos.map(a=><p key={a.id} className="py-0.5">{a.pedido?'Pedido':'Coleta'}{a.horaColeta?' às '+a.horaColeta:''}{a.exame?' · '+a.exame:''}</p>)}
+ </details>
+}
 const quando=(b:Coleta)=>b.date.split('-').reverse().join('/')+(b.horaColeta?' às '+b.horaColeta:'')
 function repetida(s:LeitoPortal['s'],b:Coleta){
  if(b.situacaoPortal)return false
@@ -60,16 +87,9 @@ export function PortalLaboratorio(props:LeitoPortal&{onAdicionar:(b:BlocoLabGaso
  const {s,onAdicionar,ocupadoEditor}=props
  const {cnes,atualizar,leitura,itens,pronto,ocupado,aviso,chave,automatico,alterarAutomatico,podeConsultar,login}=useLab(props)
  if(!props.numero||!props.setor||!cnes)return null
- // Agrupar só os avisos idênticos na tela. Cada pedido conserva seu marcador de retomada.
- const avisos=new Set<string>()
- const novos=ultimosDias(itens).filter(b=>{
-  if(b.situacaoPortal!=='incompleto')return true
-  const chave=JSON.stringify([b.date,b.horaColeta,b.pedido,b.exame])
-  if(avisos.has(chave))return false
-  avisos.add(chave)
-  return true
- })
- const nota=aviso?.replace(/^Resultado disponível[ ]*/,'')
+ const novos=agruparAvisosLaboratorio(itens)
+ let nota=aviso?.replace(/^Resultado disponível[ ]*/,'')
+ if(novos.some(a=>a.situacaoPortal==='pendente'))nota=nota?.replace(/^(?:Resultado pendente|Há exames pendentes\.)\s*/,'')
  if(!pronto||!podeConsultar&&!novos.length&&!nota)return null
  return <div key={chave} className="space-y-2 text-xs">
   {podeConsultar&&<div className="flex flex-wrap items-center justify-between gap-1">
@@ -84,9 +104,7 @@ export function PortalLaboratorio(props:LeitoPortal&{onAdicionar:(b:BlocoLabGaso
   {leitura&&<details className="border-t pt-1"><summary className="cursor-pointer py-2 font-semibold text-primary">Ver leitura original do laboratório</summary>
    <div className="whitespace-pre-wrap break-words rounded bg-background p-2">{leitura}</div>
   </details>}
-  {novos.map(b=>b.situacaoPortal?<div key={b.id} className="border-t py-1 font-semibold">
-   Laboratório · {b.pedido?'Pedido de ':''}{quando(b)}{b.exame?' · '+b.exame:''} · {b.situacaoPortal==='pendente'?'Resultado pendente':'O pedido não abriu no laboratório'}
-  </div>:<details key={b.id} className="border-t pt-1">
+  {novos.map(b=>'avisos' in b?<AvisosDoDia key={b.id} grupo={b}/>: <details key={b.id} className="border-t pt-1">
    <summary className="cursor-pointer py-1 font-semibold">Laboratório · {quando(b)} · Resultado disponível{repetida(s,b)?' · Já incluído':''}</summary>
    <p className="whitespace-pre-wrap break-words rounded bg-background p-2">{b.text}</p>
    {b.leitura&&<details><summary className="cursor-pointer py-2 font-semibold text-primary">Ver leitura original do laboratório</summary>

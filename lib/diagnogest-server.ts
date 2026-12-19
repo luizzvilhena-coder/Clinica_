@@ -1,4 +1,4 @@
-import {procedimentoCultura,type BuscaCulturas} from './culturas-diagnogest'
+import {procedimentoCultura,culturasFaltantes,type BuscaCulturas} from './culturas-diagnogest'
 import {createHash} from 'node:crypto'
 import type {Page,Frame} from 'playwright-core'
 import {normalizar,dataValida,type PacientePortal,type UnidadeImagem} from './portal-imagem'
@@ -13,7 +13,7 @@ const normalNome=(n:string)=>normalizar(n).replace(/[\u200B-\u200D\uFEFF]/g,'').
 type Andamento={id:string;date:string;horaColeta:string;pedido:boolean;situacaoPortal:'pendente'|'incompleto';exame:string}
 const naoPronto=/\b(?:n[aã]o pront[oa]s?|ainda n[aã]o (?:dispon[ií]vel|liberad[oa])|n[aã]o liberad[oa]|pendentes?|aguardando|em (?:processamento|andamento|an[aá]lise|incuba[cç][aã]o)|a liberar|a coletar|n[aã]o coletad[ao])\b/i
 export type RevisaoPortal={naFicha?:(tela:Frame)=>Promise<boolean>;filtroAtivo?:Frame;publicar?:()=>Promise<void>;anteriores?:Set<string>;concluidos?:Set<string>;retomados?:number;andamentos?:Map<string,Andamento>;culturas?:BuscaCulturas;falhas:Set<string>;conferidos?:ColetaPortal[];cnes?:UnidadeImagem}
-type ReferenciaPedido={codigoPedido:string;codigoAmostra:string;procedimento:string;solicitacao:string}
+type ReferenciaPedido={material?:string;codigoPedido:string;codigoAmostra:string;procedimento:string;solicitacao:string}
 
 function identidadeLaudo(cabecalho:string,p:PacientePortal){
  const cab=normalizar(cabecalho.replace(/\r?\n+/g,' | ')).replace(/\s*:\s*/g,':')
@@ -263,10 +263,11 @@ async function pedidosDaFicha(tela:Frame,p:PacientePortal,hoje:string,culturas=f
   const exame=m.titulos.findIndex(t=>/\b(?:exame|procedimento|análise|teste)s?\b/i.test(t)&&!/data|hora|status|situaç/i.test(t))
   const codigos=m.titulos.flatMap((t,i)=>/c[oó]digo|sigla|mnem[oô]nico|procedimento|exame/i.test(t)?[m.campos[i]||'']:[])
   const termos=[...new Set(codigos.filter(procedimentoCultura))]
-  const procedimento=termos.join(' ')||m.campos.find(procedimentoCultura)||m.dicas.find(procedimentoCultura)||''
   const identificado=exame>=0&&!!m.campos[exame]?.trim()
+  const procedimento=termos.join(' ')||m.dicas.find(procedimentoCultura)||(!identificado&&m.campos.find(procedimentoCultura))||''
+  if(culturas&&identificado&&!procedimento&&!pedidoFiltrado)continue
   const coleta=m.titulos.findIndex((t,i)=>/coleta/i.test(t)&&!m.excluir[i])
-  const material=m.titulos.findIndex(t=>/material/i.test(t))
+  const material=m.titulos.findIndex(t=>/material|espécime|sítio|origem da amostra/i.test(t))
   const amostra=m.titulos.findIndex(t=>/amostra/i.test(t))
   const referencia=m.titulos.findIndex(t=>/^(?:(?:n[º°o.]?|c[oó]digo)\s*(?:do\s+)?)?(?:pedido|atendimento|protocolo|o\.?s\.?|requisição)$/i.test(t.trim()))
   const solicitada=m.titulos.findIndex((t,i)=>!m.excluir[i]&&/solicitaç|data (?:do )?pedido|data (?:de )?entrada/i.test(t))
@@ -281,7 +282,7 @@ async function pedidosDaFicha(tela:Frame,p:PacientePortal,hoje:string,culturas=f
   const momentoColeta=ordemPedido(m.campos[coleta]||'')
   const momentoPedido=ordemPedido(m.campos[solicitada]||'')||ordem
   const rotulo=identificado?m.campos[exame].replace(/\s+/g,' ').slice(0,90):''
-  opcoes.push({linha,rotulo,momentoColeta,momentoPedido,ordem:momentoColeta||momentoPedido||ordem,id:id+'#'+n,direto,pendencia,amostraPendente,detalheStatus,solicitacao,codigoPedido,codigoAmostra,procedimento,identificado,confirmado:nasc>=0&&nome>=0,alvo:direto?botao:indice<0?linha:linha.locator(':scope > td,:scope > [role=gridcell],:scope > [role=cell],:scope > .ui-grid-cell,:scope > .ag-cell').nth(indice)})
+  opcoes.push({linha,rotulo,material:m.campos[material]||'',momentoColeta,momentoPedido,ordem:momentoColeta||momentoPedido||ordem,id:id+'#'+n,direto,pendencia,amostraPendente,detalheStatus,solicitacao,codigoPedido,codigoAmostra,procedimento,identificado,confirmado:nasc>=0&&nome>=0,alvo:direto?botao:indice<0?linha:linha.locator(':scope > td,:scope > [role=gridcell],:scope > [role=cell],:scope > .ui-grid-cell,:scope > .ag-cell').nth(indice)})
  }
  return opcoes.sort((a,b)=>b.ordem.localeCompare(a.ordem))
 }
@@ -380,7 +381,7 @@ async function lerOrdensShift(tela:Frame,p:PacientePortal,hoje:string,etapa:Etap
   }
  }
  let incompletos=0,pendentes=0
- for await(const os of ordens()){
+ ordensDaFicha:for await(const os of ordens()){
   const chave=marcadorPedido(ctx,p,'OS|'+os.codigo)
   if(ctx.anteriores?.has(chave)){ctx.retomados=(ctx.retomados||0)+1;continue}
   if(Date.now()>=limite){ctx.falhas.add('tempo');break}
@@ -427,49 +428,89 @@ async function lerOrdensShift(tela:Frame,p:PacientePortal,hoje:string,etapa:Etap
    }
    if(lista.length>prontos.length)void ctx.publicar?.()
    if(lista.length&&!prontos.length)continue
-   falha='abertura'
-   for(const item of prontos){
-    const caixa=item.linha.locator('input[type=checkbox]:visible:enabled').first()
-    if(await caixa.isVisible()&&!await caixa.isChecked())await caixa.check({timeout:1200})
-   }
-   if((await ordensShift(tela)).ativa!==os.codigo){falha='troca';throw Error(falha)}
-   etapa('resultado')
-   const abertas=new Set(tela.page().context().pages())
-   await visualizar.click({timeout:2000})
-   let documento:Frame|undefined
-   const fim=Math.min(limite,Date.now()+6200)
-   do{
-    await tela.waitForTimeout(160)
-    nova=tela.page().context().pages().find(pg=>!abertas.has(pg)&&!pg.isClosed())
-    for(const f of (nova||tela.page()).frames()){
-     if(f.isDetached()||!f.url().startsWith(origem+'/'))continue
-     if(await f.locator('.scrollHzProcedimento:visible .estiloLinha').count()){documento=f;break}
-     if(await f.getByText(/coleta\s*:?\s*\d{2}\/\d{2}/i).first().isVisible()&&
-      await f.getByText(/liberação\s*:|liberad[oa] em|assinado em/i).first().isVisible()){documento=f;break}
-    }
-   }while(!documento&&Date.now()<fim)
-   if(!documento)throw Error('abertura')
-   await estabilizarLaudo(documento,limite)
-   const selecionada=(await ordensShift(tela)).ativa
-   const cab=(await documento.locator('body').innerText({timeout:1500})).split(/imprimir laudo/i).at(-1)||''
-   const codigo=cab.match(/(?:^|\s)(?:O\.?\s*S\.?|Ordem de servi[cç]o)\s*[:#-]?\s*(\d+(?:[./-]\d+){0,4})\b/i)?.[1]
-   if(selecionada&&selecionada!==os.codigo||!selecionada&&codigo!==os.codigo||codigo&&codigo!==os.codigo&&!/ordens\s+de\s+servi[cç]o/i.test(cab)){
-    falha='troca';throw Error(falha)
-   }
-   etapa('resumo')
-   const unico=prontos.length===1?prontos[0]:undefined
    const antes=busca&&new Map(busca.amostras)
-   const r=await lerDocumento(documento,p,hoje,ctx,{codigoPedido:os.codigo,solicitacao,
-    codigoAmostra:unico?.codigoAmostra||'',procedimento:unico?.procedimento||''})
+   const lidas=()=>busca?[...busca.amostras.values()].filter(a=>antes?.get(a.id)!==a):[]
+   const abrirSelecao=async(selecao:typeof prontos)=>{
+    falha='abertura'
+    for(const item of selecao){
+     const caixa=item.linha.locator('input[type=checkbox]:visible:enabled').first()
+     if(await caixa.isVisible()&&!await caixa.isChecked())await caixa.check({timeout:1200})
+    }
+    if((await ordensShift(tela)).ativa!==os.codigo){falha='troca';throw Error(falha)}
+    etapa('resultado')
+    const abertas=new Set(tela.page().context().pages())
+    await visualizar.click({timeout:2000})
+    let documento:Frame|undefined
+    const fim=Math.min(limite,Date.now()+6200)
+    do{
+     await tela.waitForTimeout(160)
+     nova=tela.page().context().pages().find(pg=>!abertas.has(pg)&&!pg.isClosed())
+     for(const f of (nova||tela.page()).frames()){
+      if(f.isDetached()||!f.url().startsWith(origem+'/'))continue
+      if(await f.locator('.scrollHzProcedimento:visible .estiloLinha').count()){documento=f;break}
+      if(await f.getByText(/coleta\s*:?\s*\d{2}\/\d{2}/i).first().isVisible()&&
+       await f.getByText(/liberação\s*:|liberad[oa] em|assinado em/i).first().isVisible()){documento=f;break}
+     }
+    }while(!documento&&Date.now()<fim)
+    if(!documento)throw Error('abertura')
+    await estabilizarLaudo(documento,limite,busca?selecao.length:1)
+    const selecionada=(await ordensShift(tela)).ativa
+    const cab=(await documento.locator('body').innerText({timeout:1500})).split(/imprimir laudo/i).at(-1)||''
+    const codigo=cab.match(/(?:^|\s)(?:O\.?\s*S\.?|Ordem de servi[cç]o)\s*[:#-]?\s*(\d+(?:[./-]\d+){0,4})\b/i)?.[1]
+    if(selecionada&&selecionada!==os.codigo||!selecionada&&codigo!==os.codigo||codigo&&codigo!==os.codigo&&!/ordens\s+de\s+servi[cç]o/i.test(cab)){
+     falha='troca';throw Error(falha)
+    }
+    etapa('resumo')
+    const unico=selecao.length===1?selecao[0]:undefined
+    return lerDocumento(documento,p,hoje,ctx,{codigoPedido:os.codigo,solicitacao,
+     material:unico?.material,codigoAmostra:unico?.codigoAmostra||'',procedimento:unico?.procedimento||''})
+   }
+   const r=await abrirSelecao(prontos)
    if(['nome','nascimento','cabecalho'].includes(r.estado)){ctx.falhas.add(r.estado);incompletos++;break}
    blocos.push(...r.blocos)
    pendentes+=r.pendentes||0
-   const amostras=busca?[...busca.amostras.values()].filter(a=>antes?.get(a.id)!==a):[]
+   if(busca&&prontos.length>1){
+    // O botão global pode exibir só a primeira cultura. Voltar à mesma
+    // ordem e selecionar individualmente apenas as linhas não lidas.
+    for(const faltante of culturasFaltantes(prontos,lidas())){
+     if(Date.now()>=limite){ctx.falhas.add('tempo');break}
+     if(!culturasFaltantes(prontos,lidas()).includes(faltante))continue
+     try{
+      if(nova){await nova.close();nova=undefined}
+      await voltar()
+      if(ctx.cnes)await conferirUnidadeInformada(tela,ctx.cnes)
+      if((await ordensShift(tela)).ativa!==os.codigo)break
+      const cabecalho=(await tela.locator('body').innerText({timeout:1200})).split(/ordens\s+de\s+servi[cç]o/i)[0]
+      const identidade=identidadeLaudo(cabecalho,p)
+      if(identidade){ctx.falhas.add(identidade);incompletos++;break ordensDaFicha}
+      const linhas=await pedidosDaFicha(tela,p,hoje,true,true)
+      const alvo=linhas.find(l=>l.id===faltante.id&&!l.detalheStatus)
+      if(!alvo||!await alvo.linha.locator('input[type=checkbox]:visible:enabled').count())continue
+      for(const outra of linhas){
+       if(outra===alvo)continue
+       const caixa=outra.linha.locator('input[type=checkbox]:visible:enabled').first()
+       if(await caixa.isVisible()&&await caixa.isChecked())await caixa.uncheck({timeout:1200})
+      }
+      const extra=await abrirSelecao([alvo])
+      if(['nome','nascimento','cabecalho'].includes(extra.estado)){
+       ctx.falhas.add(extra.estado);incompletos++;break ordensDaFicha
+      }
+      void ctx.publicar?.()
+     }catch(e){
+      if(e instanceof Error&&['origem','ambiguo','divergente'].includes(e.message))throw e
+      ctx.falhas.add('abertura')
+     }
+    }
+    if(culturasFaltantes(prontos,lidas()).length){
+     ctx.falhas.add('leitura');incompletos++;continue
+    }
+   }
+   const amostras=lidas()
    if(busca?!amostras.length:!r.blocos.length&&!r.pendentes){
     ctx.falhas.add('leitura');incompletos++;continue
    }
    incompletos+=r.incompletos||0
-   if(!r.incompletos&&!r.pendentes&&prontos.length===lista.length&&amostras.every(a=>a.estado==='Resultado disponível'))ctx.concluidos?.add(chave)
+   if(!busca?.parcial&&!r.incompletos&&!r.pendentes&&prontos.length===lista.length&&amostras.every(a=>a.estado==='Resultado disponível'))ctx.concluidos?.add(chave)
    void ctx.publicar?.()
   }catch(e){
    if(e instanceof Error&&['origem','ambiguo','divergente'].includes(e.message))throw e
@@ -669,13 +710,15 @@ async function lerPedidosDaFicha(tela:Frame,p:PacientePortal,hoje:string,etapa:E
 }
 
 // O Shift monta o cabeçalho e os procedimentos em etapas.
-async function estabilizarLaudo(tela:Frame,limite:number){
+async function estabilizarLaudo(tela:Frame,limite:number,esperados=1){
  const ate=Math.min(limite,Date.now()+2500)
  let anterior=''
  do{
   const atual=(await tela.locator('.scrollHzProcedimento:visible .estiloLinha').allInnerTexts()).join('\n')
   const carregando=await tela.locator('[aria-busy=true]:visible,.loading:visible').count()
-  if(!carregando&&(!atual||atual===anterior))return
+  if(!carregando&&(!atual||atual===anterior)){
+   if(!atual||esperados<=1||await tela.locator('.scrollHzProcedimento:visible').count()>=esperados)return
+  }
   anterior=atual
   await tela.waitForTimeout(280)
  }while(Date.now()<ate)
@@ -694,16 +737,16 @@ async function extrairDocumento(tela:Frame,p:PacientePortal,hoje:string,ctx:Revi
  if(!tela.url().startsWith(origem+'/'))throw Error('origem')
  const laudo=tela.locator('.scrollHzProcedimento:visible')
  const texto=await tela.locator('body').innerText({timeout:1800})
- const referencia=ref?{pedido:ref.codigoPedido,codigoAmostra:ref.codigoAmostra,procedimento:ref.procedimento,solicitacao:ref.solicitacao}:undefined
+ const referencia=ref?{pedido:ref.codigoPedido,material:ref.material,codigoAmostra:ref.codigoAmostra,procedimento:ref.procedimento,solicitacao:ref.solicitacao}:undefined
  if(!await laudo.count()){
   const divergencia=identidadeLaudo(texto,p)
   if(divergencia)return {estado:divergencia,blocos:[]}
   if(ctx.culturas&&texto.length<=100000){
-   const grupos=texto.split(/\n(?=\s*(?:(?:HME|H?EMO)[ ._-]*0?[12]\b|EMO\b|CULT\b|ATB\b|HEMO(?:CULTURA)?\b|UROCULTURA|CULTURA\b|COPROCULTURA|ANTIBIOGRAMA|BACILOSCOPIA|[A-ZÀ-Ú ]+\s*\n(?:Material|Coleta)\s*:))/i)
-    .filter(g=>/^\s*(?:(?:HME|H?EMO)[ ._-]*0?[12]\b|EMO\b|CULT\b|ATB\b|HEMO\b|HEMOCULTURA|UROCULTURA|CULTURA\b|COPROCULTURA|ANTIBIOGRAMA|BACILOSCOPIA)/i.test(g))
-    .map(g=>g.trim().split('\n').map(l=>l.split('\t')))
-   if(grupos.length)ctx.culturas.ler(grupos,p,hoje,texto.slice(0,1200),referencia)
-   else ctx.culturas.parcial=true
+   const laudoTexto=texto.split(/imprimir laudo/i).at(-1)||texto
+   const linhas=laudoTexto.split(/\r?\n/).map(l=>l.split('\t'))
+   const total=ctx.culturas.amostras.size
+   ctx.culturas.ler([linhas],p,hoje,laudoTexto.slice(0,1200),referencia)
+   if(!total&&!ctx.culturas.amostras.size)ctx.culturas.parcial=true
    return {estado:'conferir',blocos:[]}
   }
   if(!ctx.culturas&&naoPronto.test(texto)&&!/(?:libera[cç][aã]o|liberado em)\s*:\s*\d\d\//i.test(texto)){
@@ -716,7 +759,10 @@ async function extrairDocumento(tela:Frame,p:PacientePortal,hoje:string,ctx:Revi
  }
  const inicio=texto.split(/imprimir laudo/i).at(-1)||''
  const cabecalho=/paciente\s*:/i.test(inicio)?inicio.slice(0,1800):texto.slice(0,1800)
- const grupos=await laudo.evaluateAll(gs=>gs.map(g=>Array.from(g.querySelectorAll('.estiloLinha')).map(l=>Array.from(l.querySelectorAll<HTMLElement>('.estiloCampo')).map(c=>c.innerText))))
+ const grupos=await laudo.evaluateAll((gs,culturas)=>gs.map(g=>Array.from(g.querySelectorAll<HTMLElement>('.estiloLinha')).map(l=>{
+  const campos=Array.from(l.querySelectorAll<HTMLElement>('.estiloCampo')).map(c=>c.innerText)
+  return culturas&&!campos.some(c=>c.trim())?[l.innerText]:campos
+ })),!!ctx.culturas)
  if(ctx.culturas){
   const erro=identidadeLaudo(cabecalho,p)
   if(erro)return {estado:erro,blocos:[]}
