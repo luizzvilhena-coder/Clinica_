@@ -1,6 +1,6 @@
 import {NextResponse,type NextRequest} from 'next/server'
 import {contextoSessao,gravarSessao,motivoSessao} from './autenticacao-profissional'
-import {executarComAutor} from './contexto-profissional-server'
+import {comAutorRota,contextoAutorAtual,executarComAutor} from './contexto-profissional-server'
 import {setoresNegados} from './permissoes-setores'
 import type {UnidadeImagem} from './portal-imagem'
 
@@ -22,6 +22,15 @@ export function comAutorConsulta(handler:(req:NextRequest)=>Promise<Response>){
   const falha=(status:number,erro:string,motivo?:string)=>NextResponse.json({erro,motivo},{status,headers:{'Cache-Control':'private, no-store'}})
   if(req.method!=='POST'||req.headers.get('origin')!==req.nextUrl.origin)return falha(403,'acesso')
   if(!req.headers.get('content-type')?.includes('application/json')||Number(req.headers.get('content-length'))>5000)return falha(400,'dados')
+  if(req.nextUrl.pathname==='/api/lab-diagnogest'&&
+     (req.nextUrl.searchParams.get('culturas')==='1'||req.nextUrl.searchParams.get('comCulturas')==='1')){
+   // Reutilizar o contexto assinado que autentica as demais ações do app.
+   return comAutorRota(async(validada:NextRequest)=>{
+    const c=contextoAutorAtual()
+    if(c?.modo!=='profissional'||!c.autor?.id||!c.administrador)return falha(403,'acesso')
+    return handler(validada)
+   })(req)
+  }
   let sessao
   try{
    sessao=await contextoSessao(req)

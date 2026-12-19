@@ -8,7 +8,9 @@ export async function middleware(req:NextRequest){
  if(path==='/login'||path.startsWith('/login/')||path.startsWith('/api/auth/')||path==='/api/auth'||path.startsWith('/_next/')||path==='/favicon.ico'||path==='/manifest.json'||/^\/(?:icon|apple-icon|placeholder)/.test(path)||path.startsWith('/formularios/')||path.startsWith('/documentos/'))return NextResponse.next()
  // Nestes dois POSTs, comAutorConsulta valida a sessão e as permissões
  // na função que entrega os exames, inclusive após a renovação do acesso.
- if(req.method==='POST'&&(path==='/api/lab-diagnogest'||path==='/api/imagem-mobilemed')){
+ const culturas=path==='/api/lab-diagnogest'&&
+  (req.nextUrl.searchParams.get('culturas')==='1'||req.nextUrl.searchParams.get('comCulturas')==='1')
+ if(req.method==='POST'&&!culturas&&(path==='/api/lab-diagnogest'||path==='/api/imagem-mobilemed')){
   const headers=new Headers(req.headers)
   if(!headers.get('origin')||!mesmaOrigem(req))return NextResponse.json({erro:'acesso'},{status:403})
   if(!req.cookies.get(COOKIES_PROFISSIONAL.acesso)?.value&&!req.cookies.get(COOKIES_PROFISSIONAL.renovacao)?.value)

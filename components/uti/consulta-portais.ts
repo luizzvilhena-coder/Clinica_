@@ -245,7 +245,7 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
   // Duas tentativas rápidas. Depois, aguardar fora da fila entre consultas.
   const intervalos=[2200,6500,30000,60000,120000]
   const concluidos=new Set<string>()
-  const parar=manterSessao()
+  const parar=culturas?()=>{}:manterSessao()
   const salvo=memoria.get(chave)
   const anterior=lerPendente(slot)
   const restaurar=anterior?.hash===hash
@@ -359,7 +359,11 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
      dados.culturasDaFicha||{blocos:[],estado:'conferir',historicoParcial:true,retomar:true,falhas:['retornoProcedimento']}:dados
     // Renovar uma vez antes dos POSTs simultâneos após inatividade.
     // Uma indisponibilidade do GET não impede a validação no próprio POST.
-    if(esperandoLogin){
+    const sessaoDoAplicativo=culturas||!!compartilhado
+    if(sessaoDoAplicativo){
+     // A mesma autenticação das outras ações do app acompanha o POST.
+     marcarLogin(false)
+    }else if(esperandoLogin){
      if(!await autorizar(true,ctrl.signal))return
     }else if(renovacao||Date.now()>=validaAte){
      const acesso=await renovarSessao()
@@ -431,13 +435,19 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
     if(ctrl.signal.aborted||!atual)return
     if(res.status===401){
      validaAte=0
-     if(!await autorizar(true,ctrl.signal,undefined,culturas||!!compartilhado)||ctrl.signal.aborted)return
+     if(!sessaoDoAplicativo&&!await autorizar(true,ctrl.signal))return
+     if(sessaoDoAplicativo)await new Promise(resolve=>window.setTimeout(resolve,400))
+     if(ctrl.signal.aborted||!atual)return
      const nova=await buscar()
      res=nova.res;r=nova.r
     }
     if(!atual||ctrl.signal.aborted||controle!==ctrl)return
     if(res.status===401){
      validaAte=0
+     if(sessaoDoAplicativo){
+      falha('A sessão atual do aplicativo não foi aceita pelo servidor.',true)
+      return
+     }
      const servico=lab?'DGS':'Mobilemed'
      const motivo=r?.erro!=='sessao'?'A recusa ocorreu antes da validação de sessão dos exames.':
       r.motivo==='semCookie'?'A chamada dos exames chegou sem os cookies do eClinic.':
