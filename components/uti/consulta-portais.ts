@@ -1,6 +1,6 @@
 import {createContext,useContext,useEffect,useState,useSyncExternalStore} from 'react'
 import {identidadePortal,pacienteValido,unidadePlantao} from '@/lib/portal-imagem'
-import {comRenovacaoExclusiva,profissionalDaSessao} from '@/lib/profissional-cliente'
+import {atualizarProfissionalDaSessao,profissionalDaSessao} from '@/lib/profissional-cliente'
 import {rotaSetor} from '@/lib/setores-p6'
 import type {SectionProps} from './types'
 
@@ -68,56 +68,8 @@ function avisoFalha(url:string,status:number,erro?:string,codigo?:string){
  return portal+' · '+motivo+' ('+[prefixo,tipo.toUpperCase(),status||''].filter(Boolean).join('-')+')'
 }
 function estaOculto(){return document.hidden}
-// Compartilhar uma única renovação entre laboratório, imagem e os leitos da fila.
-// O eClinic revalida os cookies protegidos; não armazenar a senha no navegador.
-type AcessoConsulta={estado:'ok'|'expirada'|'temporaria'|'restrita';autor?:string;motivo?:string}
-let renovacao:Promise<AcessoConsulta>|undefined
-let ultima:AcessoConsulta|undefined
-let validaAte=0
-// Só em memória, vinculado ao usuário que o servidor confirmou nesta aba.
-let contaAtual:{autor:string;email:string}|undefined
-export function emailDaConsulta(autor:string){
- return contaAtual?.autor===autor&&profissionalDaSessao()?.perfil?.id===autor?contaAtual.email:''
-}
-async function validar(aguardarLogin=false):Promise<AcessoConsulta>{
- const res=await fetch('/api/auth',{signal:AbortSignal.timeout(8500),credentials:'same-origin',cache:'no-store',headers:{'x-eclinic-consulta':'1',...(aguardarLogin?{'x-eclinic-aguardar':'1'}:{})}})
- if(res.status===401){
-  const dados=await res.json().catch(()=>null)
-  if(dados?.ok!==false)return {estado:'temporaria'}
-  return {estado:'expirada',motivo:dados.motivo}
- }
- if(res.status===403)return {estado:'restrita',motivo:(await res.json().catch(()=>null))?.motivo}
- if(!res.ok)return {estado:'temporaria'}
- const dados=await res.json()
- if(dados?.ok!==true)return {estado:'temporaria'}
- if(dados.modo!=='profissional'||dados.administrador!==true||!dados.autor){
-  contaAtual=undefined
-  return {estado:'restrita'}
- }
- contaAtual=typeof dados.email==='string'?{autor:dados.autor,email:dados.email}:undefined
- return {estado:'ok',autor:dados.autor}
-}
-function renovarSessao(forcar=false):Promise<AcessoConsulta>{
- if(renovacao)return renovacao
- if(!forcar&&ultima&&Date.now()<validaAte)return Promise.resolve(ultima)
- // Serializar também entre abas. O segundo leitor já recebe os cookies atualizados.
- const tarefa=async()=>{
-  let acesso=await validar().catch(():AcessoConsulta=>({estado:'temporaria'}))
-  if(acesso.estado==='expirada'||acesso.estado==='temporaria'){
-   const primeira=acesso.estado,motivo=acesso.motivo
-   await new Promise(resolve=>setTimeout(resolve,1200))
-   acesso=await validar(primeira==='expirada').catch(():AcessoConsulta=>({estado:'temporaria'}))
-   if(motivo&&acesso.estado==='expirada')acesso.motivo=motivo
-   if(primeira==='temporaria'&&acesso.estado==='expirada')return {estado:'temporaria'} as AcessoConsulta
-  }
-  return acesso
- }
- renovacao=comRenovacaoExclusiva(tarefa)
-  .catch(():AcessoConsulta=>({estado:'temporaria'}))
-  .then(r=>{ultima=r;validaAte=Date.now()+(r.estado==='ok'?90000:8000);return r})
-  .finally(()=>{renovacao=undefined})
- return renovacao
-}
+// Compatibilidade com telas antigas. Os leitores não solicitam credenciais do P6.
+export function emailDaConsulta(_autor:string){return ''}
 let aba=''
 const filaLaboratorio={atual:Promise.resolve()}
 type EnvioDgs=()=>Promise<Response>
@@ -168,28 +120,8 @@ function agendarDgs(chave:string,pedido:PedidoDgs){
  })
 }
 const pendenciasLogin=new Set<()=>void>()
-function expirada(motivo?:string){
- if(motivo==='semCookie')return 'O navegador não enviou o login do eClinic.'
- if(motivo==='semRenovacao')return 'O acesso venceu e o navegador não enviou a credencial de renovação.'
- if(motivo==='refresh_token_already_used')return 'O navegador enviou uma credencial de renovação já utilizada.'
- if(motivo==='refresh_token_not_found')return 'A credencial de renovação do eClinic não é mais válida.'
- if(motivo==='session_expired'||motivo==='session_not_found')return 'A sessão do eClinic foi encerrada.'
- return 'O eClinic não pôde confirmar o acesso desta conta.'
-}
 export function retomarConsultas(){
- validaAte=0
- ultima=undefined
  for(const retomar of [...pendenciasLogin])retomar()
-}
-let verificandoLogin=false
-async function verificarNovoLogin(){
- if(verificandoLogin||!pendenciasLogin.size||document.hidden||!navigator.onLine)return
- verificandoLogin=true
- try{
-  const acesso=await comRenovacaoExclusiva(()=>validar(true))
-  if(acesso.estado==='ok')retomarConsultas()
- }catch{/* Manter as edições e aguardar a conexão. */}
- finally{verificandoLogin=false}
 }
 // Só a preferência é local. O servidor continua escolhendo a conta pelo CNES.
 const alterou='p6:consulta-automatica'
@@ -199,15 +131,6 @@ function observarPreferencia(fn:()=>void){
 }
 function opcao(chave:string){
  try{return localStorage.getItem(chave)!=='0'}catch{return true}
-}
-let leitores=0,manutencao:number|undefined
-function manterSessao(){
- if(++leitores===1)manutencao=window.setInterval(()=>{
-  if(document.hidden||!navigator.onLine)return
-  if(pendenciasLogin.size)void verificarNovoLogin()
-  else if(leitores>0)void renovarSessao()
- },60000)
- return ()=>{if(--leitores===0){window.clearInterval(manutencao);validaAte=0;ultima=undefined}}
 }
 // Após o login, só reabrir pedidos desta aba, mesmos leito, internação e unidade.
 // Os resultados ficam apenas em memória. Nenhum nome ou laudo vai para o storage.
@@ -238,14 +161,13 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
  const fila=lab?filaLaboratorio:{atual:Promise.resolve()}
  const preferencia=(cnes:string)=>'p6:consultar-ao-abrir:'+(lab?'lab:':'imagem:')+cnes
  function iniciar(chave:string,setor:string,numero:number,cnes:string,identidade:string,slot:string,hash:string,aberto:boolean){
-  let atual=true,pendente=false,esperandoLogin=false,retomarAoVoltar=false,tentativas=0,renovacoes=0
+  let atual=true,pendente=false,esperandoLogin=false,retomarAoVoltar=false,tentativas=0
   let retomada:number|undefined,controle:AbortController|undefined
-  let convencional=false,recuperando=false,aguardandoCookieCultura=false
+  let convencional=false,recuperando=false
   const automatico=()=>aberto&&opcao(preferencia(cnes))
   // Duas tentativas rápidas. Depois, aguardar fora da fila entre consultas.
   const intervalos=[2200,6500,30000,60000,120000]
   const concluidos=new Set<string>()
-  const parar=culturas?()=>{}:manterSessao()
   const salvo=memoria.get(chave)
   const anterior=lerPendente(slot)
   const restaurar=anterior?.hash===hash
@@ -299,44 +221,10 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
    window.clearTimeout(retomada);retomada=undefined
    consultar(true)
   }
-  async function autorizar(forcar=false,signal?:AbortSignal,validado?:AcessoConsulta,comCulturas=culturas){
-   // Uma credencial já usada não deve ser reenviada. Aguardar fora da fila
-   // e conferir apenas se o navegador já recebeu o acesso atualizado.
-   const acesso=validado||(aguardandoCookieCultura?
-    await comRenovacaoExclusiva(()=>validar(true)).catch(():AcessoConsulta=>({estado:'temporaria'})):
-    await renovarSessao(forcar))
-   if(!atual||signal?.aborted)return false
-   if(acesso.estado==='temporaria'){falha('Não foi possível conferir a sessão do eClinic agora.',true);return false}
-   if(acesso.estado==='expirada'){
-    marcarLogin(true)
-    if(comCulturas&&acesso.motivo==='refresh_token_already_used')aguardandoCookieCultura=true
-    if(!aguardandoCookieCultura&&['session_expired','session_not_found','refresh_token_not_found','refresh_token_already_used'].includes(acesso.motivo||''))renovacoes=2
-    if(renovacoes<2){
-     const espera=[2000,5000][renovacoes++]
-     exibir({itens:[],ocupado:true,aviso:'Renovando a sessão do eClinic…'})
-     retomada=window.setTimeout(aposLogin,espera)
-    }else{
-     exibir({itens:[],incompleta:true,login:true,aviso:aguardandoCookieCultura?'O eClinic não confirmou a sessão. Entre novamente para retomar as culturas.':expirada(acesso.motivo)})
-     // Aguardar a sessão sem ocupar a fila de exames.
-     retomada=window.setTimeout(verificarNovoLogin,15000)
-    }
-    return false
-   }
-   if(acesso.estado!=='ok'||!acesso.autor||autor&&autor!==acesso.autor){
-    marcarLogin(false);limpar()
-    exibir({itens:[],aviso:acesso.estado==='ok'?'Conta alterada. Confira o leito.':acesso.motivo==='perfil'?'O cadastro profissional precisa ser confirmado no eClinic.':''})
-    return false
-   }
-   autor=acesso.autor
-   aguardandoCookieCultura=false
-   renovacoes=0
-   marcarLogin(false)
-   return true
-  }
   function consultar(automatica=false){
    if(!atual||pendente)return
    recuperando=false
-   if(!automatica){tentativas=0;renovacoes=0;concluidos.clear();convencional=false}
+   if(!automatica){tentativas=0;concluidos.clear();convencional=false}
    window.clearTimeout(retomada);retomada=undefined
    if(estaOculto()){retomarAoVoltar=true;return}
    retomarAoVoltar=false
@@ -357,31 +245,12 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
     const canalCultura=!!compartilhado&&culturas
     const separar=(dados:any)=>canalCultura&&dados?.blocos&&!dados.erro?
      dados.culturasDaFicha||{blocos:[],estado:'conferir',historicoParcial:true,retomar:true,falhas:['retornoProcedimento']}:dados
-    // Renovar uma vez antes dos POSTs simultâneos após inatividade.
-    // Uma indisponibilidade do GET não impede a validação no próprio POST.
-    const sessaoDoAplicativo=culturas||!!compartilhado
-    if(sessaoDoAplicativo){
-     // A mesma autenticação das outras ações do app acompanha o POST.
-     marcarLogin(false)
-    }else if(esperandoLogin){
-     if(!await autorizar(true,ctrl.signal))return
-    }else if(renovacao||Date.now()>=validaAte){
-     const acesso=await renovarSessao()
-     if(!atual||ctrl.signal.aborted||controle!==ctrl)return
-     // O GET pode ter chegado antes da atualização dos cookies em outra aba.
-     // O POST da consulta valida os cookies atuais, autor, unidade e leito.
-     if(acesso.estado==='restrita'){
-      await autorizar(false,ctrl.signal,acesso)
-      return
-     }
-     if(acesso.estado==='ok'&&autor&&acesso.autor!==autor){
-      limpar();exibir({itens:[],aviso:'Conta alterada. Confira o leito.'});return
-     }
-     if(acesso.estado==='ok'&&acesso.autor)autor=acesso.autor
-    }
+    // As chamadas usam os cookies protegidos que já acompanham o aplicativo.
+    // O servidor escolhe as contas do DGS e do Mobilemed pelo CNES.
+    marcarLogin(false)
     if(!atual||ctrl.signal.aborted||controle!==ctrl)return
     if(!autor)autor=profissionalDaSessao()?.perfil?.id||''
-    const validada=ultima?.estado==='ok'&&ultima.autor===autor
+    const validada=profissionalDaSessao()?.perfil?.id===autor
     exibir({itens:validada?conferidos:[],leitura:validada?original:undefined,aviso:url.includes('culturas=1')?'Buscando culturas no laboratório…':'Consultando exames…',ocupado:true})
     const buscar=async()=>{
      fase='envio'
@@ -392,8 +261,6 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
      if(res.ok&&responsavel){
       if(autor&&autor!==responsavel)return {res:{status:403,ok:false},r:{erro:'acesso'}}
       autor=responsavel
-      ultima={estado:'ok',autor:responsavel}
-      validaAte=Date.now()+90000
      }
      if(lab&&res.ok&&res.body&&res.headers.get('content-type')?.includes('application/x-ndjson')){
       const leitor=res.body.getReader(),decoder=new TextDecoder()
@@ -434,26 +301,24 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
     let {res,r}=await buscar()
     if(ctrl.signal.aborted||!atual)return
     if(res.status===401){
-     validaAte=0
-     if(!sessaoDoAplicativo&&!await autorizar(true,ctrl.signal))return
-     if(sessaoDoAplicativo)await new Promise(resolve=>window.setTimeout(resolve,400))
+     {
+      // Usar a renovação normal do app, fora da fila de consultas do portal.
+      // A identidade anterior deve continuar sendo a responsável pelo leito.
+      const acesso=await atualizarProfissionalDaSessao().catch(()=>null)
+      if(ctrl.signal.aborted||!atual||controle!==ctrl)return
+      if(!acesso){falha('Não foi possível recuperar o acesso do aplicativo agora.',tentativas<2);return}
+      if(!acesso.administrador||!acesso.perfil?.id||autor&&acesso.perfil.id!==autor){
+       limpar();exibir({itens:[],aviso:'Conta alterada. Confira o leito.'});return
+      }
+      autor=acesso.perfil.id
+     }
      if(ctrl.signal.aborted||!atual)return
      const nova=await buscar()
      res=nova.res;r=nova.r
     }
     if(!atual||ctrl.signal.aborted||controle!==ctrl)return
     if(res.status===401){
-     validaAte=0
-     if(sessaoDoAplicativo){
-      falha('A sessão atual do aplicativo não foi aceita pelo servidor.',true)
-      return
-     }
-     const servico=lab?'DGS':'Mobilemed'
-     const motivo=r?.erro!=='sessao'?'A recusa ocorreu antes da validação de sessão dos exames.':
-      r.motivo==='semCookie'?'A chamada dos exames chegou sem os cookies do eClinic.':
-      r.motivo==='semRenovacao'?'A chamada dos exames chegou sem a credencial de renovação.':
-      'A sessão enviada aos exames não pôde ser renovada.'
-     falha(servico+' · '+motivo+' (401)',true)
+     falha('A consulta não pôde usar o acesso atual do aplicativo.',tentativas<2)
      return
     }
     if(res.status===403||res.status===409||r?.erro==='leito'){
@@ -547,9 +412,7 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
   }
   const reabrir=()=>{
    if(!atual||document.hidden||!navigator.onLine||pendente)return
-   if(esperandoLogin&&estado.dados?.login){void verificarNovoLogin();return}
    if(esperandoLogin||retomarAoVoltar||recuperando&&automatico()){
-    validaAte=0
     consultar(true)
    }else if(automatico()&&retomada===undefined)consultar()
   }
@@ -561,7 +424,7 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
   }
   const inicio=window.setTimeout(async()=>{
    if(!atual)return
-   if(restaurar){marcarLogin(true);consultar(true);return}
+   if(restaurar){consultar(true);return}
    if(!aberto||!opcao(preferencia(cnes)))return
    if(salvo&&salvo.ate>Date.now()&&salvo.autor&&salvo.autor===profissionalDaSessao()?.perfil?.id){
     conferidos=salvo.dados.itens;original=salvo.dados.leitura
@@ -578,7 +441,6 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
   function cancelar(){
    if(!atual)return
    atual=false
-   parar()
    if(!esperandoLogin&&conferidos.length&&(pendente||retomada!==undefined||retomarAoVoltar)){
     guardar({itens:conferidos,leitura:original,aviso:'Consulta interrompida ao trocar de leito.',incompleta:true})
    }
@@ -625,7 +487,7 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
    window.dispatchEvent(new Event(alterou))
    if(ligar)ativos.get(chave)?.consultar()
   }
-  const podeConsultar=!!profissionalDaSessao()?.administrador||!!(dados?.itens.length||dados?.aviso&&ultima?.estado==='ok')
+  const podeConsultar=!!profissionalDaSessao()?.administrador||!!(dados?.itens.length||dados?.aviso&&profissionalDaSessao()?.administrador===true)
 
   return {chave,cnes,pronto,identidade,automatico,alterarAutomatico,podeConsultar,leitura:dados?.leitura,itens:dados?.itens||[],ocupado:dados?.ocupado,incompleta:dados?.incompleta,login:dados?.login,
    atualizar:()=>ativos.get(chave)?.consultar(),aviso:pronto?dados?.aviso:'Informe o nome completo e a data de nascimento para conferir a identidade.'}

@@ -16,7 +16,20 @@ export function comRenovacaoExclusiva<T>(executar:()=>Promise<T>):Promise<T>{
  filaSessao=ativa.then(()=>{},()=>{})
  return ativa
 }
-export async function atualizarProfissionalDaSessao(){const r=await comRenovacaoExclusiva(()=>fetch('/api/auth',{cache:'no-store',signal:AbortSignal.timeout(12000)}));const d=await r.json();if(r.ok&&d.ok&&d.modo){const v={modo:d.modo,perfil:d.perfil||null,profissional:d.profissional||'',administrador:d.administrador===true};definirProfissionalDaSessao(v);return v}definirProfissionalDaSessao(null);return null}
+export async function atualizarProfissionalDaSessao(){
+ return comRenovacaoExclusiva(async()=>{
+  const r=await fetch('/api/auth',{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(12000)})
+  const d=await r.json()
+  if(r.ok&&d.ok&&d.modo){
+   const v={modo:d.modo,perfil:d.perfil||null,profissional:d.profissional||'',administrador:d.administrador===true}
+   definirProfissionalDaSessao(v)
+   return v
+  }
+  // Falhas de rede ou do serviço não encerram a identidade já carregada.
+  if(r.status===401||r.status===403)definirProfissionalDaSessao(null)
+  return null
+ })
+}
 
 /** Usa a identidade já autenticada, sem consultar nomes no banco. */
 export function rotuloProfissionalDaSessaoP6(fallback=''){

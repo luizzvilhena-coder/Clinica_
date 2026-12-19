@@ -1,4 +1,3 @@
-import {RenovarAcessoConsulta} from './renovar-acesso-consulta'
 import {labGasoSalvoP6,type BlocoLabGasoP6} from '@/lib/laboratorio-gasometria-p6'
 import {criarConsulta,type LeitoPortal} from './consulta-portais'
 
@@ -85,7 +84,7 @@ export function AvisoLab(props:LeitoPortal){
 }
 export function PortalLaboratorio(props:LeitoPortal&{onAdicionar:(b:BlocoLabGasoP6)=>void;ocupadoEditor:boolean}){
  const {s,onAdicionar,ocupadoEditor}=props
- const {cnes,atualizar,leitura,itens,pronto,ocupado,aviso,chave,automatico,alterarAutomatico,podeConsultar,login}=useLab(props)
+ const {cnes,atualizar,leitura,itens,pronto,ocupado,aviso,chave,automatico,alterarAutomatico,podeConsultar}=useLab(props)
  if(!props.numero||!props.setor||!cnes)return null
  const novos=agruparAvisosLaboratorio(itens)
  let nota=aviso?.replace(/^Resultado disponível[ ]*/,'')
@@ -100,7 +99,6 @@ export function PortalLaboratorio(props:LeitoPortal&{onAdicionar:(b:BlocoLabGaso
    <strong role="status">{nota}</strong>
    {!ocupado&&<button type="button" className="ml-auto min-h-8 rounded border px-2" disabled={ocupadoEditor||ocupado} onClick={atualizar}>Atualizar</button>}
   </div>}
-  {login&&<RenovarAcessoConsulta/>}
   {leitura&&<details className="border-t pt-1"><summary className="cursor-pointer py-2 font-semibold text-primary">Ver leitura original do laboratório</summary>
    <div className="whitespace-pre-wrap break-words rounded bg-background p-2">{leitura}</div>
   </details>}
