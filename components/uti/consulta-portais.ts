@@ -340,6 +340,7 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
    controle=ctrl
    exibir({itens:esperandoLogin?[]:conferidos,leitura:esperandoLogin?undefined:original,aviso:'Aguardando consulta…',ocupado:true})
    let fase='sessao'
+   const inicioLote=concluidos.size
    const anteriores=()=>automatica?[...concluidos].slice(0,72):[]
    const enviar=(signal:AbortSignal,culturasConcluidas?:string[])=>fetch(rotaSetor(culturasConcluidas?'/api/lab-diagnogest?comCulturas=1':url,setor),{
     method:'POST',headers:{'Content-Type':'application/json',Accept:lab&&!convencional?'application/x-ndjson':'application/json'},
@@ -472,6 +473,16 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
      leitura.leitura=leitura.leitura||original
     }
     conferidos=leitura.itens;original=leitura.leitura
+    if(culturas&&r.retomados)leitura.aviso=interpretar({...r,blocos:conferidos}).aviso
+    if(culturas&&r.continuarCulturas&&concluidos.size>inicioLote&&concluidos.size<=72&&!r.falhas?.length){
+     const dados={...leitura,incompleta:true,ocupado:true,aviso:'Consultando as demais culturas…'}
+     guardar(dados);exibir(dados)
+     retomada=window.setTimeout(()=>{
+      retomada=undefined
+      if(atual&&controle===ctrl&&!esperandoLogin)consultar(true)
+     },0)
+     return
+    }
     if(parcial){
      leitura.incompleta=true
      if(r.retomar===true||lab&&r.andamentos?.some((a:{situacaoPortal:string})=>a.situacaoPortal==='incompleto')&&!r.falhas?.some((k:string)=>['nome','nascimento','cabecalho','bloqueado'].includes(k))){

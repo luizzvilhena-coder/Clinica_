@@ -10,11 +10,11 @@ const dia=(s?:string)=>s?.replace(/[.-]/g,'/').split('/').reverse().join('-')||'
 const pendente=/\b(?:PENDENTE|AGUARDANDO|EM (?:ANDAMENTO|PROCESSAMENTO|ANALISE|INCUBACAO)|A LIBERAR|NAO LIBERAD[AO]|AINDA NAO DISPONIVEL)\b/
 const codigoHemo=/\b(?:HME|HMC|HEMOC?|EMO|HEMO[ ._-]*CULT(?:URA)?)[ ._#-]*0?([1-9])(?:[ªº°]|\b)/
 const sangue=/\bHEMO[ ._-]*CULT(?:URA)?S?/
-const urina=/\bURO[ ._-]*CULT(?:URA)?S?/
+const urina=/\b(?:URO[ ._-]*CULT(?:URA)?S?|UCULT)\b/
 const cultura=/CULTURA|\b(?:[A-Z]*CULT\b|CULT[A-Z0-9_]*|HEMOCULT\d+|UROCULT\d+)/
 const traqueal=/\b(?:ENDO[ -]?)?TRAQUE(?:AL|AIS|IA|OBRONQUIC[AO]S?)\b/
 const secrecao=/^(?:(?:EXAME|PROCEDIMENTO)\s*[:|-]\s*)?(?:SECR(?:ECAO|ECOES)?\.?|ASPIRAD[OA]|ASPIRACAO)\s+(?:(?:DE|DA)\s+)?(?:ENDO[ -]?)?TRAQUE(?:AL|AIS|IA|OBRONQUIC[AO]S?)\b/
-const atb=/\b(?:ANTIBIOGRAMA|TSA|ATB)\b/
+const atb=/\b(?:ANTIBIOGRAMA|TSA|ATB(?:UCULT|HEM\d*|CULT)?)\b/
 export function procedimentoCultura(texto:string){
  const t=normalizar(texto)
  if(/\bHEMOGRAMA\b/.test(t)&&!cultura.test(t))return false
@@ -23,6 +23,7 @@ export function procedimentoCultura(texto:string){
 export function tipoCultura(titulo:string,material='',corpo=''){
  const t=normalizar(titulo),m=normalizar(material)
  if(!procedimentoCultura(t))return ''
+ if(/^(?:ATB(?:UCULT|HEM\d*|CULT)?|ANTIBIOGRAMA)\b/.test(t))return 'Antibiograma separado'
  if(codigoHemo.test(t)||sangue.test(t)||/\bEMO\b/.test(t))return 'Hemocultura'
  if(urina.test(t))return 'Urocultura'
  if(/\bBACILOSCOPIA\b/.test(t))return 'Baciloscopia'

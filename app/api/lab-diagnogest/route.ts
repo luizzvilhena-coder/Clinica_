@@ -90,7 +90,7 @@ async function consultar(req:NextRequest,signal:AbortSignal,emitir?:(item:object
     }
     incompleta||=junto.parcial||erros.size>0
     const amostras=junto.resultados().sort((a,b)=>(b.data+b.hora).localeCompare(a.data+a.hora))
-    culturasDaFicha={blocos:amostras,concluidos:[...concluidas],retomados:filtro.retomados,estado:amostras.length?'liberado':incompleta?'conferir':situacao,
+    culturasDaFicha={blocos:amostras,continuarCulturas:filtro.continuarCulturas,concluidos:[...concluidas],retomados:filtro.retomados,estado:amostras.length?'liberado':incompleta?'conferir':situacao,
      historicoParcial:incompleta,filtro:junto.filtro,listaVisivel:junto.listaVisivel,pedidos:junto.pedidos.size,
      falhas:[...erros],retomar:incompleta&&![...erros].some(e=>['nome','nascimento','cabecalho','bloqueado'].includes(e))}
     if(!await paciente()){vaga.encerrar();return false}
@@ -112,7 +112,7 @@ async function consultar(req:NextRequest,signal:AbortSignal,emitir?:(item:object
     !!('historicoParcial' in resultado&&resultado.historicoParcial&&!falhas.size))
    if(culturas){
     const blocos=culturas.resultados().sort((a,b)=>(b.data+b.hora).localeCompare(a.data+a.hora))
-    return resposta({blocos,concluidos:[...ctx.concluidos!],retomados:ctx.retomados,estado,retomar,pedidos:culturas.pedidos.size,filtro:culturas.filtro,listaVisivel:culturas.listaVisivel,historicoParcial:parcial||culturas.parcial,falhas:[...falhas]})
+    return resposta({blocos,continuarCulturas:ctx.continuarCulturas,concluidos:[...ctx.concluidos!],retomados:ctx.retomados,estado,retomar,pedidos:culturas.pedidos.size,filtro:culturas.filtro,listaVisivel:culturas.listaVisivel,historicoParcial:parcial||culturas.parcial,falhas:[...falhas]})
    }
    const blocos=[...new Map([...(ctx.conferidos||[]),...resultado.blocos].map(b=>[b.id,b])).values()]
    const andamento=Array.from(ctx.andamentos?.values()||[])
