@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "schedules": {
     "planilha-clinica": {
-      "schedule": "*/15 * * * *",
+      "schedule": "0 6,18 * * *",
       "timezone": "America/Belem",
       "path": "/api/cron/planilha-clinica",
       "requestMethod": "POST"
