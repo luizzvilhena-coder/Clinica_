@@ -1,14 +1,14 @@
-import {RenovarAcessoConsulta} from './renovar-acesso-consulta'
 import {useEffect,useRef,useState} from 'react'
 import type {AmostraPortal} from '@/lib/culturas-diagnogest'
 import {mesmoConteudo} from '@/lib/confirmar-salvamento'
 import {identidadePortal} from '@/lib/portal-imagem'
 import {CULTURAS,type LeitoState,type ColetaCulturaP6} from '@/lib/uti'
-import {criarConsulta,type LeitoPortal} from './consulta-portais'
+import type {LeitoPortal} from './consulta-portais'
+import {criarConsultaGpt} from './consulta-exames-gpt'
 import {avisoHistorico,situacoes} from './portal-laboratorio'
 import type {SectionProps} from './types'
 
-const useCulturas=criarConsulta<AmostraPortal>('/api/lab-diagnogest?culturas=1',r=>{
+const useCulturas=criarConsultaGpt<AmostraPortal>('culturas',r=>{
  const qtd=r.blocos.length||0
  const resumo=qtd?(qtd===1?'1 registro encontrado':qtd+' registros encontrados'):
  r.historicoParcial||r.falhas?.length?'A busca de culturas não terminou.':r.pedidos?'Nenhuma cultura reconhecida nos documentos lidos.':r.estado==='sem-exames'?r.falhas?.length?'Consulta incompleta.':r.filtro&&r.listaVisivel?'O portal não encontrou culturas com esse filtro.':'Nenhum pedido encontrado.':r.estado==='pendente'?'Há pedido pendente sem identificação da cultura.':situacoes[r.estado]||'Não foi possível consultar as culturas.'
@@ -24,12 +24,13 @@ const atualizarRegistro=(c:ColetaCulturaP6,a:AmostraPortal)=>!!a.amostraPortal&&
  c.amostraPortal===a.amostraPortal&&c.pedidoPortal===a.pedidoPortal&&(
  c.pendente&&(a.estado==='Resultado disponível'||c.coletaConfirmada===false&&a.estado==='Pendente'&&!a.amostraPendente)||
  !c.pendente&&a.estado==='Resultado disponível'&&!!a.sensibilidade&&!c.sensibilidade&&(!a.detalhe||c.detalhe===a.detalhe))
-type Props=LeitoPortal&Pick<SectionProps,'update'|'confirmarSalvamento'>
+type Props=LeitoPortal&Pick<SectionProps,'update'|'confirmarSalvamento'|'premium'>
 const campo='block w-full min-w-0 rounded border bg-background p-2 text-sm'
 const botao='rounded bg-primary px-3 py-2 font-bold text-primary-foreground disabled:opacity-50'
 export function PortalCulturas(props:Props){
  const {s,update,confirmarSalvamento}=props
- const {itens,identidade,chave,cnes,pronto,ocupado,atualizar,aviso,login}=useCulturas(props)
+ const {itens,chave,cnes,pronto,aviso,controles}=useCulturas(props)
+ const identidade=identidadePortal(s)
  const [edicao,editar]=useState<AmostraPortal>()
  const [mensagem,avisar]=useState('')
  const [salvando,gravar]=useState(false)
@@ -39,7 +40,7 @@ export function PortalCulturas(props:Props){
  const tentativa=useRef<ColetaCulturaP6|undefined>(undefined)
  const form=useRef<HTMLDivElement>(null)
  useEffect(()=>{base.current=undefined;tentativa.current=undefined;editar(undefined);avisar('');gravar(false)},[chave])
- if(!props.numero||!props.setor||!cnes||!pronto||!aviso&&!edicao&&!mensagem)return null
+ if(!props.numero||!props.setor||!cnes||!pronto)return null
  const alterar=(v:Partial<AmostraPortal>)=>editar(atual=>atual?{...atual,...v}:atual)
  const revisar=(a:AmostraPortal)=>{
   if(edicao&&!window.confirm('Descartar a edição em andamento?'))return
@@ -82,11 +83,8 @@ export function PortalCulturas(props:Props){
   if(ok)editar(undefined)
  }
  return <div className="min-w-0 space-y-2 text-xs">
-  <div className="flex flex-wrap items-center gap-2"><b>Culturas · pesquisa por procedimento</b>
-   <button type="button" className="ml-auto rounded border px-2 py-1" disabled={ocupado||salvando} onClick={atualizar}>Atualizar</button>
-  </div>
+  {controles}
   <p role="status">{aviso}</p>
-  {login&&<RenovarAcessoConsulta/>}
   {itens.map(a=>{
    const registro=anterior(s,a)
    const incluida=registro&&!atualizarRegistro(registro.coleta,a)
