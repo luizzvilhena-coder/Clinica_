@@ -99,6 +99,16 @@ export function localizarPacientePlanilha(p:PacienteFonte,leitos:LeitoPlanilha[]
 }
 export function complementarPacientePlanilha(base:LeitoState,p:PacienteFonte,agora=new Date().toISOString(),novaFicha=false){
  if(base.planilhaClinicaP6?.hash===p.hash&&base.planilhaClinicaP6.versaoMapeamento===VERSAO_MAPEAMENTO_PLANILHA)return {dados:base,adicionados:[] as string[],divergencias:base.planilhaClinicaP6.divergencias,alterado:false}
+ // For an unchanged source, migrate only the classification. Previously
+ // imported clinical fields or orders may have been deliberately cleared.
+ if(base.planilhaClinicaP6?.hash===p.hash){
+  const grupos=classificarItensPrescricaoPlanilha(base,p.celulas)
+  const anterior=base.planilhaClinicaP6
+  const espelho=(anterior.versaoMapeamento||0)<4&&dataPlanilha(p.celulas[14],true)?espelharTopicosPlanilha(grupos.dados,p.celulas.slice(16,66).filter(Boolean)):{dados:grupos.dados,adicionados:[],divergencias:[]}
+  const divergencias=[...new Set([...(anterior.divergencias||[]),...grupos.divergencias,...espelho.divergencias])].sort()
+  const dados={...espelho.dados,planilhaClinicaP6:{...anterior,versaoMapeamento:VERSAO_MAPEAMENTO_PLANILHA,sincronizadoEm:agora,divergencias}}
+  return {dados,adicionados:[...grupos.adicionados,...espelho.adicionados],divergencias,alterado:true}
+ }
  const next=structuredClone(base) as Dados,c=p.celulas,adicionados:string[]=[],divergencias=new Set<string>()
  const scalar=(key:string,value:string,rotulo=key)=>{
   if(!value)return

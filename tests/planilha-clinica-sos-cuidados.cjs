@@ -30,6 +30,8 @@ const legado=classificar({...base,planilhaClinicaP6:{registros:[{celula:'BM12',v
 const historico=itensHistoricoPrescricaoPlanilha(c);assert(historico.find(t=>t.startsWith('INSULINA')).endsWith(' SOS'));assert(historico.slice(-3).every(t=>t.startsWith('CUIDADO:')));
 const p={linha:12,leito:'UTI 1',nome:'PACIENTE SINTÉTICO',nascimento:'1970-01-01',prontuario:'SINTETICO',admissao:'',celulas:c,registros:[],hash:'hash-sos'};
 const identidade={nomeCompleto:p.nome,dataNascimento:p.nascimento,prontuario:p.prontuario};
+const migracao=complementarPacientePlanilha({...base,...identidade,hdaP6:'',planilhaClinicaP6:{hash:p.hash,versaoMapeamento:4,registros:[],atuais:[],divergencias:[]}}, {...p,celulas:Object.assign([...c],{9:'DIAGNÓSTICO DA FONTE',109:'HDA DA FONTE'})}).dados;
+assert.equal(migracao.hdaP6,'');assert.equal(migracao.diag,'','A migração de tipo não repõe campos clínicos apagados');assert.equal(migracao.prescManual.length,base.prescManual.length);assert(migracao.prescManualMarcadores['2'].sos);
 const atual=complementarPacientePlanilha({...base,...identidade},p).dados;
 assert.equal(atual.prescManual.filter(t=>t.includes('SINAIS VITAIS')).length,1);assert(itemPrescricaoCuidadoP6({texto:atual.prescManual.find(t=>t.includes('SINAIS VITAIS'))}));assert.equal(complementarPacientePlanilha(atual,p).alterado,false);
 const novo={...p,hash:'hash-sos-2',celulas:[...c]};novo.celulas[64]='CABECEIRA ELEVADA 45°';const conservado=complementarPacientePlanilha(atual,novo).dados;assert.deepEqual(conservado.prescManual.filter(t=>t.includes('CABECEIRA')),['CUIDADO: '+cab],'Ângulo divergente não cria outra ordem após tipar o cuidado');
