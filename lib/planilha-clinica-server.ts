@@ -6,7 +6,8 @@ import {guardarHistoricoUnico} from './historico-unico'
 function cliente(){
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SECRET_KEY
  if(!url||!key)throw Error('Banco do aplicativo indisponível.')
- return createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false},global:{headers:{'x-clinica-autor':JSON.stringify({id:null,nome:'Sincronização Google Planilhas',modo:'sistema'})}}})
+ const autor=JSON.stringify({id:null,nome:'Sincronização Google Planilhas',modo:'sistema'}).replace(/[^\x00-\x7f]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'))
+ return createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false},global:{headers:{'x-clinica-autor':autor}}})
 }
 export async function buscarFontePlanilha(){
  if(!/^[a-zA-Z0-9_-]{20,150}$/.test(PLANILHA_CLINICA_ID)||!/^\d{1,20}$/.test(PLANILHA_CLINICA_GID))throw Error('A planilha ainda não está configurada no servidor.')
@@ -29,7 +30,9 @@ export async function sincronizarPlanilhaClinica(aplicar=false,hashEsperado?:str
   db.from('uti_painel_estado').select('geracao').eq('id',1).single(),
   db.from('uti_painel_metadados').select('dados').eq('id',1).maybeSingle(),
  ])
- if(uti.error||extras.error||estado.error)throw Error('Não foi possível conferir os leitos atuais do aplicativo.')
+ for(const [tabela,r]of [['uti_leitos',uti],['p6_setor_leitos',extras],['uti_painel_estado',estado]] as const){
+  if(r.error)throw Error('Não foi possível conferir '+tabela+': '+(r.error.code||'rede')+' · '+r.error.message)
+ }
  const leitos:LeitoPlanilha[]=[...(uti.data||[]).map(r=>({...r,setor:'UTI'})),...(extras.data||[])].filter(r=>r.dados?.nomeCompleto)
  const geracao=Number(estado.data?.geracao)
  const hospital=meta.data?.dados?.hospital||''
