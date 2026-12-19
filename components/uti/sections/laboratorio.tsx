@@ -1,8 +1,6 @@
 'use client'
 import {InclusaoRegistroP6} from '../inclusao-registro-p6'
 import {FaixaCartoesP6} from '../faixa-cartoes-p6'
-import {PortalCulturas} from '../portal-culturas'
-import {PortalLaboratorio} from '../portal-laboratorio'
 import {LaboratorioManualRapidoP6} from '../laboratorio-manual-rapido-p6'
 import { Clock } from 'lucide-react'
 import { useEffect,useMemo,useRef,useState } from 'react'
@@ -49,7 +47,7 @@ const TC: { k: keyof LeitoState['tc']; label: string }[] = [
 ]
 const dataBR=(data?:string)=>data?/^\d{4}-\d{2}-\d{2}$/.test(data)?data.split('-').reverse().join('/'):data:'Sem data'
 
-export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero, hospital, setor='UTI', premium, parte='tudo' }: SectionProps & {parte?:'tudo'|'separado'|'culturas'}) {
+export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero, hospital, setor='UTI', parte='tudo' }: SectionProps & {parte?:'tudo'|'separado'|'culturas'}) {
   const [mostrarHistorico,setMostrarHistorico] = useState(true)
   const [salvando,setSalvando]=useState(false)
   const [lendo,setLendo]=useState(false)
@@ -89,13 +87,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
   const ano=Number(new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'America/Belem'}).format(new Date()))
   const paraRevisao=(b:BlocoLabGasoP6)=>({...b,text:textoResumoLabGasoP6(b,detalhesResumo),resultado:textoResumoLabGasoP6(b,detalhesResumo,'revisao')})
   const revisao=useRef<HTMLDivElement>(null)
-  const portalAtivo=blocosImportados.some(b=>b.id.startsWith('dg-'))
-  const coletaReunida=portalAtivo?undefined:juntarColetaRevisadaP6(blocosImportados)
-  const revisarPortal=(b:BlocoLabGasoP6)=>{
-    setBlocosImportados(lista=>lista.some(x=>x.id===b.id)?lista:[paraRevisao(b),...lista])
-    setAviso('')
-    requestAnimationFrame(()=>revisao.current?.querySelector<HTMLElement>('[data-coleta-id="'+b.id+'"]')?.scrollIntoView({block:'center'}))
-  }
+  const coletaReunida=juntarColetaRevisadaP6(blocosImportados)
   const separarImportacao=async()=>{
     leitura.current?.abort()
     const controller=new AbortController();leitura.current=controller
@@ -167,7 +159,6 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
             <PainelCulturas data-p6-frame={parte==='culturas'?'none':undefined} className={'order-2 rounded-lg border border-teal-500/40 bg-teal-500/10 p-3 '+(parte==='separado'?'hidden':'')}>
         {parte!=='culturas'&&<summary className="cursor-pointer text-base font-extrabold">Culturas <span className="ml-2 text-sm font-medium text-muted-foreground">{[...culturasEmUso,...outrasEmUso].join(' · ')||'Não informado'}</span></summary>}
         <div className="mt-1 space-y-3">
-          {parte!=='separado'&&<PortalCulturas premium={premium} s={s} setor={setor} hospital={hospital} numero={numero} update={update} confirmarSalvamento={confirmarSalvamento}/>}
           <InclusaoRegistroP6 rotulo="Adicionar cultura"  desabilitado={!culturaSelecionada||(culturaSelecionada==='outra'&&!culturaPersonalizada.trim())||salvando} onAdicionar={()=>{
               const tipo=culturaSelecionada==='outra'?culturaPersonalizada.trim():culturaSelecionada;
               const id=crypto.randomUUID();
@@ -231,7 +222,6 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
       </PainelCulturas>
       {parte!=='culturas'&&<>
       <div className="order-0 rounded-lg border p-3 space-y-3" aria-label="Importar laboratório">
-        <PortalLaboratorio premium={premium} s={s} setor={setor} hospital={hospital} numero={numero} onAdicionar={revisarPortal} ocupadoEditor={salvando||lendo}/>
         <Field label="Laboratório corrido — digite apenas uma vez">
           <textarea value={textoImportacao} rows={3} readOnly={salvando} onChange={e=>{
             requisicao.current++;leitura.current?.abort();setLendo(false);setBlocosImportados([]);setAviso('');set({outrosLaboratorios:e.target.value})
@@ -253,7 +243,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
         </div>}
         {aviso&&<p role={aviso.includes('AINDA NÃO')?'alert':'status'} className={'rounded border p-2 text-sm font-bold '+(aviso.includes('AINDA NÃO')?'border-red-600 text-red-700':'border-emerald-600 text-emerald-800')}>{aviso}</p>}
         {blocosImportados.length>0&&<div ref={revisao} className="space-y-2" aria-label="Revisão dos laboratórios importados">
-          {!portalAtivo&&blocosImportados.length>1&&<div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-xs">REVISE AS COLETAS ANTES DE SALVAR</strong><button type="button" disabled={salvando} className="rounded bg-emerald-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50" onClick={()=>void salvarTodosBlocos()}>SALVAR TUDO ({blocosImportados.length})</button></div>}
+          {blocosImportados.length>1&&<div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-xs">REVISE AS COLETAS ANTES DE SALVAR</strong><button type="button" disabled={salvando} className="rounded bg-emerald-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50" onClick={()=>void salvarTodosBlocos()}>SALVAR TUDO ({blocosImportados.length})</button></div>}
           {coletaReunida&&<div className="flex flex-wrap items-center justify-end gap-2 text-xs">
             <span>Se os resultados forem da mesma coleta, reúna-os e confira o horário.</span>
             <button type="button" disabled={salvando} className="rounded border px-3 py-2 font-semibold" onClick={()=>{

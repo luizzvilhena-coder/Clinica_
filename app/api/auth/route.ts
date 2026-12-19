@@ -2,7 +2,7 @@ import {conferirSenhaPremium,premiumSecret,gravarAcessoPremium} from '@/lib/prem
 import {lerConfirmacaoEmail} from '@/lib/confirmacao-email'
 import {NextRequest,NextResponse} from 'next/server'
 import {assinarAcesso,conferirSenhaAplicativo,lerAcesso,loginIndividualObrigatorio,mesmaOrigem,type ContextoProfissional} from '@/lib/acesso-assinado'
-import {clienteAutenticacao,COOKIES_PROFISSIONAL,contextoSessao,motivoSessao,cookieCadastro,gravarSessao,limparSessao,sessaoProfissional,perfilDaLinha} from '@/lib/autenticacao-profissional'
+import {clienteAutenticacao,COOKIES_PROFISSIONAL,contextoSessao,cookieCadastro,gravarSessao,limparSessao,sessaoProfissional,perfilDaLinha} from '@/lib/autenticacao-profissional'
 import {validarPerfilProfissional,validarSenhaProfissional} from '@/lib/profissionais'
 type Bilhete={email:string;finalidade:'cadastro'|'recuperar';metodo?:'senha-existente';exp:number}
 const resposta=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'no-store'}})
@@ -28,20 +28,6 @@ export async function GET(req:NextRequest){
   }
   if(req.nextUrl.searchParams.has('config'))return resposta({individualObrigatorio:loginIndividualObrigatorio()})
   const s=await contextoSessao(req)
-  // Não chamar refreshSession pela segunda vez com o mesmo cookie em uma consulta.
-  if(req.headers.get('x-eclinic-consulta')==='1'){
-   if(!s){
-    const motivo=motivoSessao(req)
-    return resposta({ok:false,motivo},motivo==='perfil'?403:401)
-   }
-   // A identidade já foi validada nesta requisição. Retornar somente o
-   // próprio e-mail confirmado à tela de consulta do administrador.
-   const propria=s.contexto.administrador&&s.contexto.modo==='profissional'?await sessaoProfissional(req):null
-   const email=propria&&propria.usuario.id===s.contexto.autor?.id?propria.usuario.email:undefined
-   const r=resposta({ok:true,modo:s.contexto.modo,administrador:s.contexto.administrador===true,autor:s.contexto.autor?.id,email})
-   if(s.sessao)gravarSessao(r,s.sessao)
-   return r
-  }
   if(s){const r=resposta({ok:true,modo:s.contexto.modo,administrador:s.contexto.administrador===true,perfil:s.contexto.autor,profissional:s.contexto.autor?.nomeProfissional||s.contexto.nomeLegado||''});if(s.sessao)gravarSessao(r,s.sessao);return r}
   const parcial=await sessaoProfissional(req)
   if(parcial){
@@ -76,22 +62,13 @@ export async function POST(req:NextRequest){
    r.cookies.set('clinica_auth',await assinarAcesso(c,'sessao-aplicativo'),{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',maxAge:86400})
    r.cookies.set('clinica_mode',modo==='visualizacao'?'visualizacao':'plantao',{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',maxAge:86400});return r
   }
-  if(acao==='login'||acao==='retomar-consulta'){
+  if(acao==='login'){
    if(!emailValido(body.email)||typeof body.password!=='string')return resposta({error:'Confira seu e-mail e senha.'},400)
-   const retomar=acao==='retomar-consulta'
-   if(retomar&&(typeof body.autor!=='string'||!body.autor))return resposta({error:'Conta do plantão não identificada.'},400)
-   const abrirPremium=!retomar&&body.abrirPremium===true
+   const abrirPremium=body.abrirPremium===true
    const db=clienteAutenticacao(),{data,error}=await db.auth.signInWithPassword({email:body.email.trim().toLowerCase(),password:body.password})
    if(error||!data.session||!data.user?.email_confirmed_at)return resposta({error:'E-mail ou senha inválidos, ou e-mail ainda não confirmado.'},401)
    const perfil=await db.from('clinica_profissionais').select('*').eq('id',data.user.id).maybeSingle()
    if(perfil.error)throw Error('Não foi possível consultar o cadastro profissional.')
-   if(retomar){
-    if(data.user.id!==body.autor||perfil.data?.id!==body.autor||perfil.data?.ativo!==true||perfil.data?.administrador!==true)
-     return resposta({error:'Use a mesma conta do eClinic que abriu este plantão.'},403)
-    const r=resposta({ok:true})
-    gravarSessao(r,data.session)
-    return r
-   }
    if(!perfil.data)return liberarCadastro(data.user.email!.toLowerCase(),data.session,true)
    if(!perfil.data.ativo)return resposta({error:'Esta conta está inativa. Solicite a liberação ao administrador.'},403)
    const automatico=perfil.data.premium_automatico===true

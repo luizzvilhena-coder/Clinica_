@@ -49,14 +49,6 @@ async function renovarAcesso(token:string){
   return resultado
  }catch(e){if(renovacoes.get(token)===item)renovacoes.delete(token);throw e}
 }
-function pertoDoVencimento(token:string){
- // Consultado apenas após getUser validar o acesso. A data serve só para agendamento.
- try{
-  const parte=token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')
-  const exp=Number(JSON.parse(atob(parte.padEnd(Math.ceil(parte.length/4)*4,'='))).exp)
-  return Number.isFinite(exp)&&exp*1000-Date.now()<240000
- }catch{return false}
-}
 // Reutilizar a validação só dentro da própria requisição. O GET de
 // cadastro e a consulta do contexto podem ler o mesmo cookie uma vez.
 const porRequisicao=new WeakMap<NextRequest,ReturnType<typeof validarProfissional>>()
@@ -72,15 +64,10 @@ async function validarProfissional(req:NextRequest){
  const atual=acesso?await db.auth.getUser(acesso):null
  if(atual?.error&&(!atual.error.status||atual.error.status>=500||atual.error.status===429))throw Error('Serviço de sessão indisponível')
  let usuario=atual?.data.user||null,sessao:Session|null=null
- const caminho=req.nextUrl.pathname
- const consulta=caminho==='/api/auth'&&req.headers.get('x-eclinic-consulta')==='1'
- // A cultura também renova um acesso vencido durante a própria consulta.
- const verificar=consulta&&req.headers.get('x-eclinic-aguardar')==='1'
- const antecipar=consulta&&!!usuario&&!!acesso&&pertoDoVencimento(acesso)
- if(renovacao&&!verificar&&(!usuario||antecipar)){
+ if(renovacao&&!usuario){
   const {sessao:nova,motivo}=await renovarAcesso(renovacao)
   if(motivo)motivos.set(req,motivo)
-  if(nova&&(!usuario||nova.user.id===usuario.id)){
+  if(nova){
    const confirmada=await db.auth.getUser(nova.access_token)
    if(confirmada.error&&(!confirmada.error.status||confirmada.error.status>=500||confirmada.error.status===429))throw Error('Serviço de sessão indisponível')
    if(confirmada.data.user?.id===nova.user.id){

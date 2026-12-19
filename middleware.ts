@@ -2,12 +2,11 @@ import {setorAtual} from '@/lib/setor-api'
 import {setoresNegados} from '@/lib/permissoes-setores'
 import {NextRequest,NextResponse} from 'next/server'
 import {assinarAcesso,mesmaOrigem} from '@/lib/acesso-assinado'
-import {contextoSessao,gravarSessao,motivoSessao} from '@/lib/autenticacao-profissional'
+import {contextoSessao,gravarSessao} from '@/lib/autenticacao-profissional'
 export async function middleware(req:NextRequest){
  const path=req.nextUrl.pathname
  if(path==='/login'||path.startsWith('/login/')||path.startsWith('/api/auth/')||path==='/api/auth'||path.startsWith('/_next/')||path==='/favicon.ico'||path==='/manifest.json'||/^\/(?:icon|apple-icon|placeholder)/.test(path)||path.startsWith('/formularios/')||path.startsWith('/documentos/'))return NextResponse.next()
- const culturas=path==='/api/lab-diagnogest'&&
-  (req.nextUrl.searchParams.get('culturas')==='1'||req.nextUrl.searchParams.get('comCulturas')==='1')
+ if(['/api/consulta-exames-gpt','/api/lab-diagnogest','/api/imagem-mobilemed'].includes(path))return NextResponse.json({erro:'recurso_removido',aviso:'A consulta automática de exames foi removida.'},{status:410,headers:{'Cache-Control':'no-store'}})
  try{
   const sessao=await contextoSessao(req)
   if(sessao){
@@ -27,7 +26,6 @@ export async function middleware(req:NextRequest){
    res.headers.set('Cache-Control','private, no-store');return res
   }
  }catch{return NextResponse.json({error:'Não foi possível conferir sua sessão. Tente novamente.'},{status:503,headers:{'Cache-Control':'no-store'}})}
- if(culturas)return NextResponse.json({erro:'sessao',motivo:motivoSessao(req)},{status:401,headers:{'Cache-Control':'private, no-store'}})
  if(path.startsWith('/api/'))return NextResponse.json({error:'Entre novamente para continuar.'},{status:401,headers:{'Cache-Control':'no-store'}})
  const url=req.nextUrl.clone();url.pathname='/login';url.search='';url.searchParams.set('next',path+req.nextUrl.search);return NextResponse.redirect(url)
 }

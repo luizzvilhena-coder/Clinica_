@@ -46,7 +46,6 @@ import { createPortal } from 'react-dom'
 import {lerLocalPlantao} from '@/lib/local-plantao'
 import {plantaoAtual,CHAVE_CONFIRMACAO_PLANTAO} from '@/lib/plantao-atual'
 import {ConfirmacaoPlantaoP6} from './confirmacao-plantao-p6'
-import { ConsultaAtiva } from './consulta-portais'
 import { CAMPOS_HEMOGRAMA, campoExato } from '@/lib/laudo-laboratorio-pontilhado'
 import { linhasHistoricoLabP6,coletasUltimoDiaP6 } from '@/lib/laboratorio-gasometria-p6'
 import { currentLab, LAB_FIELDS, labTrend, parseLabText, type LabSnapshot } from '@/lib/lab-history'
@@ -375,6 +374,15 @@ function evolucaoResumoSemProfilaxias(dados:LeitoState|undefined):LeitoState|und
  return {...dados,evolucoesEstruturadasP6} as LeitoState
 }
 export function Painel({ setor }: { setor: string }) {
+  useEffect(()=>{
+    // Apagar apenas marcadores e preferências da integração retirada.
+    try{
+      for(const storage of [sessionStorage,localStorage]){
+        const chaves=Object.keys(storage).filter(k=>k.startsWith('p6:gpt-portal:')||k.startsWith('p6:retomar:/api/lab-diagnogest')||k.startsWith('p6:retomar:/api/imagem-mobilemed')||k.startsWith('p6:consultar-ao-abrir:'))
+        for(const chave of chaves)storage.removeItem(chave)
+      }
+    }catch{}
+  },[])
   usePadraoSubcards()
   const premium=usePremium()
   const bundleDisponivel=premium&&usaBundleUti(setor)
@@ -1840,7 +1848,7 @@ setorTemPrescricaoP6(setor)&&<CartaoRecolhivelResumoP6 titulo="Prescrição — 
         {!leitosCarregados ? <div className="col-span-full w-full rounded-lg border border-amber-500/50 bg-background p-4 text-sm"><strong>{erroCarregamentoLeitos?'Não foi possível carregar os pacientes do banco.':'Carregando os pacientes salvos do Supabase...'}</strong>{erroCarregamentoLeitos&&<><p className="mt-2 text-xs text-destructive">{erroCarregamentoLeitos}. Os leitos não serão substituídos por registros locais antigos.</p><button type="button" className="mt-2 rounded border px-3 py-2 font-semibold" onClick={()=>setTentativaCarregamento(v=>v+1)}>Tentar novamente</button></>}</div> : LEITOS.map((n) => (
           <div key={n} style={leitoAtivo!==null&&leitoAtivo!==n?{display:'none'}:undefined} data-leito-coluna={n} className={leitoAtivo===null?"w-full min-w-0":modoLeitos==='navegacao'?((leitoAtivo!==null&&leitoAtivo!==n?(mostrarTodosMobile?'hidden sm:block ':'hidden '):'')+'w-full min-w-0'):modoLeitos==='grade'?(leitoAtivo===n?"col-span-3 w-full min-w-0":n===10?"col-start-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='duasColunas'?(leitoAtivo===n?"col-span-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='vertical'?"w-full min-w-0":`min-w-0 shrink-0 snap-start transition-[width] duration-200 ${leitoAtivo===n ? "w-[calc(100%-0.5rem)]" : "w-[calc(100%-0.5rem)] sm:w-48 lg:w-56"}`}>
           <AtalhoErrorBoundary nome={`Leito ${rotuloLeitoP6(setor,n)}`} onClose={()=>{setLeitoAtivo(null);setMobileLeitoView('topicos')}} key={`${setor}-${geracao}-${n}-${revisoesTransferencia[n] ?? 0}`}>
-            <ConsultaAtiva.Provider value={n===leitoAtivo&&!somenteLeitura}><LeitoCard resumoAberto={n===leitoAtivo&&resumoClinicoAberto} opcoesAberto={n===leitoAtivo&&opcoesLeitoAbertas} destinoOpcoes={n===leitoAtivo?destinoOpcoes:null} onResumo={alternarResumoClinico} onOpcoes={alternarOpcoesLeito} onAvisoGlicemia={bundleDisponivel?n=>{fecharNavegador();setEvolucaoMobile(false);abrirTopicoLateral('bundle-glicemia',undefined,true,n)}:undefined} leitosDocumentos={leitoAtivo===n?estadosLeitos:undefined} perfilResumo={perfisLeitos[n]} onPerfilEditar={x=>setPerfilLeito(x)} mobileTopicSummaries={previasLeitos[n]} premium={premium} somenteLeitura={somenteLeitura} numero={n} hoje={hoje} hospital={hospital} profissional={profissional} setor={setor} turno={plantao.turno} active={leitoAtivo===n} initialData={estadosLeitos[n]} onToggle={(x)=>{setLeitoSelecionado(x);setLeitoAtivo(v=>{const next=v===x?null:x;if(next&&modoLeitos==='horizontal')requestAnimationFrame(()=>deslizarPara(x));return next})}} onJump={irParaLeito} /></ConsultaAtiva.Provider>
+            <LeitoCard resumoAberto={n===leitoAtivo&&resumoClinicoAberto} opcoesAberto={n===leitoAtivo&&opcoesLeitoAbertas} destinoOpcoes={n===leitoAtivo?destinoOpcoes:null} onResumo={alternarResumoClinico} onOpcoes={alternarOpcoesLeito} onAvisoGlicemia={bundleDisponivel?n=>{fecharNavegador();setEvolucaoMobile(false);abrirTopicoLateral('bundle-glicemia',undefined,true,n)}:undefined} leitosDocumentos={leitoAtivo===n?estadosLeitos:undefined} perfilResumo={perfisLeitos[n]} onPerfilEditar={x=>setPerfilLeito(x)} mobileTopicSummaries={previasLeitos[n]} premium={premium} somenteLeitura={somenteLeitura} numero={n} hoje={hoje} hospital={hospital} profissional={profissional} setor={setor} turno={plantao.turno} active={leitoAtivo===n} initialData={estadosLeitos[n]} onToggle={(x)=>{setLeitoSelecionado(x);setLeitoAtivo(v=>{const next=v===x?null:x;if(next&&modoLeitos==='horizontal')requestAnimationFrame(()=>deslizarPara(x));return next})}} onJump={irParaLeito} />
           </AtalhoErrorBoundary>
           </div>
         ))}
