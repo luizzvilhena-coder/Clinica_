@@ -3,13 +3,13 @@ import {MEDICAMENTOS,prescricaoAuto,createLeito,type LeitoState} from './uti'
 import {somenteNomeAntibioticoP6,antibioticoNoInicioP6} from './antibioticos-alias-p6'
 import {lerBlocoLabGasoP6,textoResumoLabGasoP6} from './laboratorio-gasometria-p6'
 import {numeroClinicoP6} from './numero-clinico-p6'
-import {espelharTopicosPlanilha} from './planilha-clinica-prescricao'
+import {espelharTopicosPlanilha,classificarItensPrescricaoPlanilha,itensHistoricoPrescricaoPlanilha} from './planilha-clinica-prescricao'
 
 export const PLANILHA_CLINICA_ID=process.env.ECLINIC_PLANILHA_ID||''
 export const PLANILHA_CLINICA_GID=process.env.ECLINIC_PLANILHA_ABA_ID||''
 export const PLANILHA_CLINICA_URL=`https://docs.google.com/spreadsheets/d/${PLANILHA_CLINICA_ID}/edit#gid=${PLANILHA_CLINICA_GID}`
 export type RegistroPlanilha={id:string;celula:string;grupo:string;rotulo:string;valor:string}
-export const VERSAO_MAPEAMENTO_PLANILHA=4
+export const VERSAO_MAPEAMENTO_PLANILHA=5
 export type PlanilhaPaciente={versaoMapeamento?:number;fonte:string;hash:string;sincronizadoEm:string;linha:number;leitoOrigem:string;registros:RegistroPlanilha[];atuais:string[];divergencias:string[]}
 export type PacienteFonte={linha:number;leito:string;nome:string;nascimento:string;prontuario:string;admissao:string;celulas:string[];registros:RegistroPlanilha[];hash:string}
 export type LeitoPlanilha={setor:string;numero:number;dados:LeitoState;versao:number;saved_at?:number}
@@ -224,20 +224,23 @@ export function complementarPacientePlanilha(base:LeitoState,p:PacienteFonte,ago
  const dataPrescricao=dataPlanilha(c[14],true),ordens=c.slice(16,66).filter(Boolean)
  if(dataPrescricao&&ordens.length){
   const nomes=[...MEDICAMENTOS].sort((a,b)=>b.length-a.length)
-  const chaveOrdem=(t:string)=>/^\s*dieta\b/i.test(t)?'DIETA':antibioticoNoInicioP6(t)?.nome||nomes.find(n=>normalPlanilha(t).startsWith(normalPlanilha(n)))||normalPlanilha(t).split(/\d|[+\n]/)[0].trim()
+  const chaveOrdem=(valor:string)=>{const t=valor.replace(/^\s*CUIDADOS?\s*:\s*/i,'');return /^\s*dieta\b/i.test(t)?'DIETA':antibioticoNoInicioP6(t)?.nome||nomes.find(n=>normalPlanilha(t).startsWith(normalPlanilha(n)))||normalPlanilha(t).split(/\d|[+\n]/)[0].trim()}
   const antigas=[...(next.prescManual||[]),...(novaFicha?[]:prescricaoAuto(next))].filter(Boolean),novas:string[]=[]
   for(let i=16;i<66;i++){
    const ordem=c[i];if(!ordem)continue
-   if(antigas.some((x:string)=>textual(x)===textual(ordem)))continue
+   const comparar=(t:string)=>textual(i>=63?t.replace(/^\s*CUIDADOS?\s*:\s*/i,''):t)
+   if(antigas.some((x:string)=>comparar(x)===comparar(ordem)))continue
    if(!novaFicha&&(i>=21&&i<=25&&base.atbSim===false||i>=31&&i<=34&&base.sedoSim===false||i>=40&&i<=41&&base.dvaSim===false)){divergencias.add('Prescrição · '+chaveOrdem(ordem));continue}
    const semelhantes=antigas.filter((x:string)=>chaveOrdem(x)&&igual(chaveOrdem(x),chaveOrdem(ordem)))
    if(semelhantes.length){divergencias.add('Prescrição · '+chaveOrdem(ordem));continue}
    novas.push(ordem);antigas.push(ordem)
   }
-  if(novas.length){next.prescManual=[...(next.prescManual||[]).filter(Boolean),...novas,''];adicionados.push('Prescrição')}
+  if(novas.length){const manuais=[...(next.prescManual||[])];if(manuais.at(-1)==='')manuais.pop();next.prescManual=[...manuais,...novas,''];adicionados.push('Prescrição')}
+  const grupos=classificarItensPrescricaoPlanilha(next,c)
+  Object.assign(next,grupos.dados);adicionados.push(...grupos.adicionados);grupos.divergencias.forEach(d=>divergencias.add(d))
   const espelho=espelharTopicosPlanilha(next,ordens)
   Object.assign(next,espelho.dados);adicionados.push(...espelho.adicionados);espelho.divergencias.forEach(d=>divergencias.add(d))
-  registroDated('prescricaoHistorico',{id:registroId('prescricao',[dataPrescricao,ordens]),data:dataPrescricao,profissional:c[15],itens:ordens,antibioticos:[]},x=>x.data,'Histórico de prescrições')
+  registroDated('prescricaoHistorico',{id:registroId('prescricao',[dataPrescricao,ordens]),data:dataPrescricao,profissional:c[15],itens:itensHistoricoPrescricaoPlanilha(c),antibioticos:[]},x=>x.data,'Histórico de prescrições')
  }
  if(c[68]&&c.slice(70,80).some(Boolean)){
   const data=dataPlanilha(c[68],true),itens=c.slice(70,80).filter(Boolean)

@@ -16,7 +16,7 @@ const viaDieta=(v:unknown)=>normal(v).replace(/^VIA /,'').replace(/ ARTESANAL$/,
 export function espelharTopicosPlanilha(s:LeitoState,ordens:string[]){
  let next=structuredClone(s)
  const adicionados:string[]=[],divergencias:string[]=[]
- const visiveis=prescricaoVisualAtual(s).map(i=>textoVisivel(i.texto))
+ const visiveis=prescricaoVisualAtual(s).filter(i=>{const flags=i.sourceText?s.prescEditadosMarcadores?.[i.sourceText]:s.prescManualMarcadores?.[String(i.index)];return !flags?.sos&&!flags?.acm}).map(i=>textoVisivel(i.texto))
  const fontes=[...new Map(ordens.filter(t=>t.trim()&&ativo(t)&&visiveis.includes(textoVisivel(t))).map(t=>[normal(t),t])).values()]
  const conflito=(nome:string)=>{if(!divergencias.includes(nome))divergencias.push(nome)}
  const complementar=(patch:Record<string,unknown>,grupo:string,compativel=(k:string,a:unknown,b:unknown)=>igual(a,b))=>{
@@ -107,4 +107,54 @@ export function espelharTopicosPlanilha(s:LeitoState,ordens:string[]){
   next={...next,prescManual:[...indices.map(i=>next.prescManual[i]),''],prescManualDetalhes:remap(next.prescManualDetalhes),prescManualMarcadores:remap(next.prescManualMarcadores),prescEscolhas:{}}
  }
  return {dados:next,adicionados:[...new Set(adicionados)],divergencias}
+}
+
+type GrupoOrdemPlanilha='medicacao'|'sos'|'cuidado'
+const corpoCuidado=(v:string)=>v.replace(/^\s*(?:\d+[.)]\s*)?CUIDADOS?\s*:\s*/i,'').trim()
+const grupoColunaPrescricao=(i:number):GrupoOrdemPlanilha=>i>=63&&i<=65?'cuidado':i>=53&&i<=61?'sos':'medicacao'
+export function ordensPrescricaoPlanilha(celulas:string[]){
+ return celulas.slice(16,66).flatMap((texto,j)=>texto?.trim()?[{texto:texto.trim(),coluna:j+16,grupo:grupoColunaPrescricao(j+16)}]:[])
+}
+/** Use the source's explicit section, including legacy rows imported without
+ * a type. Only exact full orders match; drug names alone never move a dose. */
+export function classificarItensPrescricaoPlanilha(s:LeitoState,celulas:string[]){
+ const next=structuredClone(s),adicionados:string[]=[],divergencias:string[]=[]
+ const fontes=new Map<string,{texto:string;grupos:Set<GrupoOrdemPlanilha>}>()
+ // Old source cells retain their original column even if an angle or a dose
+ // changed later. This repairs old untyped orders that were preserved as conflicts.
+ for(const r of s.planilhaClinicaP6?.registros||[]){
+  const coluna=/^([A-Z]+)\d+$/.exec(r.celula)?.[1]||''
+  const numero=[...coluna].reduce((n,c)=>n*26+c.charCodeAt(0)-64,0)-1
+  const grupo=grupoColunaPrescricao(numero)
+  if(grupo==='medicacao'||!r.valor.trim())continue
+  const chave=normal(corpoCuidado(r.valor)),anterior=fontes.get(chave)
+  if(anterior)anterior.grupos.add(grupo);else fontes.set(chave,{texto:r.valor,grupos:new Set([grupo])})
+ }
+ const atuais=new Map<string,{texto:string;grupos:Set<GrupoOrdemPlanilha>}>()
+ for(const o of ordensPrescricaoPlanilha(celulas)){
+  const chave=normal(corpoCuidado(o.texto)),grupo=/^\s*CUIDADOS?\s*:/i.test(o.texto)?'cuidado':o.grupo
+  const anterior=atuais.get(chave)
+  if(anterior)anterior.grupos.add(grupo);else atuais.set(chave,{texto:o.texto,grupos:new Set([grupo])})
+ }
+ for(const [k,v]of atuais)fontes.set(k,v)
+ next.prescManual.forEach((texto,i)=>{
+  const fonte=fontes.get(normal(corpoCuidado(texto)));if(!fonte)return
+  if(fonte.grupos.size!==1){divergencias.push('Prescrição · item repetido em grupos diferentes');return}
+  const grupo=[...fonte.grupos][0],key=String(i)
+  if(grupo==='cuidado'){
+   if(!/^\s*CUIDADOS?\s*:/i.test(texto)){next.prescManual[i]='CUIDADO: '+texto.trim();adicionados.push('Cuidados da prescrição')}
+   return
+  }
+  if(grupo!=='sos')return
+  const flags=next.prescManualMarcadores?.[key]
+  if(flags?.sos===false){divergencias.push('Prescrição SOS · marcação divergente preservada');return}
+  if(!flags?.sos){next.prescManualMarcadores={...next.prescManualMarcadores,[key]:{...flags,sos:true}};adicionados.push('Medicações SOS')}
+ })
+ return {dados:next,adicionados:[...new Set(adicionados)],divergencias:[...new Set(divergencias)]}
+}
+
+/** A historical source-only row must also retain the groups when replicated
+ * without a snapshot. The original cells remain unmodified in source metadata. */
+export function itensHistoricoPrescricaoPlanilha(celulas:string[]){
+ return ordensPrescricaoPlanilha(celulas).map(o=>o.grupo==='cuidado'?'CUIDADO: '+corpoCuidado(o.texto):o.grupo==='sos'&&!/\bSOS\b/i.test(o.texto)?o.texto+' SOS':o.texto)
 }
