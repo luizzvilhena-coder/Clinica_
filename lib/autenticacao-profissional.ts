@@ -65,11 +65,10 @@ async function validarProfissional(req:NextRequest){
  const caminho=req.nextUrl.pathname
  const consulta=caminho==='/api/auth'&&req.headers.get('x-eclinic-consulta')==='1'
  const verificar=consulta&&req.headers.get('x-eclinic-aguardar')==='1'
- const exame=caminho==='/api/lab-diagnogest'||caminho==='/api/imagem-mobilemed'
- // Os POSTs dos dois leitores podem correr juntos. Só a chamada de
- // autenticação serializada deve trocar o cookie por eles.
+ // Acesso vencido também pode ser renovado durante a própria consulta.
+ // A renovação em curso é compartilhada pelo cookie, não pelo leito.
  const antecipar=consulta&&!!usuario&&!!acesso&&pertoDoVencimento(acesso)
- if(renovacao&&!exame&&!verificar&&(!usuario||antecipar)){
+ if(renovacao&&!verificar&&(!usuario||antecipar)){
   const {sessao:nova,motivo}=await renovarAcesso(renovacao)
   if(motivo)motivos.set(req,motivo)
   if(nova&&(!usuario||nova.user.id===usuario.id)){

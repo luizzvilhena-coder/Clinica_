@@ -1,12 +1,12 @@
 import {NextRequest,NextResponse} from 'next/server'
-import {comAutorRota,contextoAutorAtual} from '@/lib/contexto-profissional-server'
+import {contextoAutorAtual} from '@/lib/contexto-profissional-server'
 import {supabaseServer} from '@/lib/supabase-server'
 import {setorSolicitado} from '@/lib/setor-api'
 import {identidadePortal,pacienteValido} from '@/lib/portal-imagem'
 import {BuscaCulturas} from '@/lib/culturas-diagnogest'
 import {lerDiagnogest,lerCulturasDaFicha,limparFiltroCulturas,type RevisaoPortal} from '@/lib/diagnogest-server'
 import {controleDeConsultas,falhaPortal,abrirPortal} from '@/lib/mobilemed-server'
-import {contaDoPortal} from '@/lib/sessao-portal-server'
+import {comAutorConsulta,contaDoPortal} from '@/lib/sessao-portal-server'
 
 export const runtime='nodejs'
 export const preferredRegion='gru1'
@@ -133,7 +133,7 @@ async function consultar(req:NextRequest,signal:AbortSignal,emitir?:(item:object
 }
 // Manter o JSON para clientes antigos. Na leitura progressiva, cada linha
 // completa é independente e somente o último pacote encerra a consulta.
-export const POST=comAutorRota(async(req:NextRequest)=>{
+export const POST=comAutorConsulta(async(req:NextRequest)=>{
  const autor=contextoAutorAtual()?.autor?.id||''
  if(req.headers.get('accept')!=='application/x-ndjson'){
   const res=await consultar(req,req.signal)

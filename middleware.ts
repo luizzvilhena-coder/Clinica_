@@ -2,10 +2,21 @@ import {setorAtual} from '@/lib/setor-api'
 import {setoresNegados} from '@/lib/permissoes-setores'
 import {NextRequest,NextResponse} from 'next/server'
 import {assinarAcesso,mesmaOrigem} from '@/lib/acesso-assinado'
-import {contextoSessao,gravarSessao} from '@/lib/autenticacao-profissional'
+import {COOKIES_PROFISSIONAL,contextoSessao,gravarSessao} from '@/lib/autenticacao-profissional'
 export async function middleware(req:NextRequest){
  const path=req.nextUrl.pathname
  if(path==='/login'||path.startsWith('/login/')||path.startsWith('/api/auth/')||path==='/api/auth'||path.startsWith('/_next/')||path==='/favicon.ico'||path==='/manifest.json'||/^\/(?:icon|apple-icon|placeholder)/.test(path)||path.startsWith('/formularios/')||path.startsWith('/documentos/'))return NextResponse.next()
+ // Nestes dois POSTs, comAutorConsulta valida a sessão e as permissões
+ // na função que entrega os exames, inclusive após a renovação do acesso.
+ if(req.method==='POST'&&(path==='/api/lab-diagnogest'||path==='/api/imagem-mobilemed')){
+  const headers=new Headers(req.headers)
+  if(!headers.get('origin')||!mesmaOrigem(req))return NextResponse.json({erro:'acesso'},{status:403})
+  if(!req.cookies.get(COOKIES_PROFISSIONAL.acesso)?.value&&!req.cookies.get(COOKIES_PROFISSIONAL.renovacao)?.value)
+   return NextResponse.json({erro:'sessao',motivo:'semCookie'},{status:401,headers:{'Cache-Control':'no-store'}})
+  headers.delete('x-clinica-contexto')
+  headers.delete('x-clinica-autor')
+  return NextResponse.next({request:{headers}})
+ }
  try{
   const sessao=await contextoSessao(req)
   if(sessao){

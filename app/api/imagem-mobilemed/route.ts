@@ -1,10 +1,10 @@
 import {NextRequest,NextResponse} from 'next/server'
-import {comAutorRota,contextoAutorAtual} from '@/lib/contexto-profissional-server'
+import {contextoAutorAtual} from '@/lib/contexto-profissional-server'
 import {supabaseServer} from '@/lib/supabase-server'
 import {setorSolicitado} from '@/lib/setor-api'
 import {identidadePortal,pacienteValido,type Estudo} from '@/lib/portal-imagem'
 import {controleDeConsultas,falhaPortal,abrirPortal,lerMobilemed} from '@/lib/mobilemed-server'
-import {contaDoPortal} from '@/lib/sessao-portal-server'
+import {comAutorConsulta,contaDoPortal} from '@/lib/sessao-portal-server'
 
 export const runtime='nodejs'
 export const preferredRegion='gru1'
@@ -59,4 +59,4 @@ async function consultar(req:NextRequest){
  }catch(erro){return resposta(falhaPortal(erro,etapa),502)}
  finally{vaga.encerrar()}
 }
-export const POST=comAutorRota(consultar)
+export const POST=comAutorConsulta(consultar)

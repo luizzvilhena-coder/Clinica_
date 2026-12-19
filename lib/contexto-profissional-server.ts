@@ -3,6 +3,7 @@ import {NextResponse} from 'next/server'
 import {lerAcesso,mesmaOrigem,type ContextoProfissional} from './acesso-assinado'
 const armazenamento=new AsyncLocalStorage<ContextoProfissional>()
 export const contextoAutorAtual=()=>armazenamento.getStore()
+export const executarComAutor=<T>(contexto:ContextoProfissional,executar:()=>T)=>armazenamento.run(contexto,executar)
 export function cabecalhosAutor():Record<string,string>{
  const c=contextoAutorAtual()
  if(!c)return {}
@@ -17,6 +18,6 @@ export function comAutorRota<T extends (...args:any[])=>Promise<Response>>(handl
   const c=await lerAcesso<ContextoProfissional>(req.headers.get('x-clinica-contexto')||undefined,'contexto-rota')
   if(!c||c.metodo!==req.method||c.caminho!==new URL(req.url).pathname)return NextResponse.json({error:'Entre novamente para continuar.'},{status:401})
   if(grava&&(c.modo==='visualizacao'||!mesmaOrigem(req)))return NextResponse.json({error:'Acesso somente para visualização.'},{status:403})
-  return armazenamento.run(c,()=>handler(...args))
+  return executarComAutor(c,()=>handler(...args))
  }) as T
 }

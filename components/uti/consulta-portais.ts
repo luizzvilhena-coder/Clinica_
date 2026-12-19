@@ -416,9 +416,12 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
     if(!atual||ctrl.signal.aborted||controle!==ctrl)return
     if(res.status===401){
      validaAte=0
-     // A renovação anterior já validou o login. Uma recusa da rota
-     // não é evidência de que o usuário saiu da clínica.
-     falha('O eClinic confirmou o login, mas a consulta foi recusada (401).',true)
+     const servico=lab?'DGS':'Mobilemed'
+     const motivo=r?.erro!=='sessao'?'A recusa ocorreu antes da validação de sessão dos exames.':
+      r.motivo==='semCookie'?'A chamada dos exames chegou sem os cookies do eClinic.':
+      r.motivo==='semRenovacao'?'A chamada dos exames chegou sem a credencial de renovação.':
+      'A sessão enviada aos exames não pôde ser renovada.'
+     falha(servico+' · '+motivo+' (401)',true)
      return
     }
     if(res.status===403||res.status===409||r?.erro==='leito'){
