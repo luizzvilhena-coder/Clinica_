@@ -14,7 +14,11 @@ async function executar(req:Request,aplicar:boolean){
  if(process.env.VERCEL_ENV&&process.env.VERCEL_ENV!=='production')return NextResponse.json({erro:'somente_producao'},{status:403})
  try{
   const body=aplicar?await req.json().catch(()=>({})):{}
-  return NextResponse.json(await sincronizarPlanilhaClinica(aplicar,body.fonteHash),{headers:{'Cache-Control':'private, no-store'}})
+  const r=await sincronizarPlanilhaClinica(aplicar,body.fonteHash)
+  // O histórico técnico do agendador recebe apenas contagens, sem nomes ou
+  // conteúdos dos prontuários. A comparação protegida mantém os detalhes.
+  const resposta=aplicar&&!body.fonteHash?{ok:r.ok,modo:r.modo,pacientesNaPlanilha:r.pacientesNaPlanilha,gravados:r.gravados,semAlteracao:r.semAlteracao,pendentes:r.detalhes.filter(x=>x.situacao==='nao_vinculado'||x.situacao==='alteracao_concorrente').length}:r
+  return NextResponse.json(resposta,{headers:{'Cache-Control':'private, no-store'}})
  }catch(e){
   return NextResponse.json({erro:e instanceof Error?e.message:'Não foi possível sincronizar a planilha.'},{status:503,headers:{'Cache-Control':'no-store'}})
  }
