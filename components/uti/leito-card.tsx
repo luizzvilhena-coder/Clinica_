@@ -84,6 +84,7 @@ import { AvaliacaoBeiraLeito } from './avaliacao-beira-leito'
 import { Laboratorio } from './sections/laboratorio'
 import { Gasometria } from './sections/gasometria'
 import { ExamesImagem } from './sections/exames-imagem'
+import {AvisoImagem} from './portal-imagem'
 import { BundleUti } from './sections/bundle-uti'
 import { ITENS_BUNDLE, usaBundleUti } from '@/lib/bundle-uti'
 import { CamIcu } from './sections/cam-icu'
@@ -1473,6 +1474,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
             {idadeCabecalho&&<span className="w-full text-left text-[11px] font-semibold leading-tight sm:text-xs">{idadeCabecalho}</span>}
             {hdCabecalho&&<span className="w-full truncate text-left text-[10px] font-normal leading-tight text-slate-600 sm:text-[11px]" title={'Hipótese diagnóstica: '+s.diag}>HD: {hdCabecalho}</span>}
             {syncStatus==='erro'&&<span className="text-[9px] font-bold text-red-700">NÃO SALVO</span>}
+            {!somenteLeitura&&premium&&<AvisoImagem s={s} numero={numero} hospital={hospital} setor={setor} premium={premium}/>}
           </span>
           <ChevronDown className={cn('size-4 shrink-0 text-blue-700 transition-transform',open&&'rotate-180')} aria-hidden="true"/>
         </button>

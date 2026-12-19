@@ -3,7 +3,17 @@ import {HOSPITAIS_DOCUMENTOS} from './hospitais-documentos-p6'
 
 export type UnidadeImagem='2694778'|'2337339'
 export type PacientePortal=Pick<LeitoState,'nomeCompleto'|'dataNascimento'|'admissaoHospital'|'prontuario'>
-export type Estudo={id:string;referencia?:string;data:string;hora:string;tipo:string;estado:'pendente'|'liberado'|'conferir';conclusao?:string;leitura?:string;motivo?:string}
+export type Estudo={id:string;linhaId?:string;referencia?:string;data:string;hora:string;tipo:string;estado:'pendente'|'liberado'|'conferir';conclusao?:string;leitura?:string;motivo?:string}
+// Uma leitura concluída substitui a pendência da mesma linha, mesmo quando
+// o identificador final também leva em conta o texto do documento.
+export function mesclarEstudosMobilemed(anteriores:Estudo[],novos:Estudo[]){
+ const conjunto=new Map<string,Estudo>()
+ for(const e of [...anteriores,...novos]){
+  const chave=e.linhaId||e.id,anterior=conjunto.get(chave)
+  if(!anterior||e.estado==='liberado'||anterior.estado!=='liberado')conjunto.set(chave,e)
+ }
+ return [...conjunto.values()]
+}
 export const normalizar=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim().replace(/\s+/g,' ')
 export function unidadePlantao(nome:string){
  const n=normalizar(nome)
@@ -60,7 +70,7 @@ export function incorporarEstudos(st:LeitoState,identidade:string,estudos:Estudo
  const exames=[...(st.examesImagem||[])]
  for(const e of estudos){
   const laudo=textoParaAdicionar(e)
-  if(!laudo||!e.id.startsWith('mm-')||!dataValida(e.data)||jaAdicionado(exames,e))continue
+  if(!laudo||!e.id.startsWith('mm-')||!dataValida(e.data)||exames.some(x=>x.id===e.id)||jaAdicionado(exames,e))continue
   exames.push({id:e.id,tipo:e.tipo,data:e.data,hora:e.hora,laudo,solicitado:false})
  }
  return exames.length===(st.examesImagem||[]).length?st:{...st,examesImagem:exames}
