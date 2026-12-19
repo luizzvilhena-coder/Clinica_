@@ -9,7 +9,7 @@ import {LaudoMedicoP6} from './laudo-medico-p6'
 import {ReferenciaContrarreferenciaP6} from './referencia-contrarreferencia-p6'
 import {SolicitacaoLfLamP6} from './solicitacao-lf-lam-p6'
 import {ControleZoom} from './controle-zoom'
-import {profissionalDaSessao} from '@/lib/profissional-cliente'
+import {comRenovacaoExclusiva,profissionalDaSessao} from '@/lib/profissional-cliente'
 
 import { useContext, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import dynamic from 'next/dynamic'
@@ -1175,7 +1175,7 @@ export function DocumentosProntuarioP6({ s, update, confirmarSalvamento, numero,
   const evolucaoAutomatica=/^#\s*(?:NOME|IDADE)/m.test(ultimaEvolucao)?(ultimaEvolucao.match(/(?:^|\n)# EVOLUÇÃO:?\s*\n([\s\S]*?)(?=\n#|$)/)?.[1]?.trim()||''):ultimaEvolucao
   const perfilMedico=profissionalDaSessao()?.perfil
   const [cpfProfissional,setCpfProfissional]=useState('')
-  useEffect(()=>{let ativo=true;if(profissionalDaSessao()?.modo==='profissional')fetch('/api/auth?documentoProfissional=1',{cache:'no-store'}).then(async r=>r.ok?r.json():null).then(d=>{if(ativo)setCpfProfissional(typeof d?.cpf==='string'?d.cpf:'')}).catch(()=>{});return()=>{ativo=false}},[perfilMedico?.id])
+  useEffect(()=>{let ativo=true;if(profissionalDaSessao()?.modo==='profissional')comRenovacaoExclusiva(()=>fetch('/api/auth?documentoProfissional=1',{cache:'no-store',signal:AbortSignal.timeout(10000)})).then(async r=>r.ok?r.json():null).then(d=>{if(ativo)setCpfProfissional(typeof d?.cpf==='string'?d.cpf:'')}).catch(()=>{});return()=>{ativo=false}},[perfilMedico?.id])
   const crm=perfilMedico?(perfilMedico.crmUf+' '+perfilMedico.crmNumero):profissional.match(/CRM\s*(?:[-/]?\s*[A-Z]{2})?\s*[:.]?\s*(\d+(?:[-/]\d+)?)/i)?.[1]||''
   const medico=perfilMedico?.nomeCompleto||cleanProfessionalName(profissional)
   const dadosHospitalares:Partial<Record<ModeloHospitalar,Record<string,string>>>={

@@ -19,12 +19,22 @@ async function liberarCadastro(email:string,sessao:import('@supabase/supabase-js
 }
 export async function GET(req:NextRequest){
  try{
-  if(req.nextUrl.searchParams.has('documentoProfissional')){const propriaSessao=await sessaoProfissional(req);if(!propriaSessao?.perfil)return resposta({error:'Sessão profissional necessária.'},401);return resposta({cpf:propriaSessao.perfil.cpf||''})}
+  if(req.nextUrl.searchParams.has('documentoProfissional')){
+   const propriaSessao=await sessaoProfissional(req)
+   if(!propriaSessao?.perfil)return resposta({error:'Sessão profissional necessária.'},401)
+   const r=resposta({cpf:propriaSessao.perfil.cpf||''})
+   if(propriaSessao.sessao)gravarSessao(r,propriaSessao.sessao)
+   return r
+  }
   if(req.nextUrl.searchParams.has('config'))return resposta({individualObrigatorio:loginIndividualObrigatorio()})
   const s=await contextoSessao(req)
   // Não chamar refreshSession pela segunda vez com o mesmo cookie em uma consulta.
   if(req.headers.get('x-eclinic-consulta')==='1'){
-   if(!s)return resposta({ok:false},401)
+   if(!s){
+    const motivo=req.cookies.get(COOKIES_PROFISSIONAL.renovacao)?.value?'recusada':
+     req.cookies.get(COOKIES_PROFISSIONAL.acesso)?.value?'semRenovacao':'semCookie'
+    return resposta({ok:false,motivo},401)
+   }
    const r=resposta({ok:true,modo:s.contexto.modo,administrador:s.contexto.administrador===true,autor:s.contexto.autor?.id})
    if(s.sessao)gravarSessao(r,s.sessao)
    return r

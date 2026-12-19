@@ -6,7 +6,17 @@ export const profissionalDaSessao=()=>atual
 export const prepararProfissionalDaSessao=(v:IdentidadeCliente|null)=>{atual=v}
 export function definirProfissionalDaSessao(v:IdentidadeCliente|null){atual=v;if(typeof window!=='undefined'){window.dispatchEvent(new Event('clinica:profissional'));if(v)localStorage.setItem('uti-painel:profissional',v.perfil?.nomeProfissional||v.profissional||'')}}
 export function nomeAssinaturaDocumento(fallback=''){return assinaturaProfissional(atual?.perfil,fallback)}
-export async function atualizarProfissionalDaSessao(){const r=await fetch('/api/auth',{cache:'no-store'});const d=await r.json();if(r.ok&&d.ok&&d.modo){const v={modo:d.modo,perfil:d.perfil||null,profissional:d.profissional||'',administrador:d.administrador===true};definirProfissionalDaSessao(v);return v}definirProfissionalDaSessao(null);return null}
+// As leituras de /api/auth podem substituir o mesmo cookie de renovação.
+// A fila local atende também navegadores sem a API de bloqueio entre abas.
+let filaSessao:Promise<void>=Promise.resolve()
+export function comRenovacaoExclusiva<T>(executar:()=>Promise<T>):Promise<T>{
+ const tarefa=()=>navigator.locks?
+  navigator.locks.request('eclinic-consultas',{signal:AbortSignal.timeout(24000)},executar):executar()
+ const ativa=filaSessao.then(tarefa)
+ filaSessao=ativa.then(()=>{},()=>{})
+ return ativa
+}
+export async function atualizarProfissionalDaSessao(){const r=await comRenovacaoExclusiva(()=>fetch('/api/auth',{cache:'no-store',signal:AbortSignal.timeout(12000)}));const d=await r.json();if(r.ok&&d.ok&&d.modo){const v={modo:d.modo,perfil:d.perfil||null,profissional:d.profissional||'',administrador:d.administrador===true};definirProfissionalDaSessao(v);return v}definirProfissionalDaSessao(null);return null}
 
 /** Usa a identidade já autenticada, sem consultar nomes no banco. */
 export function rotuloProfissionalDaSessaoP6(fallback=''){

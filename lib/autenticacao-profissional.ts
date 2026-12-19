@@ -33,7 +33,17 @@ function pertoDoVencimento(token:string){
   return Number.isFinite(exp)&&exp*1000-Date.now()<240000
  }catch{return false}
 }
-export async function sessaoProfissional(req:NextRequest){
+// Reutilizar a validação só dentro da própria requisição. O GET de
+// cadastro e a consulta do contexto podem ler o mesmo cookie uma vez.
+const porRequisicao=new WeakMap<NextRequest,ReturnType<typeof validarProfissional>>()
+export function sessaoProfissional(req:NextRequest){
+ const anterior=porRequisicao.get(req)
+ if(anterior)return anterior
+ const atual=validarProfissional(req)
+ porRequisicao.set(req,atual)
+ return atual
+}
+async function validarProfissional(req:NextRequest){
  const db=clienteAutenticacao(),acesso=req.cookies.get(COOKIES_PROFISSIONAL.acesso)?.value,renovacao=req.cookies.get(COOKIES_PROFISSIONAL.renovacao)?.value
  const atual=acesso?await db.auth.getUser(acesso):null
  if(atual?.error&&(!atual.error.status||atual.error.status>=500||atual.error.status===429))throw Error('Serviço de sessão indisponível')

@@ -1,6 +1,6 @@
 import {createContext,useContext,useEffect,useState,useSyncExternalStore} from 'react'
 import {identidadePortal,pacienteValido,unidadePlantao} from '@/lib/portal-imagem'
-import {profissionalDaSessao} from '@/lib/profissional-cliente'
+import {comRenovacaoExclusiva,profissionalDaSessao} from '@/lib/profissional-cliente'
 import {rotaSetor} from '@/lib/setores-p6'
 import type {SectionProps} from './types'
 
@@ -70,13 +70,17 @@ function avisoFalha(url:string,status:number,erro?:string,codigo?:string){
 function estaOculto(){return document.hidden}
 // Compartilhar uma única renovação entre laboratório, imagem e os leitos da fila.
 // O eClinic revalida os cookies protegidos; não armazenar a senha no navegador.
-type AcessoConsulta={estado:'ok'|'expirada'|'temporaria'|'restrita';autor?:string}
+type AcessoConsulta={estado:'ok'|'expirada'|'temporaria'|'restrita';autor?:string;motivo?:string}
 let renovacao:Promise<AcessoConsulta>|undefined
 let ultima:AcessoConsulta|undefined
 let validaAte=0
 async function validar():Promise<AcessoConsulta>{
  const res=await fetch('/api/auth',{signal:AbortSignal.timeout(8500),credentials:'same-origin',cache:'no-store',headers:{'x-eclinic-consulta':'1'}})
- if(res.status===401)return {estado:'expirada'}
+ if(res.status===401){
+  const dados=await res.json().catch(()=>null)
+  if(dados?.ok!==false)return {estado:'temporaria'}
+  return {estado:'expirada',motivo:dados.motivo}
+ }
  if(res.status===403)return {estado:'restrita'}
  if(!res.ok)return {estado:'temporaria'}
  const dados=await res.json()
@@ -97,7 +101,7 @@ function renovarSessao(forcar=false):Promise<AcessoConsulta>{
   }
   return acesso
  }
- renovacao=(navigator.locks?navigator.locks.request('eclinic-consultas',{signal:AbortSignal.timeout(21000)},tarefa):tarefa())
+ renovacao=comRenovacaoExclusiva(tarefa)
   .catch(():AcessoConsulta=>({estado:'temporaria'}))
   .then(r=>{ultima=r;validaAte=Date.now()+(r.estado==='ok'?90000:8000);return r})
   .finally(()=>{renovacao=undefined})
@@ -153,7 +157,12 @@ function agendarDgs(chave:string,pedido:PedidoDgs){
  })
 }
 const pendenciasLogin=new Set<()=>void>()
-const expirada='O eClinic não conseguiu renovar o login. Entre novamente para retomar as consultas solicitadas.'
+function expirada(motivo?:string){
+ const aviso=motivo==='semCookie'?'O navegador não enviou o login do eClinic.':
+  motivo==='semRenovacao'?'O acesso do eClinic venceu e o navegador não enviou a credencial de renovação.':
+  'O eClinic não aceitou a renovação desta sessão.'
+ return aviso+' Entre no eClinic para retomar as consultas.'
+}
 // Só a preferência é local. O servidor continua escolhendo a conta pelo CNES.
 const alterou='p6:consulta-automatica'
 function observarPreferencia(fn:()=>void){
@@ -274,7 +283,7 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
      exibir({itens:[],ocupado:true,aviso:'Renovando a sessão do eClinic…'})
      retomada=window.setTimeout(aposLogin,espera)
     }else{
-     exibir({itens:[],incompleta:true,login:true,aviso:expirada})
+     exibir({itens:[],incompleta:true,login:true,aviso:expirada(acesso.motivo)})
      // Aguardar a sessão sem ocupar a fila de exames.
      retomada=window.setTimeout(aposLogin,30000)
     }
