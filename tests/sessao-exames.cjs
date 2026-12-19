@@ -4,7 +4,7 @@ const {NextRequest} = require('next/server')
 const sdk = require('@supabase/supabase-js')
 const origem='https://eclinic.example.invalid'
 const pessoa={nomeCompleto:'Pessoa Fictícia',dataNascimento:'1990-02-01',admissaoHospital:'2026-01-01'}
-const usuario={id:'profissional-ficticio',email_confirmed_at:'2026-01-01'}
+const usuario={id:'profissional-ficticio',email:'teste@example.invalid',email_confirmed_at:'2026-01-01'}
 const perfil={id:usuario.id,ativo:true,administrador:true,nome_completo:'Profissional Teste'}
 let chamadas=0,renovacoes=0
 process.env.NEXT_PUBLIC_SUPABASE_URL='https://example.invalid'
@@ -66,7 +66,10 @@ async function consulta(tipo,cookie,op={}){
 async function principal(){
  const ok=await auth.GET(new NextRequest(origem+'/api/auth',{headers:{cookie:atual,'x-eclinic-consulta':'1'}}))
  assert.equal(ok.status,200)
- assert.equal((await ok.json()).autor,usuario.id)
+ const dados=await ok.json()
+ assert.equal(dados.autor,usuario.id)
+ assert.equal(dados.email,usuario.email)
+ assert.equal(ok.headers.get('cache-control'),'no-store')
  const validas=await Promise.all([consulta('lab',atual,{stream:true}),consulta('imagem',atual)])
  assert.deepEqual(validas.map(r=>r.status),[200,200])
  // O acesso venceu entre a verificação de login e a consulta. O cookie de renovação ainda é válido.
@@ -88,6 +91,8 @@ async function principal(){
  const id='00000000-0000-0000-0000-000000000001'
  assert.equal((await consulta('lab',atual,{setor:'UTI privada:'+id+':'+id+':Outro'})).status,403)
  perfil.administrador=false
+ const restrita=await auth.GET(new NextRequest(origem+'/api/auth',{headers:{cookie:atual,'x-eclinic-consulta':'1'}}))
+ assert.equal((await restrita.json()).email,undefined)
  assert.equal((await consulta('lab',atual)).status,403)
  assert.equal((await consulta('imagem',atual)).status,403)
  assert.equal(chamadas,5)

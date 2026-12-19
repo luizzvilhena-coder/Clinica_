@@ -1,7 +1,7 @@
 'use client'
 import {useState,type FormEvent} from 'react'
 import {comRenovacaoExclusiva,profissionalDaSessao} from '@/lib/profissional-cliente'
-import {retomarConsultas} from './consulta-portais'
+import {emailDaConsulta,retomarConsultas} from './consulta-portais'
 
 export function RenovarAcessoConsulta(){
  const [aviso,informe]=useState('')
@@ -36,8 +36,8 @@ export function RenovarAcessoConsulta(){
  }
  return <details className="rounded border p-2">
   <summary className="cursor-pointer font-semibold text-primary">Entrar no eClinic sem sair do leito</summary>
-  <form className="mt-2 grid gap-2" onSubmit={entrar} autoComplete="on">
-   <label>E-mail do eClinic<input required type="email" name="email" autoComplete="username" autoCapitalize="none" className="block w-full rounded border bg-background p-2 text-base"/></label>
+  <form key={autor} className="mt-2 grid gap-2" onSubmit={entrar} autoComplete="on">
+   <label>E-mail do eClinic<input required type="email" name="email" defaultValue={emailDaConsulta(autor)} autoComplete="username" autoCapitalize="none" className="block w-full rounded border bg-background p-2 text-base"/></label>
    <label>Senha do eClinic<input required type="password" name="password" autoComplete="current-password" className="block w-full rounded border bg-background p-2 text-base"/></label>
    {aviso&&<p role="alert">{aviso}</p>}
    <button type="submit" disabled={ocupado} className="justify-self-end rounded bg-primary px-3 py-2 text-primary-foreground">{ocupado?'Confirmando…':'Retomar consultas'}</button>

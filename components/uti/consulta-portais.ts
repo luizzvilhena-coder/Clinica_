@@ -74,6 +74,11 @@ type AcessoConsulta={estado:'ok'|'expirada'|'temporaria'|'restrita';autor?:strin
 let renovacao:Promise<AcessoConsulta>|undefined
 let ultima:AcessoConsulta|undefined
 let validaAte=0
+// Só em memória, vinculado ao usuário que o servidor confirmou nesta aba.
+let contaAtual:{autor:string;email:string}|undefined
+export function emailDaConsulta(autor:string){
+ return contaAtual?.autor===autor&&profissionalDaSessao()?.perfil?.id===autor?contaAtual.email:''
+}
 async function validar(aguardarLogin=false):Promise<AcessoConsulta>{
  const res=await fetch('/api/auth',{signal:AbortSignal.timeout(8500),credentials:'same-origin',cache:'no-store',headers:{'x-eclinic-consulta':'1',...(aguardarLogin?{'x-eclinic-aguardar':'1'}:{})}})
  if(res.status===401){
@@ -85,7 +90,12 @@ async function validar(aguardarLogin=false):Promise<AcessoConsulta>{
  if(!res.ok)return {estado:'temporaria'}
  const dados=await res.json()
  if(dados?.ok!==true)return {estado:'temporaria'}
- return dados.modo==='profissional'&&dados.administrador===true&&dados.autor?{estado:'ok',autor:dados.autor}:{estado:'restrita'}
+ if(dados.modo!=='profissional'||dados.administrador!==true||!dados.autor){
+  contaAtual=undefined
+  return {estado:'restrita'}
+ }
+ contaAtual=typeof dados.email==='string'?{autor:dados.autor,email:dados.email}:undefined
+ return {estado:'ok',autor:dados.autor}
 }
 function renovarSessao(forcar=false):Promise<AcessoConsulta>{
  if(renovacao)return renovacao
@@ -347,7 +357,9 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
     }else if(renovacao||Date.now()>=validaAte){
      const acesso=await renovarSessao()
      if(!atual||ctrl.signal.aborted||controle!==ctrl)return
-     if(acesso.estado==='expirada'||acesso.estado==='restrita'){
+     // O GET pode ter chegado antes da atualização dos cookies em outra aba.
+     // O POST da consulta valida os cookies atuais, autor, unidade e leito.
+     if(acesso.estado==='restrita'){
       await autorizar(false,ctrl.signal,acesso)
       return
      }
@@ -358,7 +370,8 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
     }
     if(!atual||ctrl.signal.aborted||controle!==ctrl)return
     if(!autor)autor=profissionalDaSessao()?.perfil?.id||''
-    exibir({itens:conferidos,leitura:original,aviso:url.includes('culturas=1')?'Buscando culturas no laboratório…':'Consultando exames…',ocupado:true})
+    const validada=ultima?.estado==='ok'&&ultima.autor===autor
+    exibir({itens:validada?conferidos:[],leitura:validada?original:undefined,aviso:url.includes('culturas=1')?'Buscando culturas no laboratório…':'Consultando exames…',ocupado:true})
     const buscar=async()=>{
      fase='envio'
      const res=await (compartilhado?compartilhado():enviar(ctrl.signal))
@@ -368,6 +381,8 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
      if(res.ok&&responsavel){
       if(autor&&autor!==responsavel)return {res:{status:403,ok:false},r:{erro:'acesso'}}
       autor=responsavel
+      ultima={estado:'ok',autor:responsavel}
+      validaAte=Date.now()+90000
      }
      if(lab&&res.ok&&res.body&&res.headers.get('content-type')?.includes('application/x-ndjson')){
       const leitor=res.body.getReader(),decoder=new TextDecoder()

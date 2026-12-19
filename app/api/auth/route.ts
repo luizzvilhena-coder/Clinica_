@@ -34,7 +34,11 @@ export async function GET(req:NextRequest){
     const motivo=motivoSessao(req)
     return resposta({ok:false,motivo},motivo==='perfil'?403:401)
    }
-   const r=resposta({ok:true,modo:s.contexto.modo,administrador:s.contexto.administrador===true,autor:s.contexto.autor?.id})
+   // A identidade já foi validada nesta requisição. Retornar somente o
+   // próprio e-mail confirmado à tela de consulta do administrador.
+   const propria=s.contexto.administrador&&s.contexto.modo==='profissional'?await sessaoProfissional(req):null
+   const email=propria&&propria.usuario.id===s.contexto.autor?.id?propria.usuario.email:undefined
+   const r=resposta({ok:true,modo:s.contexto.modo,administrador:s.contexto.administrador===true,autor:s.contexto.autor?.id,email})
    if(s.sessao)gravarSessao(r,s.sessao)
    return r
   }

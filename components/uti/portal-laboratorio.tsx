@@ -40,7 +40,7 @@ const motivos:Record<string,string>={
 
  listaCultura:'Filtro CULT indisponível. Busca feita pelos códigos visíveis na ficha.',
  codigos:'Não foi possível reabrir a lista de códigos após o filtro CULT.',
- lista:'A lista de pedidos anteriores não carregou.',abertura:'Não foi possível abrir um dos pedidos.',
+ leitura:'O laudo abriu, mas a leitura não foi confirmada.',lista:'A lista de pedidos anteriores não carregou.',abertura:'Não foi possível abrir um dos pedidos.',
  bloqueado:'Há pedido sem acesso ao resultado.',troca:'O portal não mudou para o pedido anterior.',
  tempo:'Terminou o tempo de consulta dos pedidos anteriores.'
 }
@@ -60,7 +60,15 @@ export function PortalLaboratorio(props:LeitoPortal&{onAdicionar:(b:BlocoLabGaso
  const {s,onAdicionar,ocupadoEditor}=props
  const {cnes,atualizar,leitura,itens,pronto,ocupado,aviso,chave,automatico,alterarAutomatico,podeConsultar,login}=useLab(props)
  if(!props.numero||!props.setor||!cnes)return null
- const novos=ultimosDias(itens)
+ // Agrupar só os avisos idênticos na tela. Cada pedido conserva seu marcador de retomada.
+ const avisos=new Set<string>()
+ const novos=ultimosDias(itens).filter(b=>{
+  if(b.situacaoPortal!=='incompleto')return true
+  const chave=JSON.stringify([b.date,b.horaColeta,b.pedido,b.exame])
+  if(avisos.has(chave))return false
+  avisos.add(chave)
+  return true
+ })
  const nota=aviso?.replace(/^Resultado disponível[ ]*/,'')
  if(!pronto||!podeConsultar&&!novos.length&&!nota)return null
  return <div key={chave} className="space-y-2 text-xs">
