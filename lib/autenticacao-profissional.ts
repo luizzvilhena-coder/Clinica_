@@ -14,15 +14,18 @@ export function perfilDaLinha(r:Record<string,unknown>):PerfilProfissional{retur
 // Compartilhar apenas a renovação em curso do mesmo cookie. Um leito
 // não deve invalidar a renovação iniciada por outro na mesma sessão.
 type Renovacao={sessao:Session|null;motivo?:string}
-const renovacoes=new Map<string,Promise<Renovacao>>()
+const renovacoes=new Map<string,{tarefa:Promise<Renovacao>;ate:number}>()
 const motivos=new WeakMap<NextRequest,string>()
 export function motivoSessao(req:NextRequest){
  return motivos.get(req)||(req.cookies.get(COOKIES_PROFISSIONAL.renovacao)?.value?'recusada':
   req.cookies.get(COOKIES_PROFISSIONAL.acesso)?.value?'semRenovacao':'semCookie')
 }
 async function renovarAcesso(token:string){
+ const agora=Date.now()
+ for(const [chave,item] of renovacoes)if(item.ate<=agora)renovacoes.delete(chave)
  const emCurso=renovacoes.get(token)
- if(emCurso)return emCurso
+ if(emCurso)return emCurso.tarefa
+ if(renovacoes.size>=512)throw Error('Serviço de sessão ocupado')
  // O cliente da renovação muda de sessão. Manter isolada a consulta do perfil.
  const tarefa=clienteAutenticacao().auth.refreshSession({refresh_token:token}).then(({data,error})=>{
   if(error&&(!error.status||error.status>=500||error.status===429))throw Error('Serviço de sessão indisponível')
@@ -36,8 +39,15 @@ async function renovarAcesso(token:string){
   if(!data.session)throw Error('Renovação sem resposta')
   return {sessao:data.session,motivo:undefined}
  })
- renovacoes.set(token,tarefa)
- try{return await tarefa}finally{renovacoes.delete(token)}
+ const item={tarefa,ate:Infinity}
+ renovacoes.set(token,item)
+ try{
+  const resultado=await tarefa
+  // A requisição seguinte pode ter saído antes de o navegador aplicar os
+  // cookies da primeira. Compartilhar esse resultado por dez segundos.
+  item.ate=Date.now()+10000
+  return resultado
+ }catch(e){if(renovacoes.get(token)===item)renovacoes.delete(token);throw e}
 }
 function pertoDoVencimento(token:string){
  // Consultado apenas após getUser validar o acesso. A data serve só para agendamento.
@@ -64,19 +74,19 @@ async function validarProfissional(req:NextRequest){
  let usuario=atual?.data.user||null,sessao:Session|null=null
  const caminho=req.nextUrl.pathname
  const consulta=caminho==='/api/auth'&&req.headers.get('x-eclinic-consulta')==='1'
- // O POST longo de culturas pode ser cancelado ao trocar de leito.
- // Ele só valida o acesso. A renovação fica no GET curto sob o bloqueio
- // do navegador, para evitar perder ou substituir o cookie em resposta tardia.
- const culturas=caminho==='/api/lab-diagnogest'&&req.method==='POST'&&
-  (req.nextUrl.searchParams.get('culturas')==='1'||req.nextUrl.searchParams.get('comCulturas')==='1')
- const verificar=culturas||consulta&&req.headers.get('x-eclinic-aguardar')==='1'
+ // A cultura também renova um acesso vencido durante a própria consulta.
+ const verificar=consulta&&req.headers.get('x-eclinic-aguardar')==='1'
  const antecipar=consulta&&!!usuario&&!!acesso&&pertoDoVencimento(acesso)
  if(renovacao&&!verificar&&(!usuario||antecipar)){
   const {sessao:nova,motivo}=await renovarAcesso(renovacao)
   if(motivo)motivos.set(req,motivo)
   if(nova&&(!usuario||nova.user.id===usuario.id)){
-   sessao=nova
-   usuario=nova.user
+   const confirmada=await db.auth.getUser(nova.access_token)
+   if(confirmada.error&&(!confirmada.error.status||confirmada.error.status>=500||confirmada.error.status===429))throw Error('Serviço de sessão indisponível')
+   if(confirmada.data.user?.id===nova.user.id){
+    sessao=nova
+    usuario=confirmada.data.user
+   }
   }
  }
  if(!usuario)return null

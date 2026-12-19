@@ -361,11 +361,6 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
     // Uma indisponibilidade do GET não impede a validação no próprio POST.
     if(esperandoLogin){
      if(!await autorizar(true,ctrl.signal))return
-    }else if(culturas||compartilhado){
-     // Inclui a leitura conjunta. Nunca iniciar o POST após uma renovação
-     // recusada, nem tentar renovar novamente com a mesma credencial.
-     const acesso=await renovarSessao()
-     if(!await autorizar(false,ctrl.signal,acesso,true))return
     }else if(renovacao||Date.now()>=validaAte){
      const acesso=await renovarSessao()
      if(!atual||ctrl.signal.aborted||controle!==ctrl)return
