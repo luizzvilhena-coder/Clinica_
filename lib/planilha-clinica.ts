@@ -9,7 +9,7 @@ export const PLANILHA_CLINICA_ID=process.env.ECLINIC_PLANILHA_ID||''
 export const PLANILHA_CLINICA_GID=process.env.ECLINIC_PLANILHA_ABA_ID||''
 export const PLANILHA_CLINICA_URL=`https://docs.google.com/spreadsheets/d/${PLANILHA_CLINICA_ID}/edit#gid=${PLANILHA_CLINICA_GID}`
 export type RegistroPlanilha={id:string;celula:string;grupo:string;rotulo:string;valor:string}
-export const VERSAO_MAPEAMENTO_PLANILHA=3
+export const VERSAO_MAPEAMENTO_PLANILHA=4
 export type PlanilhaPaciente={versaoMapeamento?:number;fonte:string;hash:string;sincronizadoEm:string;linha:number;leitoOrigem:string;registros:RegistroPlanilha[];atuais:string[];divergencias:string[]}
 export type PacienteFonte={linha:number;leito:string;nome:string;nascimento:string;prontuario:string;admissao:string;celulas:string[];registros:RegistroPlanilha[];hash:string}
 export type LeitoPlanilha={setor:string;numero:number;dados:LeitoState;versao:number;saved_at?:number}

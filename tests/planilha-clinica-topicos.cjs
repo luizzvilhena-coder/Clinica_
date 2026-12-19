@@ -34,6 +34,8 @@ assert.equal(prescricaoVisualAtual(ambas).length,2);
 const incompleto='500ML DE SG';const desconhecido=espelhar({...createLeito(),prescManual:[incompleto,atb]},[incompleto,atb]);assert.equal(desconhecido.dados.hidroVia,'');assert(desconhecido.divergencias.some(v=>v.includes('incompleta')));assert.deepEqual(desconhecido.dados.prescManual,[incompleto,atb]);
 for(const t of ['OMEPRAZOL SUSPENSO','ENOXAPARINA 40MG SC SE NECESSÁRIO','DIETA ENTERAL SUSPENSA','SF 0,9% 500 ML EV ACM']){const x=espelhar({...createLeito(),prescManual:[t]},[t]).dados;assert(!x.tevSim&&!x.lamgSim&&!x.dietaVia&&!x.hidroVia,t)}
 const restricao='RESTRIÇÃO HÍDRICA 900ML/DIA';const restrita=espelhar({...createLeito(),prescManual:[restricao]},[restricao]).dados;assert(restrita.restricaoHidrica);assert.equal(restrita.limiteHidrico24h,'900');assert.equal(restrita.hidroSol,'');assert.equal(prescricaoVisualAtual(restrita).length,1,'Restrição não duplica a linha original');
+const residual=espelhar({...createLeito(),hidroSol:'SF 0,9%',prescManual:[agua]},[agua]);assert.equal(residual.dados.hidroSol,'SF 0,9%');assert.equal(residual.dados.hidroVia,'','Não substitui campos residuais divergentes');
+const branda='DIETA BRANDA HIPOSSÓDICA';const b=espelhar({...createLeito(),prescManual:[branda]},[branda]).dados;assert.equal(b.dietaVia,'BRANDA HIPOSSÓDICA');assert.equal(b.dietaTipo,'');
 const duas=['SF 0,9% 500 ML EV 6/6H','SG 5% 200 ML EV 8/8H'];assert.equal(espelhar({...createLeito(),prescManual:duas},duas).dados.hidroVia,'','Não escolhe uma entre duas soluções EV');
 // A source-row hash imported by the old mapper must still fill the new controls.
 const c=Array(265).fill('');Object.assign(c,{14:'19/12/26',16:dieta,18:agua,27:tev,28:lamg});

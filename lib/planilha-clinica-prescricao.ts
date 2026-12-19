@@ -57,7 +57,7 @@ export function espelharTopicosPlanilha(s:LeitoState,ordens:string[]){
    const artesanal=/\bENTERAL ARTESANAL\b/.test(normal(texto))
    const via=artesanal?'Enteral artesanal':ordem.via
    const descricao=ordem.via==='Zero'?'':/\b(?:ENTERAL|PARENTERAL|NPT|VIA ORAL|ORAL|SNE|SNG)\b/.test(normal(texto))?
-    texto.replace(/^\s*DIETA\s*:?\s*/i,'').replace(/^(?:VIA\s+)?(?:ORAL|ENTERAL(?:\s+ARTESANAL)?|PARENTERAL|NPT|SNE|SNG)\b\s*/i,'').replace(/\b\d+(?:[.,]\d+)?\s*ML\s*\/\s*H(?:ORA)?\b/gi,'').replace(/^[\s:—–-]+|[\s:—–-]+$/g,''):ordem.descricao
+    texto.replace(/^\s*DIETA\s*:?\s*/i,'').replace(/^(?:VIA\s+)?(?:ORAL|ENTERAL(?:\s+ARTESANAL)?|PARENTERAL|NPT|SNE|SNG)\b\s*/i,'').replace(/\b\d+(?:[.,]\d+)?\s*ML\s*\/\s*H(?:ORA)?\b/gi,'').replace(/^[\s:—–-]+|[\s:—–-]+$/g,''):igual(ordem.via,ordem.descricao)?'':ordem.descricao
    const antes=structuredClone(next),q=adicionados.length
    if(complementar({dietaVia:via,dietaTipo:descricao,dietaVazao:ordem.vazao},'Dieta',(k,a,b)=>k==='dietaVia'?viaDieta(a)===viaDieta(b):igual(a,b))&&!preservarOrdem(texto,'dieta')){next=antes;adicionados.length=q}
   }
@@ -83,8 +83,7 @@ export function espelharTopicosPlanilha(s:LeitoState,ordens:string[]){
   const normalizado=texto.replace(/^(\s*[ÁA]GUA\s+)FILTRA\b/i,'$1FILTRADA')
   const candidata=aplicarOrdemBundle(next,normalizado).estado
   const chaves=Object.keys(candidata).filter(k=>/^hidro/.test(k)) as (keyof LeitoState)[]
-  const mesmaVia=next.hidroVia===via||next.hidroVia==='ambas'
-  if(mesmaVia&&chaves.some(k=>k!=='hidroVia'&&!vazio(next[k])&&!vazio(candidata[k])&&!igual(next[k],candidata[k]))){conflito('Hidratação');continue}
+  if(chaves.some(k=>k!=='hidroVia'&&!vazio(next[k])&&!vazio(candidata[k])&&!igual(next[k],candidata[k]))){conflito('Hidratação');continue}
   const antes=structuredClone(next),q=adicionados.length
   if(chaves.some(k=>!igual(next[k],candidata[k])))adicionados.push('Hidratação')
   for(const k of chaves)(next as any)[k]=candidata[k]
