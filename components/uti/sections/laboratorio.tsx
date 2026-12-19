@@ -49,7 +49,7 @@ const TC: { k: keyof LeitoState['tc']; label: string }[] = [
 ]
 const dataBR=(data?:string)=>data?/^\d{4}-\d{2}-\d{2}$/.test(data)?data.split('-').reverse().join('/'):data:'Sem data'
 
-export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero, hospital, setor='UTI', parte='tudo' }: SectionProps & {parte?:'tudo'|'separado'|'culturas'}) {
+export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero, hospital, setor='UTI', premium, parte='tudo' }: SectionProps & {parte?:'tudo'|'separado'|'culturas'}) {
   const [mostrarHistorico,setMostrarHistorico] = useState(true)
   const [salvando,setSalvando]=useState(false)
   const [lendo,setLendo]=useState(false)
@@ -167,7 +167,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
             <PainelCulturas data-p6-frame={parte==='culturas'?'none':undefined} className={'order-2 rounded-lg border border-teal-500/40 bg-teal-500/10 p-3 '+(parte==='separado'?'hidden':'')}>
         {parte!=='culturas'&&<summary className="cursor-pointer text-base font-extrabold">Culturas <span className="ml-2 text-sm font-medium text-muted-foreground">{[...culturasEmUso,...outrasEmUso].join(' · ')||'Não informado'}</span></summary>}
         <div className="mt-1 space-y-3">
-          {parte!=='separado'&&<PortalCulturas s={s} setor={setor} hospital={hospital} numero={numero} update={update} confirmarSalvamento={confirmarSalvamento}/>}
+          {parte!=='separado'&&<PortalCulturas premium={premium} s={s} setor={setor} hospital={hospital} numero={numero} update={update} confirmarSalvamento={confirmarSalvamento}/>}
           <InclusaoRegistroP6 rotulo="Adicionar cultura"  desabilitado={!culturaSelecionada||(culturaSelecionada==='outra'&&!culturaPersonalizada.trim())||salvando} onAdicionar={()=>{
               const tipo=culturaSelecionada==='outra'?culturaPersonalizada.trim():culturaSelecionada;
               const id=crypto.randomUUID();
@@ -231,7 +231,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
       </PainelCulturas>
       {parte!=='culturas'&&<>
       <div className="order-0 rounded-lg border p-3 space-y-3" aria-label="Importar laboratório">
-        <PortalLaboratorio s={s} setor={setor} hospital={hospital} numero={numero} onAdicionar={revisarPortal} ocupadoEditor={salvando||lendo}/>
+        <PortalLaboratorio premium={premium} s={s} setor={setor} hospital={hospital} numero={numero} onAdicionar={revisarPortal} ocupadoEditor={salvando||lendo}/>
         <Field label="Laboratório corrido — digite apenas uma vez">
           <textarea value={textoImportacao} rows={3} readOnly={salvando} onChange={e=>{
             requisicao.current++;leitura.current?.abort();setLendo(false);setBlocosImportados([]);setAviso('');set({outrosLaboratorios:e.target.value})

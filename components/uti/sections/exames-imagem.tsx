@@ -17,7 +17,7 @@ const REGIOES:Record<'TC'|'RX'|'USG'|'RM'|'Doppler venoso',string[]>={
  'Doppler venoso':['Membro superior','Membro inferior','Pescoço','Abdome / veia porta'],
 }
 const LATERAIS=/^(?:Ombro|Braço|Cotovelo|Antebraço|Punho|Mão|Dedos da mão|Quadril|Coxa|Joelho|Patela|Perna|Tornozelo|Pé|Dedos do pé|Articulação|Bolsa escrotal|Mamas|Membro superior|Membro inferior|Doppler arterial de membro|Doppler venoso de membro)$/i
-export function ExamesImagem({s,update,confirmarSalvamento,hoje,hospital,numero,setor}:SectionProps){
+export function ExamesImagem({s,update,confirmarSalvamento,hoje,hospital,numero,setor,premium}:SectionProps){
  const [aberto,setAberto]=useState(false)
  const [regiao,setRegiao]=useState('')
  const [regiaoLivre,setRegiaoLivre]=useState('')
@@ -126,7 +126,7 @@ export function ExamesImagem({s,update,confirmarSalvamento,hoje,hospital,numero,
   setAberto(true)
  }
  return <div ref={editorRef} data-p6-frame="none" className="space-y-2 px-2 pb-2 pt-1">
-  <PortalImagem s={s} onAdicionar={revisar} numero={numero} setor={setor} hospital={hospital}/>
+  <PortalImagem s={s} premium={premium} onAdicionar={revisar} numero={numero} setor={setor} hospital={hospital}/>
   {aviso&&<p role="status" className="text-xs">{aviso}</p>}
   <InclusaoRegistroP6 rotulo="Adicionar exame de imagem" aberto={aberto} onAdicionar={adicionar}>
    <select aria-label="Selecionar exame de imagem" value={tipo} onChange={e=>{setTipo(e.target.value as Modalidade);setRegiao('');setRegiaoLivre('');setLado('');setContraste(false)}} className="w-full min-w-0 rounded border bg-background px-2 text-xs"><option value="">Selecionar...</option>{TIPOS.map(x=><option key={x} value={x}>{({TC:'Tomografia computadorizada',RX:'Radiografia',USG:'Ultrassonografia',RM:'Ressonância magnética'} as Record<string,string>)[x]||x}</option>)}</select>

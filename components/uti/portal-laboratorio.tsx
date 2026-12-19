@@ -1,5 +1,6 @@
 import {labGasoSalvoP6,type BlocoLabGasoP6} from '@/lib/laboratorio-gasometria-p6'
-import {criarConsulta,type LeitoPortal} from './consulta-portais'
+import type {LeitoPortal} from './consulta-portais'
+import {criarConsultaGpt} from './consulta-exames-gpt'
 
 export const situacoes:Record<string,string>={
  'sem-exames':'',
@@ -75,29 +76,23 @@ export function avisoHistorico(r:any){
  if(mensagens.length)return mensagens.join(' ')
  return r.historicoParcial?'Um ou mais pedidos não puderam ser lidos.':''
 }
-const useLab=criarConsulta<Coleta>('/api/lab-diagnogest',r=>({itens:ultimosDias([...r.blocos,...(r.andamentos||[])]),leitura:r.leitura,aviso:[r.leitura&&r.estado==='conferir'?'Resumo automático indisponível. Abra a leitura original.':situacoes[r.estado]??'Consulta incompleta.',r.estado==='liberado'&&r.pendentes?'Há exames pendentes.':'',r.incompletos?'Alguns exames precisam de conferência.':'',avisoHistorico(r)].filter(Boolean).join(' ')}))
+const useLab=criarConsultaGpt<Coleta>('laboratorio',r=>({itens:ultimosDias([...r.blocos,...(r.andamentos||[])]),leitura:r.leitura,aviso:[r.leitura&&r.estado==='conferir'?'Resumo automático indisponível. Abra a leitura original.':situacoes[r.estado]??'Consulta incompleta.',r.estado==='liberado'&&r.pendentes?'Há exames pendentes.':'',r.incompletos?'Alguns exames precisam de conferência.':'',avisoHistorico(r)].filter(Boolean).join(' ')}))
 export function AvisoLab(props:LeitoPortal){
- const {itens,aviso,incompleta}=useLab(props)
- const novo=itens.some(b=>!repetida(props.s,b))
- if(!novo&&!incompleta&&aviso!==situacoes.pendente)return null
- return <span className="text-xs font-bold text-primary">Laboratório · {aviso}</span>
+ // Consultas pagas começam apenas por uma ação explícita na área Premium.
+ return null
 }
-export function PortalLaboratorio(props:LeitoPortal&{onAdicionar:(b:BlocoLabGasoP6)=>void;ocupadoEditor:boolean}){
+export function PortalLaboratorio(props:LeitoPortal&{premium?:boolean;onAdicionar:(b:BlocoLabGasoP6)=>void;ocupadoEditor:boolean}){
  const {s,onAdicionar,ocupadoEditor}=props
- const {cnes,atualizar,leitura,itens,pronto,ocupado,aviso,chave,automatico,alterarAutomatico,podeConsultar}=useLab(props)
+ const {cnes,leitura,itens,pronto,aviso,chave,controles}=useLab(props)
  if(!props.numero||!props.setor||!cnes)return null
  const novos=agruparAvisosLaboratorio(itens)
  let nota=aviso?.replace(/^Resultado disponível[ ]*/,'')
  if(novos.some(a=>a.situacaoPortal==='pendente'))nota=nota?.replace(/^(?:Resultado pendente|Há exames pendentes\.)\s*/,'')
- if(!pronto||!podeConsultar&&!novos.length&&!nota)return null
+ if(!pronto)return null
  return <div key={chave} className="space-y-2 text-xs">
-  {podeConsultar&&<div className="flex flex-wrap items-center justify-between gap-1">
-   <label className="flex items-center gap-1"><input type="checkbox" checked={automatico} onChange={e=>alterarAutomatico(e.target.checked)}/>Consultar laboratório e culturas ao abrir o leito</label>
-   {!nota&&<button type="button" disabled={ocupadoEditor||ocupado} className="rounded border px-2 py-1" onClick={atualizar}>Atualizar laboratório</button>}
-  </div>}
+  {controles}
   {nota&&<div className="flex flex-wrap items-center justify-between gap-1">
    <strong role="status">{nota}</strong>
-   {!ocupado&&<button type="button" className="ml-auto min-h-8 rounded border px-2" disabled={ocupadoEditor||ocupado} onClick={atualizar}>Atualizar</button>}
   </div>}
   {leitura&&<details className="border-t pt-1"><summary className="cursor-pointer py-2 font-semibold text-primary">Ver leitura original do laboratório</summary>
    <div className="whitespace-pre-wrap break-words rounded bg-background p-2">{leitura}</div>

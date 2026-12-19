@@ -1,14 +1,14 @@
-import {RenovarAcessoConsulta} from './renovar-acesso-consulta'
 import {parAbdomePelve,jaAdicionado,compactarLaudo,textoParaAdicionar,type Estudo} from '@/lib/portal-imagem'
-import {criarConsulta,type LeitoPortal} from './consulta-portais'
+import type {LeitoPortal} from './consulta-portais'
+import {criarConsultaGpt} from './consulta-exames-gpt'
 
-type Props=LeitoPortal&{onAdicionar:(e:Estudo,laudo:string,par?:Estudo)=>void}
+type Props=LeitoPortal&{premium?:boolean;onAdicionar:(e:Estudo,laudo:string,par?:Estudo)=>void}
 function ultimosDias(itens:Estudo[]){
  const ordenados=[...itens].sort((a,b)=>(b.data+b.hora).localeCompare(a.data+a.hora))
  const dias=new Set([...new Set(ordenados.map(e=>e.data))].slice(0,5))
  return ordenados.filter(e=>dias.has(e.data))
 }
-const useImagem=criarConsulta<Estudo>('/api/imagem-mobilemed',r=>({
+const useImagem=criarConsultaGpt<Estudo>('imagem',r=>({
  itens:ultimosDias(r.estudos),
  aviso:r.listaIncompleta?'A lista de exames de imagem não carregou.':!r.validouUnidade?'Não foi possível conferir a unidade no Mobilemed.':
  r.parcial?'Consulta parcial. Alguns laudos precisam de conferência.':
@@ -19,34 +19,19 @@ function registrado(s:Props['s'],e:Estudo){
  return jaAdicionado(s.examesImagem,e)
 }
 export function AvisoImagem(props:LeitoPortal){
- const {itens,aviso,incompleta}=useImagem(props)
- const novos=itens.filter(x=>!registrado(props.s,x))
- const liberados=novos.filter(x=>x.estado==='liberado').length
- const pendentes=novos.filter(x=>x.estado==='pendente').length
- if(!novos.length)return incompleta?<span className="text-xs font-bold text-primary">Imagem · {aviso}</span>:null
- return <span className="text-xs font-bold text-primary">Imagem · {[
-  liberados?liberados===1?'Laudo liberado':liberados+' laudos liberados':'',
-  pendentes?pendentes===1?'Laudo pendente':pendentes+' laudos pendentes':'',
-  novos.some(x=>x.estado==='conferir'&&x.leitura)?'Leitura original disponível':'',
-  novos.some(x=>x.estado==='conferir'&&!x.leitura)?'Conferir exame':''
- ].filter(Boolean).join(' · ')}</span>
+ return null
 }
 export function PortalImagem(props:Props){
  const {s,onAdicionar}=props
- const {chave,cnes,pronto,itens,ocupado,atualizar,aviso,automatico,alterarAutomatico,podeConsultar,login}=useImagem(props)
+ const {chave,cnes,pronto,itens,aviso,controles}=useImagem(props)
  if(!props.numero||!props.setor||!cnes)return null
  const novos=ultimosDias(itens)
- if(!pronto||!podeConsultar&&!novos.length&&!aviso)return null
+ if(!pronto)return null
  return <div key={chave} className="min-w-0 space-y-1 text-xs">
-  {podeConsultar&&<div className="flex flex-wrap items-center justify-between gap-1">
-   <label className="flex items-center gap-1"><input type="checkbox" checked={automatico} onChange={e=>alterarAutomatico(e.target.checked)}/>Consultar imagens ao abrir o leito</label>
-   {!aviso&&<button type="button" disabled={ocupado} className="rounded border px-2 py-1" onClick={atualizar}>Atualizar imagens</button>}
-  </div>}
+  {controles}
   {aviso&&<div className="flex flex-wrap items-center justify-between gap-1">
    <span role="status">{aviso}</span>
-   <button type="button" className="ml-auto min-h-8 rounded border px-2" disabled={ocupado} onClick={atualizar}>Atualizar</button>
   </div>}
-  {login&&<RenovarAcessoConsulta/>}
   {novos.map(e=>{
    const rotulo=e.data.split('-').reverse().join('/')+' '+e.hora+' · '+e.tipo+(e.referencia?' · '+e.referencia:'')
    if(registrado(s,e))return <div key={e.id} className="border-t py-1 font-semibold">{rotulo} · Laudo já incluído</div>
