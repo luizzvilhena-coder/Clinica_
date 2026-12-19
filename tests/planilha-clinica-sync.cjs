@@ -1,0 +1,35 @@
+const assert=require('node:assert/strict'),load=require('./helpers/carregar-ts.cjs')();
+const {createLeito}=load('lib/uti');
+const {lerCsvPlanilha,lerFontePlanilha,localizarPacientePlanilha,complementarPacientePlanilha,dataPlanilha}=load('lib/planilha-clinica');
+function fonte(extra={}){
+ const h=Array(265).fill('');h[3]='DN';h[7]='PEP';h[117]='T E X T O';h[129]='DATA';
+ const row=Array(265).fill('');Object.assign(row,{0:'INTERNADO',1:'UTI 1',2:'PACIENTE FICTÍCIO',3:'01/01/1970',5:'01/12/2026',7:'12345.6',9:'DIAGNÓSTICO DOCUMENTADO',10:'Z000',11:'MÃE FICTÍCIA',14:'19/12/26',15:'MÉDICO DA PLANILHA',21:'CEFTRIAXONA 2G EV 24/24H',88:'ANTECEDENTE DOCUMENTADO',89:'NEGA ALERGIAS',109:'HDA DOCUMENTADA',110:'UTI 01/12/2026: ADMISSÃO DOCUMENTADA',115:'19/12/26',116:'MÉDICO DA PLANILHA',117:'EVOLUÇÃO DOCUMENTADA',120:'EXAME GERAL DOCUMENTADO',129:'19/12/26',130:'HB 9,8 / CR 1,2',150:'TC DE CRÂNIO',151:'18/12/26',152:'LAUDO DOCUMENTADO',169:'PROBLEMA DOCUMENTADO',174:'PENDÊNCIA DOCUMENTADA',181:'CONDUTA DOCUMENTADA',211:'NEFROLOGIA',212:'18/12/26',214:'PARECER DOCUMENTADO',255:'ORIENTAÇÃO DA PLANILHA'},extra);
+ const grade=Array.from({length:12},()=>[]);grade[8]=h;grade[11]=row;return {grade,p:lerFontePlanilha(grade)[0]};
+}
+assert.deepEqual(lerCsvPlanilha('a,"texto, com vírgula","linha 1\nlinha ""2"""\r\nb,,c'),[['a','texto, com vírgula','linha 1\nlinha "2"'],['b','','c']]);
+assert.throws(()=>lerCsvPlanilha('a,"texto incompleto'));
+assert.equal(dataPlanilha('30/12/1899',true),'');assert.equal(dataPlanilha('31/02/2026',true),'');
+const {p}=fonte(),base={...createLeito(),nomeCompleto:'Paciente Ficticio',dataNascimento:'1970-01-01',prontuario:'123456',admissaoHospital:'2026-12-01'};
+const leito=(n,d=base)=>({setor:'UTI',numero:n,dados:d,versao:1});
+assert.equal(localizarPacientePlanilha(p,[leito(7)]).leito.numero,7,'A identidade prevalece sobre o leito da planilha');
+assert(!localizarPacientePlanilha(p,[leito(1,{...base,dataNascimento:'1971-01-01'})]).leito);
+assert(!localizarPacientePlanilha(p,[leito(1,{...base,admissaoHospital:'2026-11-01'})]).leito);
+assert(!localizarPacientePlanilha(p,[leito(1),leito(7)]).leito,'Paciente duplicado exige conferência');
+assert(!localizarPacientePlanilha(p,[leito(1,{...base,nomeCompleto:'Outra Pessoa'})]).leito);
+const primeira=complementarPacientePlanilha(base,p,'2026-12-19T18:00:00Z');assert(primeira.alterado);
+assert.equal(primeira.dados.hdaP6,'HDA DOCUMENTADA');assert.equal(primeira.dados.admissoesP6[0].texto,p.celulas[110]);
+assert.equal(primeira.dados.labHistory[0].values.hb,'9,8');assert.equal(primeira.dados.examesImagem[0].laudo,'LAUDO DOCUMENTADO');
+assert.equal(primeira.dados.avaliacoesEspecialistasP6[0].conduta,'PARECER DOCUMENTADO');assert(primeira.dados.condutas.includes('CONDUTA DOCUMENTADA'));
+assert(primeira.dados.planilhaClinicaP6.registros.some(r=>r.valor==='ORIENTAÇÃO DA PLANILHA'),'Campos sem destino têm cópia integral visível');
+const segunda=complementarPacientePlanilha(primeira.dados,p,'2026-12-19T18:15:00Z');assert.equal(segunda.alterado,false,'Repetir o ciclo não duplica os registros nem regrava sem alterações');
+const original={...base,hdaP6:'HDA ORIGINAL',diag:'DIAGNÓSTICO ORIGINAL',prescManual:['CEFTRIAXONA 1G EV 12/12H',''],labHistory:[{id:'original',date:'2026-12-19',text:'HB 8,1',values:{hb:'8,1'}}],examesImagem:[{id:'original',tipo:'TC DE CRÂNIO',data:'2026-12-18',laudo:'LAUDO ORIGINAL',solicitado:false}]};
+const preservado=complementarPacientePlanilha(original,p).dados;
+assert.equal(preservado.hdaP6,'HDA ORIGINAL');assert.equal(preservado.diag,'DIAGNÓSTICO ORIGINAL');
+assert.deepEqual(preservado.labHistory[0],original.labHistory[0]);assert(preservado.labHistory.some(l=>l.values.creat==='1,2'));
+assert.equal(preservado.examesImagem.length,1);assert.equal(preservado.examesImagem[0].laudo,'LAUDO ORIGINAL');
+assert(!preservado.prescManual.includes('CEFTRIAXONA 2G EV 24/24H'),'Dose divergente não vira segunda prescrição');
+assert(preservado.planilhaClinicaP6.divergencias.some(d=>d.includes('Prescrição')));
+const invalid=fonte({5:'30/12/1899'}).p;assert.equal(complementarPacientePlanilha({...base,admissaoHospital:''},invalid).dados.admissaoHospital,'');
+const changed=fonte({109:'HDA NOVA NA PLANILHA'}).p,terceira=complementarPacientePlanilha(primeira.dados,changed).dados;
+assert.equal(terceira.hdaP6,'HDA DOCUMENTADA');assert(terceira.planilhaClinicaP6.registros.some(r=>r.valor==='HDA DOCUMENTADA'));assert(terceira.planilhaClinicaP6.registros.some(r=>r.valor==='HDA NOVA NA PLANILHA'));
+console.log('OK: CSV completo, mapeamento clínico, troca de leito, identidade/internação, conflitos preservados, doses sem duplicação e ciclos idempotentes.');

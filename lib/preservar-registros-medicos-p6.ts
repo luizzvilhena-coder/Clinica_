@@ -16,6 +16,7 @@ export function preservarRegistrosMedicosP6<T extends object>(anterior:T,proximo
  const a=anterior as Record<string,unknown>,b=proximo as Record<string,unknown>
  if(!mesmoPacienteRegistrosP6(a,b))return proximo
  const resultado={...b}
+ if(a.planilhaClinicaP6&&!b.planilhaClinicaP6)resultado.planilhaClinicaP6=a.planilhaClinicaP6
  for(const campo of CAMPOS){
   const antes=Array.isArray(a[campo])?a[campo] as unknown[]:[]
   if(!antes.length)continue

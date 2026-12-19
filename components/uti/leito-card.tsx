@@ -84,6 +84,7 @@ import { AvaliacaoBeiraLeito } from './avaliacao-beira-leito'
 import { Laboratorio } from './sections/laboratorio'
 import { Gasometria } from './sections/gasometria'
 import { ExamesImagem } from './sections/exames-imagem'
+import {PlanilhaVinculadaP6} from './planilha-vinculada-p6'
 import { BundleUti } from './sections/bundle-uti'
 import { ITENS_BUNDLE, usaBundleUti } from '@/lib/bundle-uti'
 import { CamIcu } from './sections/cam-icu'
@@ -1499,6 +1500,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
       {opcoesVisitadas.current&&<OpcoesMedicasP6 opcaoInicial={prescricaoResumoAberta?'prescricao':undefined} onFecharJanela={()=>setPrescricaoResumoAberta(false)} ativa={open||prescricaoResumoAberta} destino={destinoOpcoes} painelVisivel={!!open&&!!opcoesAberto} evolucao={editorEvolucao} prescricao={editorPrescricao} ferramentas={editorFerramentas} key={identidadeCondutas(numero,setor,s)} s={s} numero={numero} setor={setor} hoje={hoje} hospital={hospital} profissional={profissional} somenteLeitura={somenteLeitura} update={update} confirmarSalvamento={confirmarSalvamento} onClose={()=>onOpcoes?.()} documentos={<DocumentosProntuarioP6 setor={setor} leitosDocumentos={leitosDocumentos?Object.fromEntries(Object.entries(leitosDocumentos).map(([n,dados])=>[numeroFisicoLeito(setor,Number(n)),dados])):undefined} s={s} update={update} confirmarSalvamento={confirmarSalvamento} numero={numeroFisicoLeito(setor,numero)} hoje={hoje} hospital={hospital} profissional={profissional}/>}/>}
       {open && <PesquisaDoLeito setor={setor} numero={numero} bodyId={bodyId} resumoAberto={resumoAberto} opcoesAberto={opcoesAberto} onResumo={onResumo} onOpcoes={onOpcoes} />}
       <fieldset aria-disabled={somenteLeitura||undefined} id={bodyId} hidden={!open} className="p6-bed-responsive p-2 text-sm font-normal [&_label]:!text-sm [&_label]:!font-bold [&_input]:!text-sm [&_input]:!font-normal  [&_textarea]:!text-sm [&_textarea]:!font-normal  [&_select]:!text-sm [&_select]:!font-normal  [&_p]:!text-sm [&_button]:!text-sm [&_button]:!font-normal [&_button]:!italic [&_span]:!text-sm sm:p-3">
+        <PlanilhaVinculadaP6 dados={s.planilhaClinicaP6}/>
         
         <div onClickCapture={evento => {
           const target = evento.target as HTMLElement
