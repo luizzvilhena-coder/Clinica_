@@ -78,8 +78,11 @@ export function resultadosDocumentosGpt(tipo:TipoConsultaGpt,documentos:Document
  if(tipo==='culturas'){
   const busca=new BuscaCulturas(cnes)
   const hoje=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Belem'})
-  for(const d of documentos)busca.ler([d.texto.split('\n').map(l=>[l])],p,hoje,d.cabecalho,{pedido:d.pedido,procedimento:d.titulo,solicitacao:''})
-  const blocos=busca.resultados().map(a=>({...a,estado:'Conferir' as const}))
+  for(const d of documentos){
+   if(d.situacao==='conferir')continue
+   busca.ler([d.texto.split('\n').map(l=>[l])],p,hoje,d.cabecalho,{pedido:d.pedido,procedimento:d.titulo,solicitacao:'',...(d.situacao==='pendente'?{situacao:'Resultado pendente'}:{})})
+  }
+  const blocos=busca.resultados()
   return {blocos,estado:blocos.length?'liberado':'conferir',historicoParcial:!completa,pedidos:documentos.length}
  }
  const blocos:(BlocoLabGasoP6&{leitura:string})[]=[]

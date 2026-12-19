@@ -37,6 +37,11 @@ function validar(){
  const imagem={...doc,titulo:'TC de tórax',texto:'Data do exame: 18/12/2026\nAchados:\nDescrição fictícia.\nConclusão:\nConclusão fictícia.\nAssinado por médico fictício.'}
  const imagens=resultadosDocumentosGpt('imagem',[imagem],p,'2694778',true).estudos
  assert.equal(imagens[0].leitura,imagem.texto);assert.equal(imagens[0].conclusao,'Conclusão fictícia.')
+ const cultura={...doc,titulo:'HEMOCULTURA',texto:'HEMOCULTURA\nMaterial: Sangue\nAmostra: 1\nColeta: 18/12/2026 07:00\nLiberação: 19/12/2026\nResultado: Sem crescimento'}
+ const culturas=resultadosDocumentosGpt('culturas',[cultura],p,'2694778',true).blocos
+ assert.equal(culturas.length,1);assert.equal(culturas[0].estado,'Resultado disponível')
+ assert.equal(resultadosDocumentosGpt('culturas',[{...cultura,situacao:'pendente'}],p,'2694778',true).blocos[0].estado,'Pendente')
+ assert.equal(resultadosDocumentosGpt('culturas',[{...cultura,situacao:'conferir'}],p,'2694778',true).blocos.length,0)
  const a={type:'computer_use_approval_request',request_id:'auth_1',request:{type:'browser_authentication',credential_origin:'https://dgs.shiftcloud.com.br',fields:[{id:'u',label:'Usuário',type:'text'},{id:'p',label:'Senha',type:'password'}]}}
  const cred={usuario:'usuario-ficticio',senha:'senha-ficticia'}
  assert.equal(respostaAutenticacaoGpt(a,'laboratorio',cred).fields[1].value,cred.senha)
