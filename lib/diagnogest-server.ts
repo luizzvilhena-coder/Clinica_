@@ -196,7 +196,7 @@ async function filtrarCulturas(tela:Frame,ctx:RevisaoPortal){
   if(await abrir.isVisible()){
    await abrir.click({timeout:2000})
   }else if(!await tela.getByText(/^\s*procedimentos?\s*[:*]?\s*$/i).filter({visible:true}).count())return 'abrirFiltros'
-  const ate=Date.now()+3500
+  const ate=Date.now()+7500
   do{
    await tela.waitForTimeout(150)
    campo=await caixaProcedimento(tela)
@@ -285,12 +285,19 @@ async function lerPedidosDaFicha(tela:Frame,p:PacientePortal,hoje:string,etapa:E
   .or(tela.getByRole('link',{name:/^(voltar|retornar)$/i})).or(tela.locator('[title="Voltar" i]:visible,input[value="Voltar" i]:visible'))
  // Na pesquisa por procedimento, ler todas as pendências antes de abrir qualquer laudo.
  const busca=ctx.culturas
+ const chavePedido=(id:string)=>createHash('sha256').update(JSON.stringify([ctx.cnes,p.nomeCompleto,p.dataNascimento,p.admissaoHospital,busca?'CULT':'LAB',id])).digest('hex').slice(0,24)
  if(busca){
   const lista=await pedidosDaFicha(tela,p,hoje,true)
   const cabecalho=(await tela.locator('body').innerText({timeout:1800})).slice(0,1800)
   const identidade=identidadeLaudo(cabecalho,p)
   for(const item of lista){
-   if(!item.pendencia||ignorar.has(item.id))continue
+   if(!busca.filtrados.has(item.id)||ignorar.has(item.id))continue
+   if(!item.pendencia&&ctx.anteriores?.has(chavePedido(item.id))){
+    visitados.add(item.id)
+    ctx.retomados=(ctx.retomados||0)+1
+    continue
+   }
+   if(!item.pendencia)continue
    if(!item.direto||item.amostraPendente)visitados.add(item.id)
    if(!item.confirmado&&identidade){ctx.falhas.add(identidade);continue}
    busca.ler([item.pendencia],p,hoje,'',{amostraPendente:item.amostraPendente,situacao:item.detalheStatus,solicitacao:item.solicitacao,pedido:item.codigoPedido,codigoAmostra:item.codigoAmostra,procedimento:item.procedimento})
@@ -299,7 +306,6 @@ async function lerPedidosDaFicha(tela:Frame,p:PacientePortal,hoje:string,etapa:E
  if(busca?.amostras.size)void ctx.publicar?.()
  const tentados=new Set<string>(),falharam=new Set<string>()
  const avisos=new Map<string,string>()
- const chavePedido=(id:string)=>createHash('sha256').update(JSON.stringify([ctx.cnes,p.nomeCompleto,p.dataNascimento,p.admissaoHospital,id])).digest('hex').slice(0,24)
  const diasRetomados=new Set<string>()
  const pedidosIniciais=new Map<string,{momento:string;pedido:boolean;codigo:string}>()
  if(!busca){
@@ -383,7 +389,7 @@ async function lerPedidosDaFicha(tela:Frame,p:PacientePortal,hoje:string,etapa:E
     if((await laudo.allInnerTexts()).join('\n')===antes&&await ver.count()===1&&await ver.isEnabled()&&!tela.page().context().pages().some(pg=>!anteriores.has(pg)))await ver.click({timeout:2200})
    }
    let documento:Frame|undefined
-   const ate=Math.min(limite,Date.now()+5500)
+   const ate=Math.min(limite,Date.now()+(busca?14000:9500))
    do{
     await tela.waitForTimeout(220)
     nova=tela.page().context().pages().find(pg=>!anteriores.has(pg)&&!pg.isClosed())
@@ -399,10 +405,18 @@ async function lerPedidosDaFicha(tela:Frame,p:PacientePortal,hoje:string,etapa:E
     // A data da lista serve apenas para navegação. Cada laudo confirma de
     // novo o nome e o nascimento e fornece sua própria data de coleta.
     await estabilizarLaudo(documento,limite)
+    const antesCultura=busca&&new Map(busca.amostras)
     const r=await lerDocumento(documento,p,hoje,ctx,pedido)
     if(['nome','nascimento','cabecalho'].includes(r.estado)){ctx.falhas.add(r.estado);incompletos++}
     else{
      blocos.push(...r.blocos);falharam.delete(alvo)
+     if(busca&&antesCultura&&!pedido.pendencia&&!busca.parcial){
+      const lidas=[...busca.amostras.values()].filter(a=>antesCultura.get(a.id)!==a)
+      if(lidas.length&&lidas.every(a=>a.estado==='Resultado disponível')){
+       ctx.concluidos?.add(chavePedido(alvo))
+       void ctx.publicar?.()
+      }
+     }
      if(!busca&&r.blocos.length&&!r.incompletos&&!r.pendentes)ctx.concluidos?.add(chavePedido(alvo))
      if(!busca&&!r.blocos.length&&!r.pendentes&&!pedido.detalheStatus)falharam.add(alvo)
      const aviso=avisos.get(alvo)
@@ -822,7 +836,7 @@ export async function lerCulturasDaFicha(tela:Frame,p:PacientePortal,etapa:Etapa
   let filtrados:Awaited<ReturnType<typeof pedidosDaFicha>>=[]
   let semRegistros=false
   const inicioFiltro=Date.now()
-  const ate=Math.min(limite,inicioFiltro+8000)
+  const ate=limite
   let estavel=''
   do{
    await page.waitForTimeout(300)
@@ -851,8 +865,8 @@ export async function lerCulturasDaFicha(tela:Frame,p:PacientePortal,etapa:Etapa
   busca.listaVisivel=filtrados.length>0||busca.filtro&&semRegistros
   if(busca.filtro&&!busca.listaVisivel)ctx.falhas.add('retornoProcedimento')
   if(Date.now()>=limite)ctx.falhas.add('tempo')
-  if(!busca.listaVisivel||filtrados.length&&!busca.amostras.size)parcialCulturas=true
-  return {blocos:[],estado:busca.amostras.size?'liberado':busca.filtro&&semRegistros&&!ctx.falhas.size?'sem-exames':'conferir',historicoParcial:parcialCulturas}
+  if(!busca.listaVisivel||filtrados.length&&!busca.amostras.size&&!ctx.retomados)parcialCulturas=true
+  return {blocos:[],estado:busca.amostras.size||ctx.retomados?'liberado':busca.filtro&&semRegistros&&!ctx.falhas.size?'sem-exames':'conferir',historicoParcial:parcialCulturas}
  }
 
 export async function limparFiltroCulturas(ctx:RevisaoPortal){

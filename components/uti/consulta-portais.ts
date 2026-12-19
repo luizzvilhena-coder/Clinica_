@@ -90,8 +90,10 @@ function renovarSessao(forcar=false):Promise<AcessoConsulta>{
  const tarefa=async()=>{
   let acesso=await validar().catch(():AcessoConsulta=>({estado:'temporaria'}))
   if(acesso.estado==='expirada'||acesso.estado==='temporaria'){
+   const primeira=acesso.estado
    await new Promise(resolve=>setTimeout(resolve,1200))
    acesso=await validar().catch(():AcessoConsulta=>({estado:'temporaria'}))
+   if(primeira==='temporaria'&&acesso.estado==='expirada')return {estado:'temporaria'} as AcessoConsulta
   }
   return acesso
  }
@@ -104,7 +106,7 @@ function renovarSessao(forcar=false):Promise<AcessoConsulta>{
 let aba=''
 const filaLaboratorio={atual:Promise.resolve()}
 type EnvioDgs=()=>Promise<Response>
-type PedidoDgs={culturas:boolean;signal:AbortSignal;enviar:(signal:AbortSignal)=>Promise<Response>;executar:(enviar?:EnvioDgs)=>Promise<void>}
+type PedidoDgs={culturas:boolean;signal:AbortSignal;concluidos:()=>string[];enviar:(signal:AbortSignal,culturas:string[])=>Promise<Response>;executar:(enviar?:EnvioDgs)=>Promise<void>}
 const aguardandoDgs=new Map<string,PedidoDgs>()
 // Somente pedidos simultâneos da mesma internação compartilham a sessão.
 // Cada leitor consome seu canal e pode ser interrompido independentemente.
@@ -137,7 +139,7 @@ function agendarDgs(chave:string,pedido:PedidoDgs){
     const numero=n++
     let par=respostas.get(numero)
     if(!par){
-     par=lab.enviar(ctrl.signal).then((r):[Response,Response]=>[r,r.clone()])
+     par=lab.enviar(ctrl.signal,cult.concluidos()).then((r):[Response,Response]=>[r,r.clone()])
      respostas.set(numero,par)
     }
     return (await par)[i]
@@ -151,7 +153,7 @@ function agendarDgs(chave:string,pedido:PedidoDgs){
  })
 }
 const pendenciasLogin=new Set<()=>void>()
-const expirada='O eClinic não confirmou sua sessão. A consulta será retomada quando o acesso voltar.'
+const expirada='O eClinic não conseguiu renovar o login. Entre novamente para retomar as consultas solicitadas.'
 // Só a preferência é local. O servidor continua escolhendo a conta pelo CNES.
 const alterou='p6:consulta-automatica'
 function observarPreferencia(fn:()=>void){
@@ -165,7 +167,7 @@ let leitores=0,manutencao:number|undefined
 function manterSessao(){
  if(++leitores===1)manutencao=window.setInterval(()=>{
   if(document.hidden||!navigator.onLine)return
-  if(leitores>0)void renovarSessao().then(a=>{
+  if(leitores>0)void renovarSessao(pendenciasLogin.size>0).then(a=>{
    if(a.estado==='ok')for(const retomar of pendenciasLogin)retomar()
   })
  },60000)
@@ -205,7 +207,7 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
   let convencional=false,recuperando=false
   const automatico=()=>aberto&&opcao(preferencia(cnes))
   // Duas tentativas rápidas. Depois, aguardar fora da fila entre consultas.
-  const intervalos=[2200,6500,30000,120000,300000,900000]
+  const intervalos=[2200,6500,30000,60000,120000]
   const concluidos=new Set<string>()
   const parar=manterSessao()
   const salvo=memoria.get(chave)
@@ -238,9 +240,9 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
   function falha(aviso:string,repetir:boolean){
    if(!atual)return
    recuperando=repetir
-   const atraso=intervalos[tentativas]
+   const atraso=intervalos[Math.min(tentativas,intervalos.length-1)]
    const rapida=tentativas<2
-   const programada=repetir&&atraso!==undefined&&(rapida||automatico())
+   const programada=repetir&&(rapida||automatico())
    if(programada){
     tentativas++
     window.clearTimeout(retomada)
@@ -251,13 +253,13 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
      consultar(true)
     },atraso)
    }
-   const proxima=programada?(rapida?'Retomando automaticamente…':atraso<60000?'Nova consulta automática em 30 segundos.':'Nova consulta automática em '+atraso/60000+' minutos.'):
-    repetir&&automatico()?'A consulta será retomada na próxima atualização automática.':''
+   const proxima=!programada?'':rapida?'Retomando automaticamente…':atraso<60000?'Nova consulta automática em 30 segundos.':
+    atraso===60000?'Nova consulta automática em 1 minuto.':'Nova consulta automática em 2 minutos.'
    const dados={itens:esperandoLogin?[]:conferidos,leitura:esperandoLogin?undefined:original,incompleta:true,aviso:[aviso,proxima,conferidos.length&&!esperandoLogin?'Resultados conferidos preservados.':''].filter(Boolean).join(' ')}
    guardar(dados);exibir(dados)
   }
   function aposLogin(){
-   if(!atual||!esperandoLogin||pendente)return
+   if(!atual||!esperandoLogin||pendente||document.hidden||!navigator.onLine)return
    window.clearTimeout(retomada);retomada=undefined
    consultar(true)
   }
@@ -271,7 +273,11 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
      const espera=[2000,5000][renovacoes++]
      exibir({itens:[],ocupado:true,aviso:'Renovando a sessão do eClinic…'})
      retomada=window.setTimeout(aposLogin,espera)
-    }else exibir({itens:[],incompleta:true,login:true,aviso:expirada})
+    }else{
+     exibir({itens:[],incompleta:true,login:true,aviso:expirada})
+     // Aguardar a sessão sem ocupar a fila de exames.
+     retomada=window.setTimeout(aposLogin,30000)
+    }
     return false
    }
    if(acesso.estado!=='ok'||!acesso.autor||autor&&autor!==acesso.autor){
@@ -297,18 +303,29 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
    controle=ctrl
    exibir({itens:esperandoLogin?[]:conferidos,leitura:esperandoLogin?undefined:original,aviso:'Aguardando consulta…',ocupado:true})
    let fase='sessao'
-   const enviar=(signal:AbortSignal,junto=false)=>fetch(rotaSetor(junto?'/api/lab-diagnogest?comCulturas=1':url,setor),{
+   const anteriores=()=>automatica?[...concluidos].slice(0,72):[]
+   const enviar=(signal:AbortSignal,culturasConcluidas?:string[])=>fetch(rotaSetor(culturasConcluidas?'/api/lab-diagnogest?comCulturas=1':url,setor),{
     method:'POST',headers:{'Content-Type':'application/json',Accept:lab&&!convencional?'application/x-ndjson':'application/json'},
     cache:'no-store',credentials:'same-origin',signal,
-    body:JSON.stringify({numero,cnes,identidade,aba:aba||=crypto.randomUUID(),concluidos:automatica?[...concluidos].slice(0,48):[]})
+    body:JSON.stringify({numero,cnes,identidade,aba:aba||=crypto.randomUUID(),concluidos:lab?anteriores():anteriores().slice(0,48),culturasConcluidas})
    })
    async function executar(compartilhado?:EnvioDgs){
     const canalCultura=!!compartilhado&&culturas
     const separar=(dados:any)=>canalCultura&&dados?.blocos&&!dados.erro?
      dados.culturasDaFicha||{blocos:[],estado:'conferir',historicoParcial:true,retomar:true,falhas:['retornoProcedimento']}:dados
-    // O próprio POST confere a sessão, o administrador, a unidade e o paciente.
-    // Uma pré-consulta /auth indisponível não deve impedir um POST autorizado.
-    if(esperandoLogin&&!await autorizar(true,ctrl.signal)||ctrl.signal.aborted)return
+    // Renovar uma vez antes dos POSTs simultâneos após inatividade.
+    // Uma indisponibilidade do GET não impede a validação no próprio POST.
+    if(esperandoLogin){
+     if(!await autorizar(true,ctrl.signal))return
+    }else if(renovacao||Date.now()>=validaAte){
+     const acesso=await renovarSessao()
+     if(!atual||ctrl.signal.aborted||controle!==ctrl)return
+     if(acesso.estado==='ok'&&autor&&acesso.autor!==autor){
+      limpar();exibir({itens:[],aviso:'Conta alterada. Confira o leito.'});return
+     }
+     if(acesso.estado==='ok'&&acesso.autor)autor=acesso.autor
+    }
+    if(!atual||ctrl.signal.aborted||controle!==ctrl)return
     if(!autor)autor=profissionalDaSessao()?.perfil?.id||''
     exibir({itens:conferidos,leitura:original,aviso:url.includes('culturas=1')?'Buscando culturas no laboratório…':'Consultando exames…',ocupado:true})
     const buscar=async()=>{
@@ -340,7 +357,7 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
           if(!pacote.amostras?.length)continue
           pacote.blocos=pacote.amostras
           pacote.andamentos=[]
-          pacote.concluidos=[]
+          pacote.concluidos=pacote.culturasConcluidas||[]
          }
          if(pacote.parcial&&Array.isArray(pacote.blocos)&&atual&&controle===ctrl&&!ctrl.signal.aborted){
           for(const id of pacote.concluidos||[])concluidos.add(id)
@@ -368,8 +385,9 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
     if(!atual||ctrl.signal.aborted||controle!==ctrl)return
     if(res.status===401){
      validaAte=0
-     // A rota pode recusar uma requisição mesmo com o login válido.
-     if(await autorizar(true,ctrl.signal)&&!ctrl.signal.aborted)falha('O eClinic confirmou o login, mas a consulta não foi autorizada. Revalidando o pedido.',true)
+     // A renovação anterior já validou o login. Uma recusa da rota
+     // não é evidência de que o usuário saiu da clínica.
+     falha('O eClinic confirmou o login, mas a consulta foi recusada (401).',true)
      return
     }
     if(res.status===403||res.status===409||r?.erro==='leito'){
@@ -413,6 +431,17 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
      if(!leitura.aviso.includes('Consulta parcial'))leitura.aviso=(conferidos.length?'Consulta parcial. ':'Consulta incompleta. ')+leitura.aviso
     }
     tentativas=0;recuperando=false
+    // Uma resposta sem resultados ou ainda pendente pede uma busca nova,
+    // sem reutilizar os marcadores de pedidos de uma leitura interrompida.
+    const aguarda=r.estado==='pendente'||r.estado==='sem-exames'||r.pendentes>0||
+     r.andamentos?.some((a:{situacaoPortal:string})=>a.situacaoPortal==='pendente')||
+     leitura.itens.some(item=>item.estado==='Pendente'||item.estado==='pendente')||!lab&&!leitura.itens.length
+    if(!parcial&&aguarda&&automatico()){
+     retomada=window.setTimeout(()=>{
+      retomada=undefined
+      if(atual&&automatico()&&!esperandoLogin)consultar()
+     },300000)
+    }
     guardar(leitura);exibir(leitura)
    }
    const processar=async(compartilhado?:EnvioDgs)=>{
@@ -423,20 +452,20 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
      else falha(avisoFalha(url,0,'offline')+' Retomada automática ao reconectar.',false)
      return
     }
-    const limite=window.setTimeout(()=>ctrl.abort(),80000)
+    const limite=window.setTimeout(()=>ctrl.abort(),105000)
     try{await aguardar(executar(compartilhado),ctrl.signal)}
     catch(erro){
      if(!atual||controle!==ctrl)return
      const motivo=!navigator.onLine?'offline':ctrl.signal.aborted?'tempo':fase==='envio'?'rede':
       fase==='sessao'?'servico':fase==='leitura'||erro instanceof SyntaxError?'formato':'interrompida'
-     if(lab&&['formato','interrompida','tempo','rede'].includes(motivo))convencional=true
+     if(lab&&motivo==='formato')convencional=true
      if(motivo==='offline')retomarAoVoltar=true
      falha(avisoFalha(url,0,motivo)+(motivo==='offline'?' Retomada automática ao reconectar.':''),motivo!=='offline'&&(lab||motivo!=='formato'))
     }
     finally{window.clearTimeout(limite);pendente=false;ctrl.abort()}
    }
    if(lab)agendarDgs(JSON.stringify([chave,autor,esperandoLogin,convencional]),{
-    culturas,signal:ctrl.signal,enviar:signal=>enviar(signal,true),executar:processar
+    culturas,signal:ctrl.signal,concluidos:anteriores,enviar,executar:processar
    })
    else fila.atual=fila.atual.then(()=>processar(),()=>processar()).catch(()=>{})
   }

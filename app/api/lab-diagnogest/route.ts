@@ -18,7 +18,7 @@ async function consultar(req:NextRequest,signal:AbortSignal,emitir?:(item:object
  const setor=setorSolicitado(req)
  if(!setor||autor?.modo!=='profissional'||!autor.autor?.id||req.headers.get('origin')!==req.nextUrl.origin)return resposta({erro:'acesso'},403)
  if(!req.headers.get('content-type')?.includes('application/json')||Number(req.headers.get('content-length'))>5000)return resposta({erro:'dados'},400)
- const {numero,cnes,identidade,aba,concluidos}=await req.json().catch(()=>null)||{}
+ const {numero,cnes,identidade,aba,concluidos,culturasConcluidas}=await req.json().catch(()=>null)||{}
  if(!Number.isInteger(numero)||numero<1||numero>10||(cnes!=='2694778'&&cnes!=='2337339'))return resposta({erro:'dados'},400)
  if(!autor.administrador)return resposta({erro:'acesso'},403)
  const vinculo=cnes+':'+autor.autor.id
@@ -51,7 +51,9 @@ async function consultar(req:NextRequest,signal:AbortSignal,emitir?:(item:object
    const culturas=req.nextUrl.searchParams.get('culturas')==='1'?new BuscaCulturas(cnes):undefined
    const junto=!culturas&&req.nextUrl.searchParams.get('comCulturas')==='1'?new BuscaCulturas(cnes):undefined
    const falhas=new Set<string>()
-   const anteriores=new Set<string>(!culturas&&Array.isArray(concluidos)?concluidos.filter(k=>typeof k==='string'&&/^[a-f0-9]{24}$/.test(k)).slice(0,48):[])
+   const validarMarcadores=(ids:unknown)=>new Set<string>(Array.isArray(ids)?ids.filter(k=>typeof k==='string'&&/^[a-f0-9]{24}$/.test(k)).slice(0,72):[])
+   const anteriores=validarMarcadores(concluidos)
+   const concluidas=new Set<string>()
    const ctx:RevisaoPortal={culturas,falhas,anteriores,concluidos:new Set()}
    if(emitir){
     let versao='',verificando=false
@@ -66,7 +68,7 @@ async function consultar(req:NextRequest,signal:AbortSignal,emitir?:(item:object
      try{
       if(!await paciente()){vaga.encerrar();return}
       if(!vaga.interrompida()){
-       emitir({parcial:true,blocos,andamentos,amostras,concluidos:[...ctx.concluidos!]})
+       emitir({parcial:true,blocos,andamentos,amostras,culturasConcluidas:[...concluidas],concluidos:[...ctx.concluidos!]})
        versao=marca
       }
      }catch{/* A resposta final exige nova conferência. */}finally{verificando=false}
@@ -76,7 +78,7 @@ async function consultar(req:NextRequest,signal:AbortSignal,emitir?:(item:object
    let culturasDaFicha:object|undefined
    if(junto)ctx.naFicha=async tela=>{
     const erros=new Set<string>()
-    const filtro:RevisaoPortal={culturas:junto,cnes,falhas:erros,publicar:ctx.publicar}
+    const filtro:RevisaoPortal={culturas:junto,anteriores:validarMarcadores(culturasConcluidas),concluidos:concluidas,cnes,falhas:erros,publicar:ctx.publicar}
     let situacao='conferir',incompleta=false
     try{
      const busca=await lerCulturasDaFicha(tela,p,passo,Math.min(fim,Date.now()+23000),filtro,junto)
@@ -88,7 +90,7 @@ async function consultar(req:NextRequest,signal:AbortSignal,emitir?:(item:object
     }
     incompleta||=junto.parcial||erros.size>0
     const amostras=junto.resultados().sort((a,b)=>(b.data+b.hora).localeCompare(a.data+a.hora))
-    culturasDaFicha={blocos:amostras,estado:amostras.length?'liberado':incompleta?'conferir':situacao,
+    culturasDaFicha={blocos:amostras,concluidos:[...concluidas],retomados:filtro.retomados,estado:amostras.length?'liberado':incompleta?'conferir':situacao,
      historicoParcial:incompleta,filtro:junto.filtro,listaVisivel:junto.listaVisivel,pedidos:junto.pedidos.size,
      falhas:[...erros],retomar:incompleta&&![...erros].some(e=>['nome','nascimento','cabecalho','bloqueado'].includes(e))}
     if(!await paciente()){vaga.encerrar();return false}
@@ -106,11 +108,11 @@ async function consultar(req:NextRequest,signal:AbortSignal,emitir?:(item:object
    const parcial=!!(falhas.size||culturas?.parcial||'historicoParcial' in resultado&&resultado.historicoParcial||'incompletos' in resultado&&resultado.incompletos)
    const estado=parcial&&['pendente','sem-exames'].includes(resultado.estado)?'conferir':resultado.estado
    const retomar=parcial&&![...falhas].some(k=>['nome','nascimento','cabecalho'].includes(k))&&(
-    [...falhas].some(k=>['tempo','lista','abertura','troca','retornoProcedimento','envioProcedimento','campoProcedimento','abrirFiltros'].includes(k))||
+    [...falhas].some(k=>['tempo','lista','abertura','troca','retornoProcedimento','envioProcedimento','campoProcedimento','valorProcedimento','abrirFiltros'].includes(k))||
     !!('historicoParcial' in resultado&&resultado.historicoParcial&&!falhas.size))
    if(culturas){
     const blocos=culturas.resultados().sort((a,b)=>(b.data+b.hora).localeCompare(a.data+a.hora))
-    return resposta({blocos,estado,retomar,pedidos:culturas.pedidos.size,filtro:culturas.filtro,listaVisivel:culturas.listaVisivel,historicoParcial:parcial||culturas.parcial,falhas:[...falhas]})
+    return resposta({blocos,concluidos:[...ctx.concluidos!],retomados:ctx.retomados,estado,retomar,pedidos:culturas.pedidos.size,filtro:culturas.filtro,listaVisivel:culturas.listaVisivel,historicoParcial:parcial||culturas.parcial,falhas:[...falhas]})
    }
    const blocos=[...new Map([...(ctx.conferidos||[]),...resultado.blocos].map(b=>[b.id,b])).values()]
    const andamento=Array.from(ctx.andamentos?.values()||[])
