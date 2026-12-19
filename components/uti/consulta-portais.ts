@@ -240,7 +240,7 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
  function iniciar(chave:string,setor:string,numero:number,cnes:string,identidade:string,slot:string,hash:string,aberto:boolean){
   let atual=true,pendente=false,esperandoLogin=false,retomarAoVoltar=false,tentativas=0,renovacoes=0
   let retomada:number|undefined,controle:AbortController|undefined
-  let convencional=false,recuperando=false
+  let convencional=false,recuperando=false,aguardandoCookieCultura=false
   const automatico=()=>aberto&&opcao(preferencia(cnes))
   // Duas tentativas rápidas. Depois, aguardar fora da fila entre consultas.
   const intervalos=[2200,6500,30000,60000,120000]
@@ -299,19 +299,24 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
    window.clearTimeout(retomada);retomada=undefined
    consultar(true)
   }
-  async function autorizar(forcar=false,signal?:AbortSignal,validado?:AcessoConsulta){
-   const acesso=validado||await renovarSessao(forcar)
+  async function autorizar(forcar=false,signal?:AbortSignal,validado?:AcessoConsulta,comCulturas=culturas){
+   // Uma credencial já usada não deve ser reenviada. Aguardar fora da fila
+   // e conferir apenas se o navegador já recebeu o acesso atualizado.
+   const acesso=validado||(aguardandoCookieCultura?
+    await comRenovacaoExclusiva(()=>validar(true)).catch(():AcessoConsulta=>({estado:'temporaria'})):
+    await renovarSessao(forcar))
    if(!atual||signal?.aborted)return false
    if(acesso.estado==='temporaria'){falha('Não foi possível conferir a sessão do eClinic agora.',true);return false}
    if(acesso.estado==='expirada'){
     marcarLogin(true)
-    if(['session_expired','session_not_found','refresh_token_not_found','refresh_token_already_used'].includes(acesso.motivo||''))renovacoes=2
+    if(comCulturas&&acesso.motivo==='refresh_token_already_used')aguardandoCookieCultura=true
+    if(!aguardandoCookieCultura&&['session_expired','session_not_found','refresh_token_not_found','refresh_token_already_used'].includes(acesso.motivo||''))renovacoes=2
     if(renovacoes<2){
      const espera=[2000,5000][renovacoes++]
      exibir({itens:[],ocupado:true,aviso:'Renovando a sessão do eClinic…'})
      retomada=window.setTimeout(aposLogin,espera)
     }else{
-     exibir({itens:[],incompleta:true,login:true,aviso:expirada(acesso.motivo)})
+     exibir({itens:[],incompleta:true,login:true,aviso:aguardandoCookieCultura?'O eClinic não confirmou a sessão. Entre novamente para retomar as culturas.':expirada(acesso.motivo)})
      // Aguardar a sessão sem ocupar a fila de exames.
      retomada=window.setTimeout(verificarNovoLogin,15000)
     }
@@ -323,6 +328,7 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
     return false
    }
    autor=acesso.autor
+   aguardandoCookieCultura=false
    renovacoes=0
    marcarLogin(false)
    return true
@@ -355,6 +361,11 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
     // Uma indisponibilidade do GET não impede a validação no próprio POST.
     if(esperandoLogin){
      if(!await autorizar(true,ctrl.signal))return
+    }else if(culturas||compartilhado){
+     // Inclui a leitura conjunta. Nunca iniciar o POST após uma renovação
+     // recusada, nem tentar renovar novamente com a mesma credencial.
+     const acesso=await renovarSessao()
+     if(!await autorizar(false,ctrl.signal,acesso,true))return
     }else if(renovacao||Date.now()>=validaAte){
      const acesso=await renovarSessao()
      if(!atual||ctrl.signal.aborted||controle!==ctrl)return
@@ -425,7 +436,7 @@ export function criarConsulta<T extends {id:string;estado?:string;leitura?:strin
     if(ctrl.signal.aborted||!atual)return
     if(res.status===401){
      validaAte=0
-     if(!await autorizar(true,ctrl.signal)||ctrl.signal.aborted)return
+     if(!await autorizar(true,ctrl.signal,undefined,culturas||!!compartilhado)||ctrl.signal.aborted)return
      const nova=await buscar()
      res=nova.res;r=nova.r
     }

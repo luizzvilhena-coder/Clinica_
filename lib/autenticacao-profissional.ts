@@ -64,9 +64,12 @@ async function validarProfissional(req:NextRequest){
  let usuario=atual?.data.user||null,sessao:Session|null=null
  const caminho=req.nextUrl.pathname
  const consulta=caminho==='/api/auth'&&req.headers.get('x-eclinic-consulta')==='1'
- const verificar=consulta&&req.headers.get('x-eclinic-aguardar')==='1'
- // Acesso vencido também pode ser renovado durante a própria consulta.
- // A renovação em curso é compartilhada pelo cookie, não pelo leito.
+ // O POST longo de culturas pode ser cancelado ao trocar de leito.
+ // Ele só valida o acesso. A renovação fica no GET curto sob o bloqueio
+ // do navegador, para evitar perder ou substituir o cookie em resposta tardia.
+ const culturas=caminho==='/api/lab-diagnogest'&&req.method==='POST'&&
+  (req.nextUrl.searchParams.get('culturas')==='1'||req.nextUrl.searchParams.get('comCulturas')==='1')
+ const verificar=culturas||consulta&&req.headers.get('x-eclinic-aguardar')==='1'
  const antecipar=consulta&&!!usuario&&!!acesso&&pertoDoVencimento(acesso)
  if(renovacao&&!verificar&&(!usuario||antecipar)){
   const {sessao:nova,motivo}=await renovarAcesso(renovacao)
