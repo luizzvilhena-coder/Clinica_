@@ -30,13 +30,14 @@ export async function verificarAgentesOpenai(){
    if(primeira){const items=await api('/'+s.id+'/items?limit=1');if(!items.data?.length&&await limpar(s.id))limpas++}
   }
   console.info('ECLINIC_OPENAI_PROVAS_LIMPAS='+limpas)
-  const s=await api('','POST',{agent:{model:process.env.OPENAI_PORTAIS_MODEL||'gpt-6-astra',multi_agent:{enabled:false},tools:[{type:'computer_use'}]},environment:{type:'openai_hosted',desktop:{enabled:true},network:{access:'disabled'}},spend_control:{limit:5},metadata:{aplicativo:'eclinic-portais-prova',commit},input:'Sem acessar sites externos nem usar contas, observe a aba vazia do navegador hospedado usando a ferramenta computer_use e responda somente NAVEGADOR_PRONTO.'})
+  const s=await api('','POST',{agent:{model:process.env.OPENAI_PORTAIS_MODEL||'gpt-6-astra',multi_agent:{enabled:false},tools:[{type:'computer_use'}]},environment:{type:'openai_hosted',desktop:{enabled:true},network:{access:'restricted',allowed_domains:['dgs.shiftcloud.com.br']}},spend_control:{limit:50},metadata:{aplicativo:'eclinic-portais-prova',commit},input:'Use a ferramenta computer_use para abrir https://dgs.shiftcloud.com.br/shift/lis/diagnogest/elis/s01.iu.web.Login.cls no navegador hospedado. Não preencha dados nem entre em contas. Ao ver a tela de entrada, responda apenas TELA_DE_ENTRADA. Se precisar de autorização para visitar o endereço, solicite-a.'})
   if(!/^[a-zA-Z0-9_-]{1,200}$/.test(s.id))throw Error('FORMATO')
   sessao=s.id
   resultado='navegador_criado'
   for(let i=0;i<40;i++){
    await pausa()
    const atual=await api('/'+sessao)
+   if(atual.status==='requires_action'){resultado+=';navegador_aguarda_autorizacao';break}
    if(atual.status==='failed'||atual.status==='budget_reached'){resultado+=';'+atual.status;break}
    if(atual.status==='idle'){
     const itens=await api('/'+sessao+'/items?limit=100')
