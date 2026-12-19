@@ -53,7 +53,7 @@ async function consultar(req:NextRequest,signal:AbortSignal,emitir?:(item:object
    const ctx:RevisaoPortal={culturas,falhas,anteriores,concluidos:new Set()}
    if(emitir){
     let versao='',verificando=false
-    progresso=setInterval(async()=>{
+    ctx.publicar=async()=>{
      if(verificando||vaga.interrompida())return
      const blocos=culturas?culturas.resultados():ctx.conferidos||[]
      const andamentos=Array.from(ctx.andamentos?.values()||[]).filter(a=>a.situacaoPortal==='pendente')
@@ -67,7 +67,8 @@ async function consultar(req:NextRequest,signal:AbortSignal,emitir?:(item:object
        versao=marca
       }
      }catch{/* A resposta final exige nova conferência. */}finally{verificando=false}
-    },3500)
+    }
+    progresso=setInterval(ctx.publicar,3500)
    }
    const resultado=await lerDiagnogest(page,acesso,p,cnes,passo,ctx).catch(e=>{
     if(e instanceof Error&&['origem','ambiguo','divergente'].includes(e.message))throw e
