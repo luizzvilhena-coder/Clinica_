@@ -3,12 +3,14 @@ import {MEDICAMENTOS,prescricaoAuto,createLeito,type LeitoState} from './uti'
 import {somenteNomeAntibioticoP6,antibioticoNoInicioP6} from './antibioticos-alias-p6'
 import {lerBlocoLabGasoP6,textoResumoLabGasoP6} from './laboratorio-gasometria-p6'
 import {numeroClinicoP6} from './numero-clinico-p6'
+import {espelharTopicosPlanilha} from './planilha-clinica-prescricao'
 
 export const PLANILHA_CLINICA_ID=process.env.ECLINIC_PLANILHA_ID||''
 export const PLANILHA_CLINICA_GID=process.env.ECLINIC_PLANILHA_ABA_ID||''
 export const PLANILHA_CLINICA_URL=`https://docs.google.com/spreadsheets/d/${PLANILHA_CLINICA_ID}/edit#gid=${PLANILHA_CLINICA_GID}`
 export type RegistroPlanilha={id:string;celula:string;grupo:string;rotulo:string;valor:string}
-export type PlanilhaPaciente={fonte:string;hash:string;sincronizadoEm:string;linha:number;leitoOrigem:string;registros:RegistroPlanilha[];atuais:string[];divergencias:string[]}
+export const VERSAO_MAPEAMENTO_PLANILHA=3
+export type PlanilhaPaciente={versaoMapeamento?:number;fonte:string;hash:string;sincronizadoEm:string;linha:number;leitoOrigem:string;registros:RegistroPlanilha[];atuais:string[];divergencias:string[]}
 export type PacienteFonte={linha:number;leito:string;nome:string;nascimento:string;prontuario:string;admissao:string;celulas:string[];registros:RegistroPlanilha[];hash:string}
 export type LeitoPlanilha={setor:string;numero:number;dados:LeitoState;versao:number;saved_at?:number}
 type Dados=LeitoState&Record<string,any>&{planilhaClinicaP6?:PlanilhaPaciente}
@@ -96,7 +98,7 @@ export function localizarPacientePlanilha(p:PacienteFonte,leitos:LeitoPlanilha[]
  return {leito:candidatos.length===1?candidatos[0]:undefined,motivo:candidatos.length>1?'Identificação repetida em mais de um leito.':nomes.length&&!candidatos.length?'Identificação ou internação divergente.':!candidatos.length?'Paciente não localizado entre os leitos atuais.':''}
 }
 export function complementarPacientePlanilha(base:LeitoState,p:PacienteFonte,agora=new Date().toISOString(),novaFicha=false){
- if(base.planilhaClinicaP6?.hash===p.hash)return {dados:base,adicionados:[] as string[],divergencias:base.planilhaClinicaP6.divergencias,alterado:false}
+ if(base.planilhaClinicaP6?.hash===p.hash&&base.planilhaClinicaP6.versaoMapeamento===VERSAO_MAPEAMENTO_PLANILHA)return {dados:base,adicionados:[] as string[],divergencias:base.planilhaClinicaP6.divergencias,alterado:false}
  const next=structuredClone(base) as Dados,c=p.celulas,adicionados:string[]=[],divergencias=new Set<string>()
  const scalar=(key:string,value:string,rotulo=key)=>{
   if(!value)return
@@ -233,6 +235,8 @@ export function complementarPacientePlanilha(base:LeitoState,p:PacienteFonte,ago
    novas.push(ordem);antigas.push(ordem)
   }
   if(novas.length){next.prescManual=[...(next.prescManual||[]).filter(Boolean),...novas,''];adicionados.push('Prescrição')}
+  const espelho=espelharTopicosPlanilha(next,ordens)
+  Object.assign(next,espelho.dados);adicionados.push(...espelho.adicionados);espelho.divergencias.forEach(d=>divergencias.add(d))
   registroDated('prescricaoHistorico',{id:registroId('prescricao',[dataPrescricao,ordens]),data:dataPrescricao,profissional:c[15],itens:ordens,antibioticos:[]},x=>x.data,'Histórico de prescrições')
  }
  if(c[68]&&c.slice(70,80).some(Boolean)){
@@ -245,8 +249,8 @@ export function complementarPacientePlanilha(base:LeitoState,p:PacienteFonte,ago
  const registros=new Map((anterior?.registros||[]).map(r=>[r.id,r]))
  for(const r of p.registros)if(!registros.has(r.id))registros.set(r.id,r)
  const atuais=p.registros.map(r=>r.id),divs=[...divergencias].sort()
- if(anterior?.hash!==p.hash||JSON.stringify(anterior?.divergencias)!==JSON.stringify(divs)){
-  next.planilhaClinicaP6={fonte:PLANILHA_CLINICA_URL,hash:p.hash,sincronizadoEm:agora,linha:p.linha,leitoOrigem:p.leito,registros:[...registros.values()],atuais,divergencias:divs}
+ if(anterior?.versaoMapeamento!==VERSAO_MAPEAMENTO_PLANILHA||anterior?.hash!==p.hash||JSON.stringify(anterior?.divergencias)!==JSON.stringify(divs)){
+  next.planilhaClinicaP6={versaoMapeamento:VERSAO_MAPEAMENTO_PLANILHA,fonte:PLANILHA_CLINICA_URL,hash:p.hash,sincronizadoEm:agora,linha:p.linha,leitoOrigem:p.leito,registros:[...registros.values()],atuais,divergencias:divs}
   adicionados.push('Cópia integral da planilha')
  }
  return {dados:next as LeitoState,adicionados:[...new Set(adicionados)],divergencias:divs,alterado:JSON.stringify(next)!==JSON.stringify(base)}
@@ -257,7 +261,7 @@ export type OperacaoPlanilha =
  | {tipo:'troca';origem:LeitoPlanilha;destino:LeitoPlanilha}
  | {tipo:'gravar';destino:LeitoPlanilha;dados:LeitoState;substituicao:boolean}
 export function planejarSincronizacaoPlanilha(pacientes:PacienteFonte[],atuais:LeitoPlanilha[]){
- const leitos=structuredClone(atuais),operacoes:OperacaoPlanilha[]=[],detalhes:any[]=[]
+ const leitos=structuredClone(atuais.filter(l=>l.setor==='UTI')),operacoes:OperacaoPlanilha[]=[],detalhes:any[]=[]
  const numero=(p:PacienteFonte)=>Number(/^UTI\s*0?(\d{1,2})$/.exec(normalPlanilha(p.leito))?.[1])
  const destinos=pacientes.map(numero)
  if(destinos.some(n=>!Number.isInteger(n)||n<1||n>10)||new Set(destinos).size!==destinos.length)throw Error('Leitos inválidos ou repetidos na planilha. Nenhum leito foi alterado.')
@@ -281,8 +285,6 @@ export function planejarSincronizacaoPlanilha(pacientes:PacienteFonte[],atuais:L
  }
  for(const p of pacientes){
   const alvo=destino(p),mesmo=!!localizarPacientePlanilha(p,[alvo]).leito
-  const externa=!mesmo&&localizarPacientePlanilha(p,leitos.filter(l=>l.setor!=='UTI')).leito
-  if(externa){detalhes.push({nome:p.nome,origem:p.leito,situacao:'nao_vinculado',motivo:'Paciente localizado em outro setor; transferência exige conferência.'});continue}
   const nova=!mesmo,base=nova?createLeito():alvo.dados
   // O sexo não consta na fonte: não inferir o padrão masculino da ficha vazia.
   if(nova)base.sexo='' as LeitoState['sexo']

@@ -25,16 +25,15 @@ export async function sincronizarPlanilhaClinica(aplicar=false,hashEsperado?:str
  const fonte=await buscarFontePlanilha()
  if(hashEsperado&&hashEsperado!==fonte.hash)throw Error('A planilha mudou desde a conferência. Compare novamente antes de importar.')
  const db=cliente()
- const [uti,extras,estado,meta]=await Promise.all([
+ const [uti,estado,meta]=await Promise.all([
   db.from('uti_leitos').select('numero,dados,versao,saved_at'),
-  db.from('p6_setor_leitos').select('setor,numero,dados,versao,saved_at'),
   db.from('uti_painel_estado').select('geracao').eq('id',1).single(),
   db.from('uti_painel_metadados').select('dados').eq('id',1).maybeSingle(),
  ])
- for(const [tabela,r]of [['uti_leitos',uti],['p6_setor_leitos',extras],['uti_painel_estado',estado]] as const){
+ for(const [tabela,r]of [['uti_leitos',uti],['uti_painel_estado',estado]] as const){
   if(r.error)throw Error('Não foi possível conferir '+tabela+': '+(r.error.code||'rede')+' · '+r.error.message)
  }
- const leitos:LeitoPlanilha[]=[...(uti.data||[]).map(r=>({...r,setor:'UTI'})),...(extras.data||[])]
+ const leitos:LeitoPlanilha[]=(uti.data||[]).map(r=>({...r,setor:'UTI'}))
  const geracao=Number(estado.data?.geracao)
  const hospital=meta.data?.dados?.hospital||''
  const plano=planejarSincronizacaoPlanilha(fonte.pacientes,leitos)
@@ -45,6 +44,8 @@ export async function sincronizarPlanilhaClinica(aplicar=false,hashEsperado?:str
 const conteudo=(d:any)=>Object.fromEntries(Object.entries(d||{}).filter(([k])=>k!=='_edicaoCondutasP6'&&k!=='_historicoCondutasP6'))
 
 export async function executarPlanoPlanilha(db:any,plano:{operacoes:OperacaoPlanilha[];detalhes:any[]},geracao:number,hospital:string){
+ // Validate the whole plan before the first archive or write.
+ if(plano.operacoes.some(op=>op.destino.setor!=='UTI'||op.tipo==='troca'&&op.origem.setor!=='UTI'))throw Error('A sincronização é exclusiva da UTI principal.')
  let gravados=0,substituidos=0,transferidos=0
  const hoje=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Belem'})
  for(const op of plano.operacoes){
