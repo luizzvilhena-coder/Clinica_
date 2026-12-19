@@ -19,7 +19,7 @@ function classificar(titulo:string,material:string,corpo:string){
  if(/\bHEMO[ -]?CULTURAS?\b/.test(t))return 'Hemocultura'
  if(/\bURO[ -]?CULTURAS?\b/.test(t))return 'Urocultura'
  if(/\bHEMO\b/.test(t)&&!/\bCULTURAS?\b/.test(t)){
-  if(/\b(?:ANTIBIOGRAMA|HEMOCULTURA|FRASCO (?:AEROBIO|ANAEROBIO)|MICRO[ -]?ORGANISMO|CRESCIMENTO MICROBIANO)\b/.test(corpo)||/\bAMOSTRA\b/.test(t))return 'Hemocultura'
+  if(/\b(?:ANTIBIOGRAMA|HEMOCULTURA|FRASCO (?:AEROBIO|ANAEROBIO)|MICRO(?:[ -]?O)?RGANISMO|CRESCIMENTO MICROBIANO)\b/.test(corpo)||/\bAMOSTRA\b/.test(t))return 'Hemocultura'
   return /^HEMO(?:\s+\d+)?$/.test(t)?'HEMO · conferir exame':''
  }
  if(!/\b(?:CULT|CULTURAS?|COPROCULTURAS?)\b/.test(t))return /ANTIBIOGRAMA|\b(?:TSA|ATB)\b/.test(t)?'Antibiograma separado':''
@@ -92,7 +92,7 @@ export class BuscaCulturas {
    for(const l of linhas.slice(1)){
     const n=normalizar(l)
     if(/^(?:LIBERACAO|COLETA|MATERIAL|METODO|ASSINATURA|RESPONSAVEL|NOTA\b|OBSERVA|REFERENCIA|VALORES DE REFERENCIA)/.test(n)){tabela=false;continue}
-    if(/^(?:RESULTADO|MICRO[ -]?ORGANISMO|GERME|AGENTE|PATOGENO|BACTERIA|ISOLADO|IDENTIFICACAO DO MICRORGANISMO|CONTAGEM|CRESCIMENTO|NAO HOUVE CRESCIMENTO|SEM CRESCIMENTO|NEGATIV[AO]|POSITIV[AO])\b/.test(n)){
+    if(/^(?:RESULTADO|MICRO(?:[ -]?O)?RGANISMO|GERME|AGENTE|PATOGENO|BACTERIA|ISOLADO|IDENTIFICACAO DO MICRO(?:[ -]?O)?RGANISMO|CONTAGEM|CRESCIMENTO|NAO HOUVE CRESCIMENTO|SEM CRESCIMENTO|NEGATIV[AO]|POSITIV[AO])\b/.test(n)){
      tabela=false
      resultado.push(l.replace(/^resultado[.:\s|–-]+/i,''))
      continue

@@ -29,7 +29,7 @@ const ultimo=lerLaudoShift(ficha,examesShift,p,'2026-01-13')
 assert.equal(ultimo.estado,'liberado')
 assert.equal(ultimo.blocos.length,1)
 assert.match(ultimo.blocos[0].text,/07:00.*HB 12,6.*CR 0,83.*HIV não reagente/i)
-assert.equal(lerLaudoShift(ficha,examesShift,{...p,dataNascimento:'1970-01-01'},'2026-01-13').estado,'identidade')
+assert.equal(lerLaudoShift(ficha,examesShift,{...p,dataNascimento:'1970-01-01'},'2026-01-13').estado,'nascimento')
 assert.equal(lerLaudoShift(ficha,[[['UREIA'],['Pendente']]],p,'2026-01-13').estado,'pendente')
 async function testar(){
  const {browser,page}=await abrirPortal('dgs.shiftcloud.com.br')

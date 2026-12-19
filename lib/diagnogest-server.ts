@@ -227,7 +227,8 @@ async function pedidosDaFicha(tela:Frame,p:PacientePortal,hoje:string,culturas=f
   const direto=Array.from(el.querySelectorAll<HTMLElement>('button,a,[role=button],input,[title],[aria-label]')).some(b=>b.getClientRects().length&&(
    /^(?:visualizar|ver|abrir|consultar)\s+(?:os?\s+)?(?:resultados?|laudos?)\s*$/i.test(b.innerText?.trim()||'')||
    [b.title,b.getAttribute('aria-label'),b.getAttribute('value')].some(t=>/^visualizar (?:resultado|laudo)/i.test(t||''))))
-  return {i,titulos,campos,dicas,coluna,direto,laudo:!!el.closest('.scrollHzProcedimento'),aninhada:!!el.querySelector('tr td,[role=row] [role=gridcell]'),texto:(el as HTMLElement).innerText.trim()}
+  // Sem :scope o próprio tr satisfaz "tr td", descartando toda linha comum.
+  return {i,titulos,campos,dicas,coluna,direto,laudo:!!el.closest('.scrollHzProcedimento'),aninhada:!!el.querySelector(':scope tr td,:scope [role=row] [role=gridcell]'),texto:(el as HTMLElement).innerText.trim()}
  }))
  const opcoes=[]
  const ocorrencias=new Map<string,number>()
@@ -602,22 +603,7 @@ async function lerHistorico(tela:Frame,p:PacientePortal,hoje:string,etapa:EtapaP
  if(!blocos.length)return {...(inicial||{blocos:[],estado:'conferir'}),historicoParcial,voltarFicha}
  return {blocos,estado:'liberado',pendentes,incompletos,historicoParcial,voltarFicha}
 }
-export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePortal,cnes:UnidadeImagem,etapa:EtapaPortal=()=>{},ctx:RevisaoPortal={falhas:new Set()}){
- ctx.cnes=cnes
- etapa('site')
- await page.goto(urlDiagnogest,{waitUntil:'domcontentloaded',timeout:18000})
- etapa('entrada')
- await page.waitForLoadState('networkidle',{timeout:2200}).catch(()=>{})
- const usuario=page.locator('input[id=control_42]:visible')
- await usuario.waitFor({timeout:15000})
- if(new URL(page.url()).origin!==origem)throw Error('origem')
- etapa('usuario')
- await preencherEntrada(usuario,acesso.usuario)
- etapa('preenchimento')
- await preencherEntrada(page.locator('input[id=control_45][type=password]:visible'),acesso.senha,'senha')
- etapa('entrar')
- await page.getByRole('button',{name:'Entrar',exact:true}).click()
- etapa('autenticacao')
+async function abrirFichaPaciente(page:Page,p:PacientePortal,cnes:UnidadeImagem,etapa:EtapaPortal,ctx:RevisaoPortal){
  const pesquisa=(f:Frame)=>f.locator('input[id=input_97]:visible,input[placeholder="Nome do paciente" i]:visible,input[aria-label="Nome do paciente" i]:visible')
  const aba=(f:Frame)=>f.locator('[id=a_41]:visible').or(
   f.locator('a:visible,button:visible,[role=tab]:visible').filter({hasText:/^\s*Pacientes?\s*$/i})
@@ -672,23 +658,61 @@ export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePort
  }
  etapa('cadastro')
  await exatos[0].click()
+ return {tela}
+}
+export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePortal,cnes:UnidadeImagem,etapa:EtapaPortal=()=>{},ctx:RevisaoPortal={falhas:new Set()}){
+ ctx.cnes=cnes
+ etapa('site')
+ await page.goto(urlDiagnogest,{waitUntil:'domcontentloaded',timeout:18000})
+ etapa('entrada')
+ await page.waitForLoadState('networkidle',{timeout:2200}).catch(()=>{})
+ const usuario=page.locator('input[id=control_42]:visible')
+ await usuario.waitFor({timeout:15000})
+ if(new URL(page.url()).origin!==origem)throw Error('origem')
+ etapa('usuario')
+ await preencherEntrada(usuario,acesso.usuario)
+ etapa('preenchimento')
+ await preencherEntrada(page.locator('input[id=control_45][type=password]:visible'),acesso.senha,'senha')
+ etapa('entrar')
+ await page.getByRole('button',{name:'Entrar',exact:true}).click()
+ etapa('autenticacao')
+ const cadastro=await abrirFichaPaciente(page,p,cnes,etapa,ctx)
+ if(!cadastro.tela)return cadastro
+ let tela=cadastro.tela
  const hoje=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Belem'})
- const ultimo=tela.locator('[id=control_54]:visible').filter({hasText:/^[ÚU]ltimo resultado$/i}).or(tela.getByRole('button',{name:/^[ÚU]ltimo resultado$/i})).first()
- const ver=verResultado(tela)
- const pendente=tela.getByText(/^(não pront[oa]|aguardando resultado|resultado pendente|em processamento|pendente|aguardando liberação|sem resultado|resultado ainda não disponível|nenhum resultado liberado)$/i)
- const pedido=tela.getByText(/^(?:pedido|atendimento|amostra)\s*[:#-]?\s*\d{3,}/i)
- const historico=botaoHistorico(tela)
- const exibir=exibirFiltros(tela)
- await ultimo.or(ver).or(pendente).or(historico).or(exibir).first().waitFor({timeout:7000}).catch(()=>{})
+ const controles=(f:Frame)=>{
+  const ultimo=f.locator('[id=control_54]:visible').filter({hasText:/^[ÚU]ltimo resultado$/i}).or(f.getByRole('button',{name:/^[ÚU]ltimo resultado$/i})).first()
+  const ver=verResultado(f)
+  const pendente=f.getByText(/^(não pront[oa]|aguardando resultado|resultado pendente|em processamento|pendente|aguardando liberação|sem resultado|resultado ainda não disponível|nenhum resultado liberado)$/i)
+  const historico=botaoHistorico(f)
+  const pronto=ultimo.or(ver).or(pendente).or(historico).or(exibirFiltros(f)).first()
+  return {ultimo,ver,pendente,historico,pronto}
+ }
+ await controles(tela).pronto.waitFor({timeout:7000}).catch(()=>{})
  const limite=Date.now()+(ctx.culturas?43000:ctx.naFicha?51000:38000)
  const encontrados:ColetaPortal[]=[]
  let parcial=false
- const datas=tela.locator('tr:visible,[role=row]:visible').filter({hasText:/\d\d[./-]\d\d[./-]\d{2}/})
  if(ctx.culturas)return lerCulturasDaFicha(tela,p,etapa,limite,ctx,ctx.culturas)
  if(ctx.naFicha&&!await ctx.naFicha(tela)){
-  ctx.falhas.add('lista')
-  return {blocos:[],estado:'conferir',historicoParcial:true}
+  // Se o portal recriar a tela ao fechar a cultura, reabrir a ficha
+  // na sessão existente e conferir de novo unidade, nome e nascimento.
+  const retorno=await abrirFichaPaciente(page,p,cnes,etapa,ctx)
+  if(!retorno.tela){
+   if(retorno.estado!=='sem-exames')return retorno
+   ctx.falhas.add('lista')
+   return {blocos:[],estado:'conferir',historicoParcial:true}
+  }
+  tela=retorno.tela
+  await controles(tela).pronto.waitFor({timeout:5000}).catch(()=>{})
+  const campo=await caixaProcedimento(tela)
+  if(campo&&normalizar(await campo.inputValue({timeout:1200}))==='CULT'&&!await limparFiltroCulturas({filtroAtivo:tela,falhas:new Set()})){
+   ctx.falhas.add('lista')
+   return {blocos:[],estado:'conferir',historicoParcial:true}
+  }
  }
+ const {ultimo,ver,pendente,historico}=controles(tela)
+ const pedido=tela.getByText(/^(?:pedido|atendimento|amostra)\s*[:#-]?\s*\d{3,}/i)
+ const datas=tela.locator('tr:visible,[role=row]:visible').filter({hasText:/\d\d[./-]\d\d[./-]\d{2}/})
  let pedidosPendentes=0
  // O atalho já fornece a última coleta. Entregá-la antes de percorrer
  // a ficha, mesmo se a navegação dos pedidos anteriores ficar indisponível.
