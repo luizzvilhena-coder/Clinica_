@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto'
 import {MEDICAMENTOS,prescricaoAuto,type LeitoState} from './uti'
 import {somenteNomeAntibioticoP6,antibioticoNoInicioP6} from './antibioticos-alias-p6'
 import {lerBlocoLabGasoP6,textoResumoLabGasoP6} from './laboratorio-gasometria-p6'
+import {numeroClinicoP6} from './numero-clinico-p6'
 
 export const PLANILHA_CLINICA_ID=process.env.ECLINIC_PLANILHA_ID||''
 export const PLANILHA_CLINICA_GID=process.env.ECLINIC_PLANILHA_ABA_ID||''
@@ -15,6 +16,11 @@ export const normalPlanilha=(v:unknown)=>String(v??'').normalize('NFD').replace(
 const digest=(v:unknown)=>createHash('sha256').update(JSON.stringify(v)).digest('hex')
 const pront=(s:unknown)=>normalPlanilha(s).replace(/[.\s/-]/g,'')
 const igual=(a:unknown,b:unknown)=>normalPlanilha(a)===normalPlanilha(b)
+function mesmoResultado(a:unknown,b:unknown){
+ if(igual(a,b))return true
+ const pa=/^([<>≤≥]?)([+-]?\d+(?:[.,]\d+)*)(%?)$/.exec(String(a).trim()),pb=/^([<>≤≥]?)([+-]?\d+(?:[.,]\d+)*)(%?)$/.exec(String(b).trim())
+ return !!(pa&&pb&&pa[1]===pb[1]&&pa[3]===pb[3]&&Number.isFinite(numeroClinicoP6(pa[2]))&&numeroClinicoP6(pa[2])===numeroClinicoP6(pb[2]))
+}
 const vazio=(v:unknown)=>v===undefined||v===null||typeof v==='string'&&!v.trim()
 const coluna=(n:number)=>{let s='';for(n++;n;n=Math.floor((n-1)/26))s=String.fromCharCode(65+(n-1)%26)+s;return s}
 export function dataPlanilha(v:string,clinica=false){
@@ -65,7 +71,9 @@ export function lerFontePlanilha(grade:string[][]):PacienteFonte[]{
  const h=grade[8]||[],compacto=(s:string)=>normalPlanilha(s).replace(/\s/g,'')
  if(compacto(h[3])!=='DN'||compacto(h[7])!=='PEP'||compacto(h[117])!=='TEXTO'||!normalPlanilha(h[129]).includes('DATA'))throw Error('As colunas da planilha mudaram. Sincronização pausada para conferir o mapeamento.')
  const pacientes:PacienteFonte[]=[]
- for(let r=9;r<Math.min(grade.length,200);r++){
+ // A fórmula C9 do modelo conta exatamente C10:C22. As linhas 100 em
+ // diante contêm fichas auxiliares e não integram o painel ativo.
+ for(let r=9;r<Math.min(grade.length,22);r++){
   const c=Array.from({length:265},(_,i)=>String(grade[r]?.[i]??'').trim())
   if(!c[2]||!dataPlanilha(c[3])||!/\bUTI\b/.test(normalPlanilha(c[1])))continue
   if(/ALTA|OBITO|EVASAO|TRANSF EXTERNA/.test(normalPlanilha(c[0])))continue
@@ -93,7 +101,7 @@ export function complementarPacientePlanilha(base:LeitoState,p:PacienteFonte,ago
  const scalar=(key:string,value:string,rotulo=key)=>{
   if(!value)return
   if(vazio(next[key])){next[key]=value;adicionados.push(rotulo)}
-  else if(!igual(next[key],value))divergencias.add(rotulo)
+  else if(!(key==='prontuario'||key==='cid'?pront(next[key])===pront(value):/^(?:dataNascimento|admissaoHospital)$/.test(key)?dataPlanilha(String(next[key]))===value:igual(next[key],value)))divergencias.add(rotulo)
  }
  const lista=(key:string,itens:any[],chave:(v:any)=>string,rotulo=key)=>{
   if(!itens.length)return
@@ -110,7 +118,8 @@ export function complementarPacientePlanilha(base:LeitoState,p:PacienteFonte,ago
   if(igualId){const semId=(x:any)=>{const v={...x};delete v.id;return v};if(JSON.stringify(semId(igualId))!==JSON.stringify(semId(item))&&!Object.values(igualId).some(v=>typeof v==='string'&&textual(v)===textual(item.texto||item.laudo||item.conduta||'')))divergencias.add(rotulo);return}
   lista(key,[item],identificar,rotulo)
  }
- for(const [key,value]of Object.entries({nomeCompleto:p.nome,dataNascimento:p.nascimento,prontuario:p.prontuario,nomeMae:c[11],cartaoSus:c[8],admissaoHospital:p.admissao,diag:c[9],cid:c[10],antecedentes:c[88],alergias:c[89],hdaP6:c[109]}))scalar(key,value)
+ for(const [key,value]of Object.entries({nomeCompleto:p.nome,dataNascimento:p.nascimento,prontuario:p.prontuario,nomeMae:c[11],cartaoSus:/^\d{15}$/.test(c[8])?c[8]:'',admissaoHospital:p.admissao,diag:c[9],cid:c[10],antecedentes:c[88],alergias:c[89],hdaP6:c[109]}))scalar(key,value)
+ if(c[8]&&!/^\d{15}$/.test(c[8]))divergencias.add('CNS incompleto na planilha')
  if(c[5]&&!p.admissao)divergencias.add('Data de admissão inválida na planilha')
  const diagnosticos=c.slice(82,88).filter(v=>v&&!igual(v,c[9]))
  if(diagnosticos.length)scalar('diagSecundaria',diagnosticos.join('\n'),'Diagnósticos secundários')
@@ -138,9 +147,15 @@ export function complementarPacientePlanilha(base:LeitoState,p:PacienteFonte,ago
   if(atuais.length>1){divergencias.add('Coletas múltiplas em '+date);continue}
   const values:Record<string,unknown>={},valoresExistentes=atuais.flatMap((x:any)=>[x,...(x.partesColeta||[])]).map((x:any)=>x.values||{})
   for(const [k,v]of Object.entries(bloco.values||{})){
+   if(k==='outrosExames'&&Array.isArray(v)){
+    const anteriores=valoresExistentes.flatMap((x:any)=>x.outrosExames||[])
+    const novos=v.filter(e=>{const iguais=anteriores.filter((x:any)=>igual(x.nome,e.nome));if(iguais.length&&!iguais.some((x:any)=>mesmoResultado(x.valor,e.valor)))divergencias.add('Laboratório '+date+' · '+e.nome);return !iguais.length})
+    if(novos.length)values[k]=novos
+    continue
+   }
    const old=valoresExistentes.map((x:any)=>x[k]).filter((v:any)=>!vazio(v))
    if(!old.length)values[k]=v
-   else if(!old.some((x:any)=>JSON.stringify(x)===JSON.stringify(v)))divergencias.add('Laboratório '+date+' · '+k)
+   else if(!old.some((x:any)=>mesmoResultado(x,v)))divergencias.add('Laboratório '+date+' · '+k)
   }
   if(Object.keys(values).length){lista('labHistory',[{id:origemPlanilha,origemPlanilha,date,text:textoResumoLabGasoP6({date,values:values as any},true),values}],x=>x.id,'Laboratório')}
   for(const gas of bloco.gasometrias||[]){
@@ -174,6 +189,12 @@ export function complementarPacientePlanilha(base:LeitoState,p:PacienteFonte,ago
   if(/retirad|removid|encerrad|stop|suspens/i.test(texto)){divergencias.add('Dispositivo com retirada para conferir: '+coluna(i));continue}
   const dispositivos=next.p6Integracoes?.dispositivos||[]
   const nome=texto.replace(/\s*\(?\d{1,2}\/\d{1,2}(?:\/\d{2,4})?.*$/,'').trim()||texto
+  const conhecido=/^CVC\b/i.test(nome)?['cvcSim','cvcData']:/^SVD\b/i.test(nome)?['svdSim','svdData']:/^SNG\b/i.test(nome)?['sngSim','sngData']:/^SNE\b/i.test(nome)?['sneSim','sneData']:null
+  if(conhecido&&typeof next[conhecido[0]]==='boolean'){
+   if(next[conhecido[0]]&&datas[0])scalar(conhecido[1],datas[0],'Data de '+nome)
+   if(!next[conhecido[0]])divergencias.add('Dispositivo · '+nome)
+   continue
+  }
   if(dispositivos.some((x:any)=>igual(x.nome,nome))){continue}
   next.p6Integracoes={...next.p6Integracoes,dispositivos:[...dispositivos,{id:registroId('dispositivo',texto),nome,data:datas[0]||'',local:'',debito:'',aspecto:'',revisao:'',justificativa:'Importado da planilha: '+texto}]}
   adicionados.push('Dispositivos')

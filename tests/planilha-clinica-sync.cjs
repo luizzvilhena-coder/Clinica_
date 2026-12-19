@@ -8,6 +8,7 @@ function fonte(extra={}){
 }
 assert.deepEqual(lerCsvPlanilha('a,"texto, com vírgula","linha 1\nlinha ""2"""\r\nb,,c'),[['a','texto, com vírgula','linha 1\nlinha "2"'],['b','','c']]);
 assert.throws(()=>lerCsvPlanilha('a,"texto incompleto'));
+const auxiliares=fonte().grade;auxiliares[100]=[...auxiliares[11]];assert.equal(lerFontePlanilha(auxiliares).length,1,'Fichas auxiliares fora do painel não entram na sincronização');
 assert.equal(dataPlanilha('30/12/1899',true),'');assert.equal(dataPlanilha('31/02/2026',true),'');
 const {p}=fonte(),base={...createLeito(),nomeCompleto:'Paciente Ficticio',dataNascimento:'1970-01-01',prontuario:'123456',admissaoHospital:'2026-12-01'};
 const leito=(n,d=base)=>({setor:'UTI',numero:n,dados:d,versao:1});
