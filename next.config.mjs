@@ -27,6 +27,10 @@ async function prepararLeitores(){
 }
 
 export default async function config(phase){
+  if(phase==='phase-production-build'&&process.env.VERCEL&&process.env.VERCEL_GIT_COMMIT_MESSAGE?.includes('[verificar-agentes]')){
+    const {verificarAgentesOpenai}=await import('./scripts/verificar-agentes-openai.mjs')
+    await verificarAgentesOpenai()
+  }
   if(phase==='phase-production-build'||phase==='phase-development-server')await prepararLeitores()
   const arquivos=['./portal-runtime/node_modules/playwright-core/**/*','./portal-runtime/node_modules/navegador/**/*']
   return {
