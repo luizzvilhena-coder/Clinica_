@@ -344,6 +344,12 @@ export type LeitoState = {
   sngSim: boolean
   sngAspecto?: string
   svdAspecto?: string
+  sngDebitoHoras?: string
+  sneSim?: boolean
+  sneDebito?: string
+  sneDebitoHoras?: string
+  sneImplante?: string
+  sneAspecto?: string
   sngDebito: string
   sngImplante: string
   sngTroca: string

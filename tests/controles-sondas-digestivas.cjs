@@ -1,0 +1,31 @@
+const assert=require('node:assert/strict'),React=require('react'),{renderToStaticMarkup}=require('react-dom/server');
+const load=require('./helpers/carregar-ts.cjs')(),{createLeito}=load('lib/uti');
+const {dispositivoComDebitoP6,dispositivosDebitoControlesP6:listar,atualizarDebitoDispositivoP6:alterar,atualizarPeriodoControlesP6:periodo}=load('lib/controles-dispositivos-p6');
+const {Controles}=load('components/uti/sections/controles');
+const {SinaisVitaisResumo}=load('components/uti/sinais-vitais-resumo');
+const {evolutionText}=load('components/uti/evolucao-plantao');
+const dispositivo=(id,nome,debito='',debitoHoras='',retirado='')=>({id,nome,debito,debitoHoras,retirado,data:'2026-12-20',local:'',aspecto:'',revisao:'',justificativa:''});
+for(const nome of ['SNG','SNE','Sonda nasogástrica','Sonda nasoenteral','Sonda naso-entérica'])assert(dispositivoComDebitoP6(nome),nome);
+for(const nome of ['SVD','Sonda vesical de demora','CVC','TQT','Traqueostomia'])assert(!dispositivoComDebitoP6(nome),nome);
+let s={...createLeito(),p6Integracoes:{controlesHoras:'24',dispositivos:[dispositivo('ng','SNG','150','12'),dispositivo('ne','SNE','0','6'),dispositivo('ret','SNE','900','24','2026-12-20'),dispositivo('u','SVD','800','24')]}};
+assert.deepEqual(listar(s).map(d=>d.id),['ng','ne']);
+s=alterar(s,'ne',{debito:'75',debitoHoras:'3'});assert.equal(listar(s)[1].debito,'75');assert.equal(listar(s)[0].debito,'150');assert.equal(s.p6Integracoes.dispositivos[2].debito,'900');assert.equal(alterar(s,'ret',{debito:'100'}),s);
+s=JSON.parse(JSON.stringify(s));assert.equal(listar(s)[1].debitoHoras,'3','O período acompanha a gravação da mesma sonda');
+const props=(s,setor)=>({s,setor,numero:1,hoje:'2026-12-20',update:()=>{},set:()=>{},hospital:'Teste',profissional:'Teste',turno:'Diurno'});
+const html=(C,p)=>renderToStaticMarkup(React.createElement(C,p));
+const privado='UTI privada:11111111-1111-4111-8111-111111111111:22222222-2222-4222-8222-222222222222:UTI%20CTQ';
+for(const setor of ['UTI',privado]){
+ const controles=html(Controles,props(s,setor));for(const nome of ['SNG','SNE']){assert(controles.includes(nome+' — débito (mL)'));assert(controles.includes(nome+' — intervalo (h)'))}assert(!controles.includes('900 mL'));
+ const resumo=html(SinaisVitaisResumo,{s,setor});assert(resumo.includes('150 mL em 12 h'));assert(resumo.includes('75 mL em 3 h'));assert(!resumo.includes('900 mL'));
+}
+let antigo={...createLeito(),sngSim:true,sngDebito:'350',sngDebitoHoras:'12',sneSim:true,sneDebito:'0',sneDebitoHoras:'6'};
+assert.deepEqual(listar(antigo).map(d=>d.nome),['SNG','SNE']);
+const [ng,ne]=listar(antigo);antigo=alterar(antigo,ng.id,{debito:'400',debitoHoras:'24'});antigo=alterar(antigo,ne.id,{debito:'50',debitoHoras:'12'});
+assert.equal(antigo.sngDebito,'400');assert.equal(antigo.sneDebito,'50');assert.equal(antigo.sngDebitoHoras,'24');assert.equal(antigo.sneDebitoHoras,'12');
+const controlesAntigos=html(Controles,props(JSON.parse(JSON.stringify(antigo)),privado));assert(controlesAntigos.includes('400 mL em 24 h'));assert(controlesAntigos.includes('50 mL em 12 h'));
+const global=periodo(antigo,'6');assert.equal(global.sngDebitoHoras,'6');assert.equal(global.sneDebitoHoras,'6');assert.equal(global.sngDebito,'400');assert.equal(global.sneDebito,'50');assert.equal(periodo(global),global,'Inicialização idempotente');
+const migrado={...antigo,p6Integracoes:{dispositivos:[dispositivo('n','Sonda nasogástrica','100','6'),dispositivo('e','Sonda nasoenteral','','','2026-12-20')]}};
+assert.deepEqual(listar(migrado).map(d=>d.id),['n'],'Cadastro real prevalece; a sonda retirada não volta pelo legado');assert.equal(alterar(migrado,ne.id,{debito:'999'}),migrado);assert.equal(alterar({...antigo,sngSim:false},ng.id,{debito:'999'}).sngDebito,'400');
+const zerado=alterar(s,'ne',{debito:'0'});assert(html(SinaisVitaisResumo,{s:zerado}).includes('0 mL em 3 h'),'Zero é diferente de débito não informado');
+assert(!/SNG|SNE|350 ML|400 ML/.test(evolutionText(antigo,'2026-12-20','UTI')),'A alteração dos controles preserva o formato já definido para a evolução');
+console.log('OK: SNG e SNE nos controles e resumo; fichas antigas, volume/período isolados, zero, retirada, gravação e ausência de duplicações.');

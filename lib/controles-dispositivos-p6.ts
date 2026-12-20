@@ -16,7 +16,7 @@ export function medidaControleP6(valor: string | undefined, minimo = 0) {
 
 export function dispositivoComDebitoP6(nome: string) {
   const n = normalizar(nome)
-  return /dren|penrose|portovac|jackson|blake|pigtail|\bdve\b|ostomia|\bsng\b|nasogastrica|orogastrica|sonda retal|pressao negativa/i.test(n)
+  return /dren|penrose|portovac|jackson|blake|pigtail|\bdve\b|ostomia|\bsn[ge]\b|naso[ -]?(?:gastrica|enteral|enterica)|orogastrica|sonda retal|pressao negativa/i.test(n)
     && !/traqueostomia|sonda vesical|\bsvd\b/.test(n)
 }
 
@@ -29,9 +29,29 @@ export function rotuloDispositivoControleP6(nome: string, local = '') {
   return tipo + (lado ? ' '+lado : local.trim() ? ' — '+local.trim() : '')
 }
 
+const legadosDebitoP6=[
+ {id:'controle-legado-sng',nome:'SNG',ativo:'sngSim',volume:'sngDebito',horas:'sngDebitoHoras',data:'sngImplante',aspecto:'sngAspecto'},
+ {id:'controle-legado-sne',nome:'SNE',ativo:'sneSim',volume:'sneDebito',horas:'sneDebitoHoras',data:'sneImplante',aspecto:'sneAspecto'},
+] as const
+const mesmaSonda=(nome:string,tipo:'SNG'|'SNE')=>tipo==='SNG'?/\bsng\b|naso[ -]?gastrica/.test(chaveNome(nome)):/\bsne\b|naso[ -]?(?:enteral|enterica)/.test(chaveNome(nome))
+/** Os controles incluem sondas cadastradas e fichas antigas, sem recriar uma
+ * sonda que já foi retirada nem duplicar uma que foi trazida para os registros. */
+export function dispositivosDebitoControlesP6(s:LeitoState):DispositivoP6[]{
+ const registrados=s.p6Integracoes?.dispositivos||[]
+ const ativos=registrados.filter(d=>!d.retirado&&dispositivoComDebitoP6(d.nome))
+ const legados=legadosDebitoP6.flatMap(l=>s[l.ativo]&&!registrados.some(d=>mesmaSonda(d.nome,l.nome))?[{
+  id:l.id,nome:l.nome,data:s[l.data]||'',local:'',debito:s[l.volume]||'',debitoHoras:s[l.horas]||'',aspecto:s[l.aspecto]||'',revisao:'',justificativa:''
+ }]:[])
+ return [...ativos,...legados]
+}
+
 export function atualizarDebitoDispositivoP6(s: LeitoState, id: string, afericao: Partial<AfericaoDispositivo>): LeitoState {
   const dispositivos = s.p6Integracoes?.dispositivos
-  if (!dispositivos?.some(d=>d.id===id && !d.retirado)) return s
+  if (!dispositivos?.some(d=>d.id===id && !d.retirado)) {
+    const legado=legadosDebitoP6.find(l=>l.id===id)
+    if(!legado||!dispositivosDebitoControlesP6(s).some(d=>d.id===id))return s
+    return {...s,...(afericao.debito!==undefined?{[legado.volume]:afericao.debito}:{}),...(afericao.debitoHoras!==undefined?{[legado.horas]:afericao.debitoHoras}:{})}
+  }
   return {...s,p6Integracoes:{...s.p6Integracoes,dispositivos:dispositivos.map(d=>d.id===id && !d.retirado?{...d,...afericao}:d)}}
 }
 
@@ -45,8 +65,12 @@ export function atualizarPeriodoControlesP6(s: LeitoState, periodo?: string): Le
   })
   const diureseHoras=periodo||x.diureseHoras||horas
   const alterouDispositivos=dispositivos?.some((d,i)=>d!==x.dispositivos?.[i])
-  if(x.controlesHoras===horas&&x.diureseHoras===diureseHoras&&!alterouDispositivos)return s
-  return {...s,p6Integracoes:{...x,controlesHoras:horas,diureseHoras,dispositivos}}
+  const legado:Partial<LeitoState>={}
+  const visiveis=dispositivosDebitoControlesP6(s)
+  for(const l of legadosDebitoP6)if(visiveis.some(d=>d.id===l.id)&&(periodo||!s[l.horas]))legado[l.horas]=horas
+  const alterouLegado=legadosDebitoP6.some(l=>legado[l.horas]!==undefined&&legado[l.horas]!==s[l.horas])
+  if(x.controlesHoras===horas&&x.diureseHoras===diureseHoras&&!alterouDispositivos&&!alterouLegado)return s
+  return {...s,...legado,p6Integracoes:{...x,controlesHoras:horas,diureseHoras,dispositivos}}
 }
 
 export function infusoesDvaControleP6(s: LeitoState) {

@@ -2,7 +2,7 @@ import {rotuloPressaoArterialP6} from '@/lib/classificacao-vitais-p6'
 import {setorEhUtiP6} from '@/lib/setores-p6'
 import type {LeitoState} from '@/lib/uti'
 import {previaGlicemiaAtualP6,resumoIntegradoGlicemiaP6} from '@/lib/revisao-glicemia-p6'
-import {dispositivoComDebitoP6,medidaControleP6,rotuloDispositivoControleP6} from '@/lib/controles-dispositivos-p6'
+import {dispositivosDebitoControlesP6,medidaControleP6,rotuloDispositivoControleP6} from '@/lib/controles-dispositivos-p6'
 const texto=(v:unknown)=>String(v??'').trim()
 const data=(v:unknown)=>texto(v).replace(/^(\d{4})-(\d{2})-(\d{2})$/,'$3/$2/$1')
 export function resumoUtiP6(setor:string){
@@ -28,7 +28,7 @@ export function SinaisVitaisResumo({s,pediatria=false,setor='UTI'}:{s:LeitoState
  const bh=texto(s.balanco),bhNumero=Number(bh.replace(',','.'))
  const hd=s.hdSim?[(texto(s.hdTxt)?s.hdTxt+(numero(s.hdTxt)?' mL':''):'Em hemodiálise'),data(s.p6Integracoes?.hdData)].filter(Boolean).join(' · '):s.confirmacoes?.hd?'Não':''
  const evac=s.evac==='sim'?['Sim',texto(s.evacAspecto)].filter(Boolean).join(', '):s.evac==='nao'?'Não'+(s.evacUltima?' / última '+data(s.evacUltima):''):''
- const dispositivos=(s.p6Integracoes?.dispositivos||[]).filter(d=>!d.retirado&&dispositivoComDebitoP6(d.nome))
+ const dispositivos=dispositivosDebitoControlesP6(s)
  return <dl className="p6-sinais-resumo grid grid-cols-2 gap-x-3" data-setor={setor} data-p6-sinais-uti={uti||undefined} aria-label="Sinais vitais resumidos">
  {linhas.map(l=><div className="p6-sinal-resumo col-span-2" key={l.id} data-sinal={l.id}>
   <dt>{l.nome}</dt>

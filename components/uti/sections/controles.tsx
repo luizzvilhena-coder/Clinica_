@@ -3,7 +3,7 @@
 import {SeletorCartoesP6} from '../faixa-cartoes-p6'
 import {FuncoesEliminacoesP6} from '../funcoes-eliminacoes-p6'
 import {alterarEliminacoesP6,linhasEliminacoesP6} from '@/lib/funcoes-eliminacoes-p6'
-import {atualizarDebitoDispositivoP6, atualizarPeriodoControlesP6, dispositivoComDebitoP6, medidaControleP6, rotuloDispositivoControleP6} from '@/lib/controles-dispositivos-p6'
+import {atualizarDebitoDispositivoP6, atualizarPeriodoControlesP6, dispositivosDebitoControlesP6, medidaControleP6, rotuloDispositivoControleP6} from '@/lib/controles-dispositivos-p6'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 import {opcoesFrequenciaCardiacaP6,opcoesPressaoArterialP6,rotuloPressaoArterialP6} from '@/lib/classificacao-vitais-p6'
 import {previaGlicemiaAtualP6} from '@/lib/revisao-glicemia-p6'
@@ -65,7 +65,7 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
   const glicOptions=fem?['Euglicêmica','Hiperglicêmica','Hipoglicêmica','Sem registro de glicemias']:['Euglicêmico','Hiperglicêmico','Hipoglicêmico','Sem registro de glicemias']
   const vitaisNumericos=s as typeof s & {fcMin?:string;fcMax?:string;pamMin?:string;pamMax?:string;pasMin?:string;padMin?:string;pasMax?:string;padMax?:string;spo2Min?:string;spo2Max?:string;glicemiaMin?:string;glicemiaMax?:string}
   const faixa=pediatria?faixaPediatrica(s):null
-  const dispositivos=(s.p6Integracoes?.dispositivos??[]).filter(d=>!d.retirado&&dispositivoComDebitoP6(d.nome))
+  const dispositivos=dispositivosDebitoControlesP6(s)
   const glicemiaAtual=previaGlicemiaAtualP6(s)
   useEffect(()=>{
     update(atual=>atualizarPeriodoControlesP6(atual))
