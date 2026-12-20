@@ -1,3 +1,4 @@
+import {setorEhUtiP6} from './setores-p6'
 import {catalogoAntiP6,sinonimosAntiP6} from './catalogo-antimicrobianos-p6'
 import {numeroClinicoP6} from './numero-clinico-p6'
 import {linhasDietaHidratacao,textoSolucaoPrescricaoP6} from './dieta-hidratacao'
@@ -1171,7 +1172,7 @@ export function pendenciasAutomaticasP6(s:LeitoState):string[] {
 
 /** Condutas derivadas do setor e de avaliações registradas; não altera dados manuais. */
 export function condutasAutomaticas(s: LeitoState, setor: string): string[] {
-  const suporte = setor === 'UTI' || setor === 'Sala Vermelha' ? 'SUPORTE INTENSIVO' : 'SUPORTE DE ' + (setor || 'UTI').toUpperCase()
+  const suporte = setorEhUtiP6(setor) || setor === 'Sala Vermelha' ? 'SUPORTE INTENSIVO' : 'SUPORTE DE ' + (setor || 'UTI').toUpperCase()
   const result = [suporte]
   result.push(...condutasProtocolos(s.protocolosMacedo))
   const especialistas = Object.keys(s.avaliacaoPreviaEspecialistas||{}).filter(esp=>s.avaliacaoPreviaEspecialistas[esp] && !!s.avaliacaoPreviaDetalhes?.[esp]?.conduta?.trim())

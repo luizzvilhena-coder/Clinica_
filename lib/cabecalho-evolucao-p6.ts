@@ -1,3 +1,4 @@
+import {painelPrivado} from './painel-privado'
 import type {LeitoState} from './uti'
 import {atualizarIdentificacaoPediatrica} from './evolucao-pediatrica'
 import {rotuloLeitoP6} from './setores-p6'
@@ -11,6 +12,7 @@ export function iniciaisIdentificacaoP6(nome?:string){
 }
 export function nomeUtiEvolucaoP6(setor:string,hospital=''):string{
  const unidade=(setor||'').trim(),local=(hospital||'').trim()
+ const privado=painelPrivado(unidade);if(privado)return privado.nome.toLocaleUpperCase('pt-BR')
  if(/^UTI 2\s*-\s*(301|321)\b/i.test(unidade))return 'UTI ÍMPAR'
  if(/^UTI 2\s*-\s*(302|322)\b/i.test(unidade))return 'UTI PAR'
  if(/^UTI\b/i.test(unidade)){

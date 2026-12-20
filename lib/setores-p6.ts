@@ -44,3 +44,11 @@ export function setorTemPrescricaoP6(_setor: string) {
   // Prescrição deve permanecer acessível em todos os setores, inclusive UTI 2.
   return true
 }
+
+
+/** A UTI criada pelo usuário tem o mesmo perfil clínico das UTIs padrão.
+ * O nome escolhido não define o tipo nem altera a chave isolada do painel. */
+export function setorEhUtiP6(valor:unknown):boolean {
+ const setor=setorP6(valor)
+ return !!setor&&(setor==='UTI'||setor==='UTI 2'||gruposUti2.some(grupo=>grupo.setor===setor)||!!painelPrivado(setor))
+}

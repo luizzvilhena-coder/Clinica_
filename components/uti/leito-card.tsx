@@ -175,7 +175,7 @@ const LeitoCardMemo = memo(LeitoCardConteudo)
 
 function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,onOpcoes,numero, hoje, hospital, profissional, turno, setor, active, onToggle, onJump, premium, somenteLeitura=false, initialData, mobileTopicSummaries,perfilResumo,onPerfilEditar,leitosDocumentos,onAvisoGlicemia }: LeitoCardProps) {
   const bundleAtivo=!!premium&&usaBundleUti(setor)
-  const avaliacaoIntensiva=setor==='UTI'||setor==='Sala Vermelha'||setor.startsWith('UTI 2')
+  const avaliacaoIntensiva=usaBundleUti(setor)
   const [condutasEspecificasAberta,setCondutasEspecificasAberta]=useState(false)
   const [s, setState] = useState<LeitoState>(()=>normalizarLeito(initialData))
   const [grupoMobile,setGrupoMobile]=useState<'exames'|'plano'|'suporte'|'bundle'|'ferramentas'|null>(null)

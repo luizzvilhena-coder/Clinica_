@@ -1,12 +1,12 @@
 import {rotuloPressaoArterialP6} from '@/lib/classificacao-vitais-p6'
-import {gruposUti2} from '@/lib/setores-p6'
+import {setorEhUtiP6} from '@/lib/setores-p6'
 import type {LeitoState} from '@/lib/uti'
 import {previaGlicemiaAtualP6,resumoIntegradoGlicemiaP6} from '@/lib/revisao-glicemia-p6'
 import {dispositivoComDebitoP6,medidaControleP6,rotuloDispositivoControleP6} from '@/lib/controles-dispositivos-p6'
 const texto=(v:unknown)=>String(v??'').trim()
 const data=(v:unknown)=>texto(v).replace(/^(\d{4})-(\d{2})-(\d{2})$/,'$3/$2/$1')
 export function resumoUtiP6(setor:string){
- return setor==='UTI'||setor==='UTI 2'||gruposUti2.some(grupo=>grupo.setor===setor)
+ return setorEhUtiP6(setor)
 }
 export function SinaisVitaisResumo({s,pediatria=false,setor='UTI'}:{s:LeitoState;pediatria?:boolean;setor?:string}){
  const uti=resumoUtiP6(setor)
