@@ -29,7 +29,8 @@ outro.receber({...outro.props.s,evolucoesRecentesP6:{teste:{texto:'do tablet',da
 outro.pausa()
 assert.ok([...outro.storage.values()].includes('meu texto'))
 assert.ok(!outro.eventos.some(e=>e.type==='uti:editar-evolucao-completa'))
-assert.ok(outro.estados.includes('do tablet'))
+assert.ok(!outro.estados.includes('do tablet'),'Conflito remoto não pode substituir o texto digitado na tela')
+assert.ok([...outro.storage.values()].includes('meu texto'))
 console.log('Pausa, saída do campo, resposta atrasada, falha de rede e conflito com o tablet preservam a edição.')
 const cheio=editor('EvolucaoCompletaResumo')
 cheio.storage.set=()=>{throw Error('armazenamento cheio')}

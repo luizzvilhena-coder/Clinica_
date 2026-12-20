@@ -68,7 +68,7 @@ export function EditorPaciente({identidade,value,onSave,compact=false,dados}:Pro
  },[identidade,compact])
  const iniciarEdicao=()=>{editandoRef.current=true}
  const encerrarEdicao=()=>{editandoRef.current=false;salvarRef.current();alterouNaSessaoRef.current=false}
- const change=(next:string)=>{editandoRef.current=true;alterouNaSessaoRef.current=true;draftRef.current=next;sujoRef.current=true;setDraft(next);setCopiaStatus('')}
+ const change=(next:string)=>{editandoRef.current=true;alterouNaSessaoRef.current=true;draftRef.current=next;sujoRef.current=true;guardarRascunho();setDraft(next);setCopiaStatus('')}
  const copiar=async()=>{
   if(copiando)return
   setCopiando(true);setCopiaStatus('')

@@ -154,6 +154,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
  const valorInicial=useRef(origem)
  const baseEdicao=useRef(origem)
  const aguardandoEspelho=useRef<string|null>(null)
+ const edicaoAtiva=useRef(false),conflitoRemoto=useRef(false)
  const origemAtual=useRef(origemNarrativa);origemAtual.current=origemNarrativa
  const fonteInicial=useRef(s)
  const baseGerada=useRef(s.evolucoesRecentesP6?.[chaveAutor]?.baseGerada)
@@ -189,7 +190,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    fonteInicial.current=s
    setAviso('');setSalvando(false)
    baseGerada.current=s.evolucoesRecentesP6?.[chaveAutor]?.baseGerada
-   aguardandoEspelho.current=null
+   aguardandoEspelho.current=null;edicaoAtiva.current=false;conflitoRemoto.current=false
    if(timer.current!==null)clearTimeout(timer.current)
    timer.current=null;pendente.current=null;naoConfirmados.current.clear();setHaPendentes(false)
    aplicarTexto(origem)
@@ -218,24 +219,20 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    const atuais=dadosRecentes()
    const salva=evolucaoDoAutorP6(atuais,profissional,dataSalvar)
    const anterior=evolucaoDoAutorP6(fonteInicial.current,profissional,dataSalvar)
-   if(!forcar&&salva.completo&&salva.texto!==anterior.texto&&salva.texto!==base&&salva.texto!==valor&&
+   if(!forcar&&!salvar&&salva.completo&&salva.texto!==anterior.texto&&salva.texto!==base&&salva.texto!==valor&&
       !mudouSoBundleAutomaticoP6(fonteInicial.current.evolucoesRecentesP6?.[chaveAutor],atuais.evolucoesRecentesP6?.[chaveAutor])){
-    // Uma atualização recebida durante a digitação não deve ser reenviada
-    // por cima do outro aparelho ao disparar o temporizador ou sair da aba.
-    try{localStorage.setItem(chaveLocal,valor)}catch{return false}
-    envioAtual.current++
-    aguardandoEspelho.current=null
-    naoConfirmados.current.clear()
-    setHaPendentes(false)
-    setSalvando(false)
-    fonteInicial.current=atuais
-    baseGerada.current=atuais.evolucoesRecentesP6?.[chaveAutor]?.baseGerada
-    aplicarTexto(salva.texto)
-    setRevisaoCopia(v=>v+1)
-    setAviso('A evolução mudou em outro aparelho. Confira sua edição em “Ver rascunho local”.')
+    // Conflito suspende o envio automático, nunca troca o que está no teclado.
+    // Salvar evolução é a decisão explícita de manter esta versão.
+    try{localStorage.setItem(chaveLocal,valor)}catch{}
+    conflitoRemoto.current=true
+    pendente.current=valor
+    naoConfirmados.current.add('__RASCUNHO__')
+    setHaPendentes(true);setSalvando(false)
+    setAviso('Há outra versão no banco. Seu texto foi mantido aqui. Use Salvar evolução para confirmar sua edição.')
     aoSalvar?.(false)
-    return true
+    return false
    }
+   conflitoRemoto.current=false
    baseGerada.current??=gerarDosCards(fonteInicial.current)
    const atualizado=atualizarEvolucaoIncrementalP6(valor,baseGerada.current,gerarDosCards(atuais))
    baseGerada.current=atualizado.base
@@ -253,17 +250,20 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    window.dispatchEvent(new CustomEvent('uti:editar-evolucao-completa',{detail:{numero,setor,identidade,texto:narrativaEvolucaoP6(valor),textoCompleto:valor,dataEvolucao:dataSalvar,alteracoes,salvar,somenteTexto,baseGerada:baseGerada.current,profissional,recebido:()=>{recebido=true},concluir:(ok:boolean)=>{
      if(ok)removerRascunhoConfirmadoP6(chaveLocal,valor)
      if(metaIdentidade.current!==identidade||envio!==envioAtual.current)return
-     if((ok||copiaGravada)&&aguardandoEspelho.current===valor)aguardandoEspelho.current=null
+     if(ok&&aguardandoEspelho.current===valor)aguardandoEspelho.current=null
      if(montado.current){
        setSalvando(false)
-       if(pendente.current===null&&!naoConfirmados.current.size){
+       if(!ok){
+        // Falhar não equivale a confirmar: manter a edição pendente e visível.
+        pendente.current??=textoAtual.current
+        naoConfirmados.current.add('__RASCUNHO__')
+        setHaPendentes(true)
+        if(copiaGravada)setRevisaoCopia(v=>v+1)
+        setAviso(copiaGravada?'Salvamento não confirmado. Seu texto permanece no editor e no rascunho deste aparelho.':'Salvamento não confirmado. Seu texto permanece no editor; armazenamento local indisponível.')
+       }else if(pendente.current===null&&!naoConfirmados.current.size){
         setHaPendentes(false)
-        if(ok)receberDocumento(dadosRecentes())
-        if(!ok&&copiaGravada){
-         receberDocumento(dadosRecentes())
-         setRevisaoCopia(v=>v+1)
-        }
-        setAviso(ok?(salvar?'Evolução salva no banco.':'Salvo automaticamente.'):copiaGravada?'Salvamento não confirmado. O rascunho foi preservado neste aparelho.':'Salvamento não confirmado e armazenamento local indisponível. Copie o texto antes de sair.')
+        receberDocumento(dadosRecentes())
+        setAviso(salvar?'Evolução salva no banco.':'Salvo automaticamente.')
        }
      }
      aoSalvar?.(ok)
@@ -279,7 +279,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
  // snapshot após a pausa, sem bloquear o teclado a cada caractere.
  const enviarRascunho=(valor:string)=>{
    if(enviar(valor))baseEdicao.current=textoAtual.current
-   else{pendente.current=valor;setAviso('Alterações ainda não encaminhadas ao leito. Mantenha o editor aberto e tente novamente.')}
+   else{pendente.current=valor;if(!conflitoRemoto.current)setAviso('Alterações ainda não encaminhadas ao leito. Mantenha o editor aberto e tente novamente.')}
  }
  const confirmarRascunho=()=>{
    if(timer.current!==null)clearTimeout(timer.current)
@@ -294,6 +294,8 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    espelharCampos(valor)
    // O textarea nativo mantém o cursor e o texto sem renderizar o editor a cada tecla.
    textoAtual.current=valor
+   edicaoAtiva.current=true
+   try{localStorage.setItem(chaveLocal,valor)}catch{}
    if(!naoConfirmados.current.size)setAviso('')
    naoConfirmados.current.add('__RASCUNHO__')
    setHaPendentes(true)
@@ -352,7 +354,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    const data=plantaoAtual().data
    const documento=evolucaoDoAutorP6(dados,profissional,data)
    const recente=dados.evolucoesRecentesP6?.[chaveAutor]
-   const emEdicao=pendente.current!==null||naoConfirmados.current.size>0||
+   const emEdicao=edicaoAtiva.current||pendente.current!==null||naoConfirmados.current.size>0||
     (aguardandoEspelho.current!==null&&aguardandoEspelho.current!==documento.texto)
    const podeProjetar=premium&&dataSalvar===data&&(setor==='Sala Vermelha'||/^UTI(?:\s|$)/.test(setor))
    const projetar=(texto:string,base:string|undefined)=>{
@@ -570,7 +572,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
     className="min-h-36 w-full flex-1 resize-none rounded border bg-background p-2 text-sm leading-relaxed"
     defaultValue={valorInicial.current} data-p6-digitacao-evolucao="true" data-p6-evolucao-leito={numero} data-p6-evolucao-setor={setor}
     spellCheck={true} autoCorrect="on" autoComplete="off" autoCapitalize="characters" style={{textTransform:'uppercase'}}
-    placeholder="Digite a evolução livre. Salvamento automático." onChange={e=>editarTexto(e.currentTarget.value)} onBlur={flush}/>
+    placeholder="Digite a evolução livre. Salvamento automático." onChange={e=>editarTexto(e.currentTarget.value)} onBlur={()=>{edicaoAtiva.current=false;flush()}}/>
   {premium&&metasPrompt&&<section className="shrink-0 rounded border border-primary/30 bg-card p-2 text-xs" aria-label="Gerar metas clínicas">
    <div className="flex items-center justify-between gap-2"><b>Gerar metas do dia?</b><button data-p6-x type="button" className="rounded border px-2 py-1" aria-label="Fechar metas" onClick={fecharMetas}>×</button></div>
    {!origemMetas&&!metasOcupado&&<><p className="my-1 text-muted-foreground">A IA lê somente o texto clínico da evolução para sugerir metas, sem discutir diagnósticos. Identificadores conhecidos são retirados; confira dados sensíveis no texto.</p><div className="flex gap-2"><button type="button" className="rounded border px-3 py-1" onClick={fecharMetas}>Não</button><button type="button" className="rounded bg-primary px-3 py-1 font-semibold text-primary-foreground" onClick={()=>void consultarMetas()}>Sim, gerar metas</button></div></>}
@@ -622,7 +624,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
     {comparativoLocal?<div className="p6-comparativo-pareado"><TextoComparativoP6 atalhoResumo={false} s={s} id={comparativoLocal} onSelecionar={setComparativoLocal} onFechar={sairComparacaoParaApp}/>{!comparacaoMobile&&<section className="p6-comparativo-atual">
       <strong>EVOLUÇÃO ATUAL</strong>
       <textarea ref={refComparacao} aria-label="Evolução atual para comparação" readOnly={somenteLeitura} defaultValue={textoAtual.current} style={{fontSize:fonteComparativa}}
-       onChange={e=>{if(!somenteLeitura)editarTexto(e.currentTarget.value)}} onBlur={concluirEdicao}
+       onChange={e=>{if(!somenteLeitura)editarTexto(e.currentTarget.value)}} onBlur={()=>{edicaoAtiva.current=false;concluirEdicao()}}
        />
       {!somenteLeitura&&<div className="p6-comparativo-edicao-acoes"><span role="status">{aviso||(haPendentes?'Salvando automaticamente…':'Salvamento automático')}</span><button type="button" disabled={salvando||!dataSalvar} onClick={salvarRegistro}>Salvar evolução atual</button></div>}
      </section>}</div>:<ProntuarioMedicoP6 s={s} comparar onFechar={()=>setEscolhendoComparativo(false)} onComparar={id=>{setEscolhendoComparativo(false);compararAnterior(id)}}/>}

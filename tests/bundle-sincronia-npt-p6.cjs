@@ -34,7 +34,7 @@ test('o editor recebe o Bundle com digitação pendente e protege correções ma
 const rec=tela.slice(tela.indexOf(' const receberDocumento='),tela.indexOf(' useEffect(()=>{',tela.indexOf(' const receberDocumento=')))
 const code=ts.transpileModule(rec+';globalThis.receber=receberDocumento',{compilerOptions:{target:99}}).outputText
 const remoto=antigo,pendente=base
- const exibir={sincronizarBlocoBundleP6:load('lib/atualizacao-evolucao-p6').sincronizarBlocoBundleP6,...load('lib/bundle-evolucao-p6'),gerarDosCards:montar,premium:true,dataSalvar:data,setor:'UTI',chaveBundle:chave,textoAtual:{current:ler(remoto,profissional,data).texto},pendente:{current:pendente},naoConfirmados:{current:new Set()},aguardandoEspelho:{current:null},fonteInicial:{current:remoto},baseGerada:{current:base},chaveAutor:autor,profissional,evolucaoDoAutorP6:ler,plantaoAtual:()=>({data}),setRevisaoCopia(){},aplicarTexto:v=>exibir.textoAtual.current=v,setAviso(){},setHaPendentes(){}}
+ const exibir={edicaoAtiva:{current:false},sincronizarBlocoBundleP6:load('lib/atualizacao-evolucao-p6').sincronizarBlocoBundleP6,...load('lib/bundle-evolucao-p6'),gerarDosCards:montar,premium:true,dataSalvar:data,setor:'UTI',chaveBundle:chave,textoAtual:{current:ler(remoto,profissional,data).texto},pendente:{current:pendente},naoConfirmados:{current:new Set()},aguardandoEspelho:{current:null},fonteInicial:{current:remoto},baseGerada:{current:base},chaveAutor:autor,profissional,evolucaoDoAutorP6:ler,plantaoAtual:()=>({data}),setRevisaoCopia(){},aplicarTexto:v=>exibir.textoAtual.current=v,setAviso(){},setHaPendentes(){}}
  vm.createContext(exibir);vm.runInContext(code,exibir)
  exibir.textoAtual.current=base.replace('Minha avaliação.','Digitando agora.')
  exibir.receber(alterar(antigo,'5',45))

@@ -7,7 +7,7 @@ const setor='UTI privada:11111111-1111-4111-8111-111111111111:22222222-2222-4222
 const paciente={nomeCompleto:'PACIENTE SINTÉTICO',dataNascimento:'1970-01-01',prontuario:'TESTE',admissaoHospital:'2026-12-20'};
 function cenario(){const a=ambiente(repo),enviados=[];const props={identidade:a.identidade.identidadeCondutas(1,setor,paciente),value:['CONDUTA ORIGINAL'],onSave:t=>enviados.push(t)};a.render(props);return {a,props,enviados,campo:()=>a.find(n=>n.type==='textarea')}}
 {
- const {a,props,enviados,campo}=cenario();campo().props.onFocus?.();campo().props.onChange({target:{value:'CONDUTA DIGITADA NA CTQ\nSEGUNDA LINHA'}});a.render();a.tick();assert.equal(enviados.at(-1),'CONDUTA DIGITADA NA CTQ\nSEGUNDA LINHA');
+ const {a,props,enviados,campo}=cenario();campo().props.onFocus?.();campo().props.onChange({target:{value:'CONDUTA DIGITADA NA CTQ\nSEGUNDA LINHA'}});assert(a.storage.get(a.identidade.chaveRascunhoCondutas(props.identidade)).includes('SEGUNDA LINHA'),'backup deve existir antes da pausa de digitação');a.render();a.tick();assert.equal(enviados.at(-1),'CONDUTA DIGITADA NA CTQ\nSEGUNDA LINHA');
  a.render({...props,value:['CONDUTA DIGITADA NA CTQ','SEGUNDA LINHA']});
  a.render({...props,value:['CONDUTA ORIGINAL','ATUALIZAÇÃO ATRASADA']});
  assert.equal(campo().props.value,'CONDUTA DIGITADA NA CTQ\nSEGUNDA LINHA','Uma atualização após o envio não pode substituir a conduta durante a edição');
