@@ -1,11 +1,19 @@
 import {mesmoConteudo} from './confirmar-salvamento'
 import {mudouSoBundleAutomaticoP6,sincronizarBlocoBundleP6} from './atualizacao-evolucao-p6'
 const objeto=(v:unknown):v is Record<string,any>=>v!==null&&typeof v==='object'&&!Array.isArray(v)
+/** Condutas e data de autoria formam uma única edição, não campos soltos.
+ * Uma cópia antiga, inclusive vazia, não desfaz uma edição mais recente. */
+export function preservarCondutasRecentesP6<T>(local:T,remoto:T):T{
+ if(!objeto(local)||!objeto(remoto)||!Array.isArray(local.condutas)||!Array.isArray(remoto.condutas))return remoto
+ const ultima=Date.parse(local.condutasAtualizadasEmP6||''),anterior=Date.parse(remoto.condutasAtualizadasEmP6||'')
+ if(!Number.isFinite(ultima)||Number.isFinite(anterior)&&ultima<=anterior)return remoto
+ return {...remoto,condutas:local.condutas,condutasAtualizadasEmP6:local.condutasAtualizadasEmP6}
+}
 /** Three-way merge: collection entries are identified by id/date, never by position. */
 export function mesclarAlteracoesLocais<T>(base:T,local:T,remoto:T,preferirRemoto=false):T{
  if(base===undefined&&objeto(local)&&objeto(remoto))base={} as T
  if(base===undefined&&Array.isArray(local)&&Array.isArray(remoto))base=[] as T
- if(mesmoConteudo(base,local))return remoto
+ if(mesmoConteudo(base,local))return preservarCondutasRecentesP6(local,remoto)
  if(mesmoConteudo(base,remoto))return local
  if(Array.isArray(base)&&Array.isArray(local)&&Array.isArray(remoto)){
   const todos=[...base,...local,...remoto]
@@ -63,6 +71,13 @@ export function mesclarAlteracoesLocais<T>(base:T,local:T,remoto:T,preferirRemot
    if(usarRemoto&&mudouLocal&&local.evolucaoRascunhoP6!==base.evolucaoRascunhoP6)
     out.evolucaoRascunhoP6=remoto.evolucaoRascunhoP6
   }
+ }
+ if(Array.isArray(local.condutas)&&Array.isArray(remoto.condutas)){
+  // Ao escolher a lista, conservar a data dessa mesma versão.
+  const versao=!mesmoConteudo(base.condutas,local.condutas)&&mesmoConteudo(out.condutas,local.condutas)?local:remoto
+  if(versao.condutasAtualizadasEmP6===undefined)delete out.condutasAtualizadasEmP6
+  else out.condutasAtualizadasEmP6=versao.condutasAtualizadasEmP6
+  return preservarCondutasRecentesP6(local,out) as T
  }
  return out as T
 }

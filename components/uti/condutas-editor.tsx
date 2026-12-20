@@ -15,6 +15,7 @@ export function EditorPaciente({identidade,value,onSave,compact=false,dados}:Pro
  useEffect(()=>setRascunhos(rascunhosCondutas(identidade,serialized,dados)),[identidade,serialized,dados])
  const draftRef=useRef(serialized),sujoRef=useRef(false),onSaveRef=useRef(onSave)
  const timerRef=useRef<number|null>(null),backupTimer=useRef<number|null>(null)
+ const editandoRef=useRef(false),alterouNaSessaoRef=useRef(false),enviadoRef=useRef<string|null>(null)
  onSaveRef.current=onSave
  const guardarRascunho=()=>{
   if(!sujoRef.current)return
@@ -26,18 +27,26 @@ export function EditorPaciente({identidade,value,onSave,compact=false,dados}:Pro
   if(!sujoRef.current)return
   guardarRascunho()
   const texto=draftRef.current
-  sujoRef.current=false
+  if(enviadoRef.current===texto)return
+  enviadoRef.current=texto
   onSaveRef.current(texto)
  }
  const salvarRef=useRef(salvarPendente)
  salvarRef.current=salvarPendente
  useEffect(()=>{
-  // Atualizações do banco não apagam texto que ainda está sendo digitado.
-  if(!sujoRef.current){draftRef.current=serialized;setDraft(serialized)}
+  // Enviar não confirma o recebimento. Manter o rascunho até o estado
+  // refletir esse texto; o foco também protege contra uma resposta antiga
+  // que chegue depois dessa confirmação durante a mesma edição.
+  if(serialized===draftRef.current){sujoRef.current=false;enviadoRef.current=null;return}
+  if(sujoRef.current||enviadoRef.current!==null||editandoRef.current&&alterouNaSessaoRef.current){
+   if(editandoRef.current&&alterouNaSessaoRef.current){sujoRef.current=true;enviadoRef.current=null;guardarRascunho()}
+   return
+  }
+  draftRef.current=serialized;setDraft(serialized)
  },[serialized])
  useEffect(()=>{
   if(!sujoRef.current)return
-  timerRef.current=window.setTimeout(()=>salvarRef.current(),10000)
+  timerRef.current=window.setTimeout(()=>salvarRef.current(),600)
   backupTimer.current=window.setTimeout(guardarRascunho,300)
   return()=>{if(timerRef.current!==null)window.clearTimeout(timerRef.current);if(backupTimer.current!==null)window.clearTimeout(backupTimer.current)}
  },[draft,identidade])
@@ -57,7 +66,9 @@ export function EditorPaciente({identidade,value,onSave,compact=false,dados}:Pro
    flush()
   }
  },[identidade,compact])
- const change=(next:string)=>{draftRef.current=next;sujoRef.current=true;setDraft(next);setCopiaStatus('')}
+ const iniciarEdicao=()=>{editandoRef.current=true}
+ const encerrarEdicao=()=>{editandoRef.current=false;salvarRef.current();alterouNaSessaoRef.current=false}
+ const change=(next:string)=>{editandoRef.current=true;alterouNaSessaoRef.current=true;draftRef.current=next;sujoRef.current=true;setDraft(next);setCopiaStatus('')}
  const copiar=async()=>{
   if(copiando)return
   setCopiando(true);setCopiaStatus('')
@@ -75,10 +86,10 @@ export function EditorPaciente({identidade,value,onSave,compact=false,dados}:Pro
   {emColunas?<div className="flex max-w-full items-start gap-2 overflow-x-auto pb-2" data-p6-no-swipe>
    {colunas.map((conduta,i)=><div key={i} className="w-56 min-w-48 shrink-0 rounded-md border border-border bg-background p-2">
     <div className="mb-1 flex items-center justify-between gap-2"><label htmlFor={`conduta-${encodeURIComponent(identidade)}-${i}`} className="text-xs font-bold">Conduta {i+1}</label><button data-p6-x type="button" aria-label={`Remover coluna da conduta ${i+1}`} onClick={()=>change(colunas.filter((_,j)=>j!==i).join('\n'))} className="rounded border px-1 text-xs">×</button></div>
-    <textarea id={`conduta-${encodeURIComponent(identidade)}-${i}`} aria-label={`Conduta ${i+1}`} value={conduta} onChange={e=>editarColuna(i,e.target.value)} onBlur={()=>salvarRef.current()} rows={5} className="w-full resize-y rounded border border-border bg-background p-2 text-sm !normal-case !not-italic text-foreground"/>
+    <textarea id={`conduta-${encodeURIComponent(identidade)}-${i}`} aria-label={`Conduta ${i+1}`} value={conduta} onChange={e=>editarColuna(i,e.target.value)} onFocus={iniciarEdicao} onBlur={encerrarEdicao} rows={5} className="w-full resize-y rounded border border-border bg-background p-2 text-sm !normal-case !not-italic text-foreground"/>
    </div>)}
    <button type="button" onClick={()=>change(draft+'\n')} className="min-h-10 shrink-0 rounded-md border px-3 py-2 text-xs font-semibold">+ Conduta</button>
-  </div>:<textarea aria-label="Condutas" rows={5} value={draft} onChange={e=>change(e.target.value)} onBlur={()=>salvarRef.current()} placeholder={compact?'Escreva ou cole a conduta...':'Digite ou cole a conduta...'} className={`w-full resize-y rounded-md border border-border bg-background px-3 py-2 text-sm !normal-case !not-italic text-foreground ${compact?'min-h-28 lg:text-base':'min-h-28 p-3'}`}/>}
+  </div>:<textarea aria-label="Condutas" rows={5} value={draft} onChange={e=>change(e.target.value)} onFocus={iniciarEdicao} onBlur={encerrarEdicao} placeholder={compact?'Escreva ou cole a conduta...':'Digite ou cole a conduta...'} className={`w-full resize-y rounded-md border border-border bg-background px-3 py-2 text-sm !normal-case !not-italic text-foreground ${compact?'min-h-28 lg:text-base':'min-h-28 p-3'}`}/>}
   <div className="p6-condutas-acoes mt-2 grid grid-cols-2 items-stretch gap-2">
    <button type="button" onClick={()=>setEmColunas(v=>!v)} aria-pressed={emColunas} className="min-h-10 rounded-md border border-primary/40 bg-primary/5 px-2 py-1 text-xs font-semibold text-primary">{emColunas?'Voltar ao texto':'Organizar em colunas'}</button>
    <button type="button" onClick={()=>void copiar()} disabled={copiando||!draft.trim()} className="min-h-10 rounded-md border border-primary/40 bg-primary/5 px-2 py-1 text-xs font-semibold text-primary disabled:opacity-50">{copiando?'Copiando…':'Copiar por colunas'}</button>
