@@ -11,7 +11,7 @@ global.CustomEvent=Evento
 const data='2026-12-07'
 function cenario(origem,numero=1){
  const bus=new EventTarget();global.window=bus
- const base={...createLeito(),nomeCompleto:'FICTÍCIO '+numero,prontuario:'TESTE-'+numero,
+ const base={...createLeito(),idade:'49',sexo:'Masculino',nomeCompleto:'FICTÍCIO '+numero,prontuario:'TESTE-'+numero,
   configuracaoEvolucaoP6:{excluidos:[]},fc:'70',o2Sim:true,o2Interface:'Cateter Nasal',o2Litros:'2',
   labHistory:[{date:data,values:{hb:'10'},text:'HB 10'}],evolucaoRascunhoP6:'TEXTO MANUAL FICTÍCIO',
   evolucoesEstruturadasP6:[{id:'salva',data:'2026-12-06',evolucao:'HISTÓRICO PRESERVADO'}]}
@@ -53,7 +53,9 @@ function cenario(origem,numero=1){
  ctx.premium=true
  await ctx.gerar(true)
  assert.equal(ctx.previa.identidade,ctx.identidade)
- assert.equal(ctx.previa.texto,evolutionText(ctx.stateRef.current,data,'UTI'))
+ assert.equal(ctx.previa.texto,evolutionText(ctx.stateRef.current,data,'UTI','achados'))
+ assert.match(ctx.previa.texto,/AO LABORATÓRIO, ANEMIA \(Hb 12 g\/dL\)/)
+ assert.doesNotMatch(ctx.previa.texto,/Hb 10|HB 10|HEMOGRAMA:/)
  assert.doesNotMatch(ctx.previa.texto,/#|TEXTO MANUAL FICTÍCIO/)
  assert.equal(ctx.textoAtual.current,manual);assert.equal(ctx.enviou,undefined)
  for(const tipo of ['outro leito','outro paciente','edição','falha','editor desmontado']){

@@ -487,7 +487,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
        return
      }
      if(aParte){
-       setEvolucaoAParte({identidade:paciente,texto:evolutionText(atual,plantaoAtual().data,setor)})
+       setEvolucaoAParte({identidade:paciente,texto:evolutionText(atual,plantaoAtual().data,setor,'achados')})
        return
      }
      const novo=gerarDosCards(atual)

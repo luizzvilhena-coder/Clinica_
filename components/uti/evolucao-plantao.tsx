@@ -1,4 +1,5 @@
 'use client'
+import {laboratorioEvolucaoAParteP6} from '@/lib/laboratorio-evolucao-aparte-p6'
 import {linhasHistoricoLabP6,coletasUltimoDiaP6,resultadosEmLinhaLabP6} from '@/lib/laboratorio-gasometria-p6'
 import {sedoanalgesiaInativaP6,viaUrinariaEvolucaoP6,diureseSvdEvolucaoP6,sondaDigestivaP6,infusoesDvaControleP6,linhasDispositivosEvolucaoP6,medidaControleP6,textoHemodialiseControlesP6} from '@/lib/controles-dispositivos-p6'
 import {linhasEliminacoesP6} from '@/lib/funcoes-eliminacoes-p6'
@@ -124,7 +125,7 @@ function gasometryText(s: LeitoState) {
   return values.length ? 'GASOMETRIA: ' + values.join(', ') : ''
 }
 
-export function evolutionText(s: LeitoState, dataPlantao: string, setor='UTI') {
+export function evolutionText(s: LeitoState, dataPlantao: string, setor='UTI', formatoLaboratorio:'padrao'|'achados'='padrao') {
   const sections: string[] = []
 
   const estado=estadoGeralTexto(s)
@@ -200,6 +201,15 @@ export function evolutionText(s: LeitoState, dataPlantao: string, setor='UTI') {
   else nutrition.push('EVACUAÇÕES NÃO REGISTRADAS')
   }
   sections.push(nutrition.filter(Boolean).join(', '))
+  if(formatoLaboratorio==='padrao')adicionarLaboratorioPadrao(s,dataPlantao,sections)
+  const inicio=concordancia(sections.slice(0,posicaoDispositivos).join('. ').replace('VASOATIVAS. AOS CONTROLES:','VASOATIVAS, AOS CONTROLES:'),s.sexo)
+  const fim=concordancia(sections.slice(posicaoDispositivos).join('. '),s.sexo)
+  // As unidades têm caixa própria (g/dL, mEq/L) e não passam por concordancia().
+  const achados=formatoLaboratorio==='achados'?laboratorioEvolucaoAParteP6(s,dataPlantao,setor):''
+  return [inicio,...dispositivos,hemodialise,fim,achados].filter(Boolean).join('. ')+'.'
+}
+
+function adicionarLaboratorioPadrao(s:LeitoState,dataPlantao:string,sections:string[]){
   const coletas=coletasUltimoDiaP6(s.labHistory||[])
   if(coletas.length){
     sections.push('AO LABORATÓRIO: '+coletas.map(c=>[c.date.split('-').reverse().join('/'),c.horaColeta,resultadosEmLinhaLabP6(c,s)].filter(Boolean).join(' ')).join(' • '))
@@ -273,10 +283,6 @@ export function evolutionText(s: LeitoState, dataPlantao: string, setor='UTI') {
   else if(source&&unrecognized.length===0)sections.push('AO LABORATÓRIO, SEM ALTERAÇÕES SIGNIFICATIVAS')
   if(unrecognized.length)sections.push('EXAMES SEM INTERPRETAÇÃO AUTOMÁTICA: '+[...new Set(unrecognized)].join('; ').toUpperCase())
   }
-
-  const inicio=concordancia(sections.slice(0,posicaoDispositivos).join('. ').replace('VASOATIVAS. AOS CONTROLES:','VASOATIVAS, AOS CONTROLES:'),s.sexo)
-  const fim=concordancia(sections.slice(posicaoDispositivos).join('. '),s.sexo)
-  return [inicio,...dispositivos,hemodialise,fim].filter(Boolean).join('. ')+'.'
 }
 
 export function gerarEvolucaoCompactaLeito(s: LeitoState, plantao: Plantao, numero: number, setor='UTI') {
