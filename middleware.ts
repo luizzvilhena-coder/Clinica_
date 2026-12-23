@@ -1,4 +1,5 @@
 import {setorAtual} from '@/lib/setor-api'
+import {painelDoAutor} from '@/lib/painel-privado'
 import {setoresNegados} from '@/lib/permissoes-setores'
 import {NextRequest,NextResponse} from 'next/server'
 import {assinarAcesso,mesmaOrigem} from '@/lib/acesso-assinado'
@@ -14,7 +15,28 @@ export async function middleware(req:NextRequest){
   if(sessao){
    if((path==='/admin'||path.startsWith('/api/admin'))&&!sessao.contexto.administrador)return NextResponse.json({error:'Área exclusiva do administrador.'},{status:403,headers:{'Cache-Control':'no-store'}})
    if(await setoresNegados(req,sessao.contexto)){
-    if(!path.startsWith('/api/')&&path!=='/admin'&&sessao.contexto.setoresPermitidos?.length){const u=req.nextUrl.clone();u.pathname='/';u.search='';u.searchParams.set('setor',sessao.contexto.setoresPermitidos[0]);return NextResponse.redirect(u)}
+    if(path==='/'&&(req.method==='GET'||req.method==='HEAD')){
+     const destino=req.nextUrl.clone()
+     destino.search=''
+     destino.pathname='/escolher-setor'
+     // Uma aba antiga pode ter ficado na URL com o nome decodificado duas vezes.
+     // Reabrir a chave original pela rota normal, com nova validação do proprietário e do banco.
+     const salvo=req.cookies.get('app_setor_p6')?.value
+     const pedido=req.nextUrl.searchParams.get('setor')
+     if(salvo&&pedido&&salvo!==pedido&&painelDoAutor(salvo,sessao.contexto.autor?.id)){
+      try{
+       if(decodeURIComponent(salvo)===pedido){
+        destino.pathname='/'
+        destino.searchParams.set('setor',salvo)
+       }
+      }catch{}
+     }
+     const res=NextResponse.redirect(destino)
+     if(sessao.sessao)gravarSessao(res,sessao.sessao)
+     res.headers.set('Cache-Control','private, no-store')
+     return res
+    }
+    if((req.method==='GET'||req.method==='HEAD')&&!path.startsWith('/api/')&&path!=='/admin'&&sessao.contexto.setoresPermitidos?.length){const u=req.nextUrl.clone();u.pathname='/';u.search='';u.searchParams.set('setor',sessao.contexto.setoresPermitidos[0]);return NextResponse.redirect(u)}
     return NextResponse.json({error:'Sua conta não possui acesso a este setor.'},{status:403,headers:{'Cache-Control':'no-store'}})
    }
 
@@ -24,6 +46,15 @@ export async function middleware(req:NextRequest){
    headers.set('x-clinica-contexto',await assinarAcesso({...sessao.contexto,metodo:req.method,caminho:path},'contexto-rota'))
    const escopo=req.nextUrl.clone();if(path.startsWith('/api/')&&Array.isArray(sessao.contexto.setoresPermitidos)&&!sessao.contexto.administrador)escopo.searchParams.set('setor',path.startsWith('/api/enfermaria')?'Enfermaria':setorAtual(req))
    const res=escopo.href!==req.nextUrl.href?NextResponse.rewrite(escopo,{request:{headers}}):NextResponse.next({request:{headers}})
+   // Guardar só uma navegação de página aceita. Consultas, pré-carregamentos
+   // e setores recusados não devem mudar o setor da próxima abertura.
+   if(path==='/'&&req.method==='GET'&&req.headers.get('sec-fetch-mode')==='navigate'&&
+      !req.headers.has('next-router-prefetch')&&req.headers.get('purpose')!=='prefetch'){
+    const selecionado=req.nextUrl.searchParams.get('setor')
+    if(selecionado&&selecionado===setorAtual(req)&&selecionado!==req.cookies.get('app_setor_p6')?.value){
+     res.cookies.set('app_setor_p6',selecionado,{path:'/',sameSite:'lax',maxAge:31536000})
+    }
+   }
    if(sessao.sessao)gravarSessao(res,sessao.sessao)
    res.headers.set('Cache-Control','private, no-store');return res
   }

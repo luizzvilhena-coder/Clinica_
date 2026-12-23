@@ -5,6 +5,8 @@ import {setorAtual} from './setor-api'
 import {setorP6} from './setores-p6'
 export async function setoresNegados(req:Request,c:ContextoProfissional){
  const url=new URL(req.url)
+ // O seletor autenticado lista destinos da própria conta e não carrega leitos.
+ if(url.pathname==='/escolher-setor'&&(req.method==='GET'||req.method==='HEAD'))return false
  if(url.pathname==='/api/paineis'||url.pathname==='/api/preferencia-setores')return false
  if(url.pathname==='/api/resgatar-paciente'&&c.setoresPermitidos!=null&&!c.administrador)return true
  if((url.pathname==='/admin'||url.pathname.startsWith('/api/admin'))&&!c.administrador)return true

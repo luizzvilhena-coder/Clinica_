@@ -8,9 +8,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
   const setor = setorP6(solicitado)
   if (!setor || solicitado !== setor) {
     const cookie = (await cookies()).get('app_setor_p6')?.value ?? ''
-    let preferido = setor ?? setorP6(cookie) ?? 'UTI'
-    try { preferido = setor ?? setorP6(decodeURIComponent(cookie)) ?? preferido } catch {}
-    redirect(rotaSetor('/', preferido))
+    // cookies() já decodificou o transporte. A parte escapada do nome
+    // pertence à chave persistida do painel privado e precisa ficar intacta.
+    redirect(rotaSetor('/', setor ?? setorP6(cookie) ?? 'UTI'))
   }
   return <Painel setor={setor} />
 }
