@@ -75,23 +75,38 @@ export function VentiladorP6({s,set,update,hoje}:SectionProps) {
       {principal&&f.key==='frequencia'
         ?<><span className="p6-vm-esconder-no-pc">{f.label} ({f.unit})</span><span className="p6-vm-so-pc">FR total (rpm)</span></>
         :<span>{f.label}{f.unit?` (${f.unit})`:''}</span>}
-      <input aria-label={f.label} required={principal?f.key!=='peep':undefined} inputMode={!principal&&f.texto?'text':'decimal'} value={params[f.key]||''}
+      <input aria-label={f.label} inputMode={!principal&&f.texto?'text':'decimal'} value={params[f.key]||''}
         onChange={e=>set({vmParametrosP6:{...params,[f.key]:e.target.value}})} className="mt-1 h-10 w-full rounded border bg-background px-2"/>
     </label>
   }
   const observacoes=<label className="col-span-2 text-xs font-semibold sm:col-span-3">Observações livres<textarea rows={2} value={s.vmParams} onChange={e=>set({vmParams:e.target.value})} className="mt-1 w-full rounded border bg-background p-2"/></label>
   const snapshots=ordenar(s.vmHistoricoP6||[]),latest=snapshots.at(-1),previous=snapshots.at(-2)
-  const saveSnapshot=()=>{const faltantes=FIELDS.filter(f=>f.key!=='peep'&&principais.includes(f.key)&&!params[f.key]?.trim());if(!s.vmModo.trim()||faltantes.length){setAviso(!s.vmModo.trim()?'Selecione o modo ventilatório.':'Preencha: '+faltantes.map(f=>f.label).join(', '));return}setAviso('');const stamp=dateTime();const item:Snapshot={id:String(stamp.criadoEm),data:stamp.data||hoje,hora:stamp.hora,criadoEm:stamp.criadoEm,origem:'manual',modo:s.vmModo,parametros:params,observacoes:s.vmParams||'',sincronia:sincroniaAtualVm(s)};update(st=>({...st,vmHistoricoP6:[...(st.vmHistoricoP6||[]),item].slice(-30)}));setAba('historico')}
+  const sincronia=sincroniaAtualVm(s)
+  const temDados=!!(s.vmModo.trim()||s.vmParams?.trim()||sincronia.estado!=='nao-informado'||FIELDS.some(f=>params[f.key]?.trim()))
+  const saveSnapshot=()=>{
+    if(!temDados){
+      setAviso('Preencha pelo menos um campo para salvar a configuração.')
+      return
+    }
+    setAviso('')
+    const stamp=dateTime()
+    const item:Snapshot={
+      id:String(stamp.criadoEm),data:stamp.data||hoje,hora:stamp.hora,criadoEm:stamp.criadoEm,
+      origem:'manual',modo:s.vmModo,parametros:params,observacoes:s.vmParams||'',sincronia
+    }
+    update(st=>({...st,vmHistoricoP6:[...(st.vmHistoricoP6||[]),item].slice(-30)}))
+    setAba('historico')
+  }
   const recoverLatest=()=>{if(!latest)return;set({vmModo:latest.modo,vmParametrosP6:{...EMPTY,...latest.parametros},vmParams:latest.observacoes});setAba('ajuste')}
   const changes=latest&&previous?FIELDS.flatMap(f=>{const oldValue=previous.parametros[f.key]||'',newValue=latest.parametros[f.key]||'';return oldValue!==newValue&&newValue?[[f.label,oldValue||'—',newValue,f.unit] as const]:[]}):[]
-  const modeChanged=!!latest&&!!previous&&latest.modo!==previous.modo
+  const modeChanged=!!latest?.modo&&!!previous?.modo&&latest.modo!==previous.modo
 
   return <div className="rounded-xl border border-emerald-700/20 bg-emerald-50/50 p-2.5 dark:bg-emerald-950/15 sm:p-3">
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div className="flex gap-1 rounded-lg border bg-card p-1" role="tablist" aria-label="Áreas do ventilador">{([{id:'ajuste',label:'Ajustes'},{id:'historico',label:`Salvos (${snapshots.length})`},{id:'comparacao',label:'Comparar'}] as const).map(tab=><button key={tab.id} type="button" role="tab" aria-selected={aba===tab.id} onClick={()=>setAba(tab.id)} className={`rounded-md px-2 py-1.5 text-[11px] font-semibold sm:px-2.5 sm:text-xs ${aba===tab.id?'bg-primary text-primary-foreground':'text-muted-foreground hover:bg-muted'}`}>{tab.id==='historico'&&<Clock aria-hidden="true" className="p6-historico-icone"/>}{tab.label}</button>)}</div></div>
 
     {aba==='ajuste'&&<div className="p6-vm-ajuste space-y-2.5">
       <div className="p6-vm-modo-parametros grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] sm:items-start">
-        <label className="p6-vm-modo flex min-w-0 flex-col gap-1 text-xs font-semibold">Modo<select value={s.vmModo} onChange={e=>{set({vmModo:e.target.value});setOutros(false);setSeletorParametros(false);setAviso('')}} className="h-10 min-w-0 rounded-md border bg-background px-2 text-sm">{MODOS_VM_P6.map(mode=><option key={mode}>{mode}</option>)}</select></label>
+        <label className="p6-vm-modo flex min-w-0 flex-col gap-1 text-xs font-semibold">Modo<select value={s.vmModo} onChange={e=>{set({vmModo:e.target.value});setOutros(false);setSeletorParametros(false);setAviso('')}} className="h-10 min-w-0 rounded-md border bg-background px-2 text-sm"><option value="">Não informado</option>{MODOS_VM_P6.map(mode=><option key={mode}>{mode}</option>)}</select></label>
         <div className="p6-vm-campos min-w-0">
           <div className="p6-vm-parametros-rolagem">
             <div className="p6-vm-parametros-linha grid grid-cols-2 gap-3 sm:grid-cols-3">{FIELDS.filter(f=>principais.includes(f.key)).map(f=>campoParametro(f,true))}</div>
@@ -123,10 +138,10 @@ export function VentiladorP6({s,set,update,hoje}:SectionProps) {
         <button type="button" onClick={saveSnapshot} className="p6-vm-acao inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground"><Save size={14}/> Salvar configuração</button>
         <span className="order-first mr-auto text-[11px] text-muted-foreground">{snapshots.length} registros · até 30 configurações</span>
       </div>
-      {aviso&&<p role="alert" className="text-xs">{aviso}</p>}
+      {aviso&&!temDados&&<p role="alert" className="text-xs">{aviso}</p>}
     </div>}
 
-    {aba==='historico'&&<div className="space-y-2">{latest&&<div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/20 bg-card px-3 py-2 text-xs"><span><b>Último registro:</b> {dataHora(latest)} · {latest.modo}{latest.origem==='foto'?' · foto':''}</span><button type="button" onClick={recoverLatest} className="inline-flex items-center gap-1 rounded-md border px-2 py-1.5 font-semibold"><RotateCcw size={13}/> Usar estes parâmetros</button></div>}{snapshots.length===0?<p className="rounded-lg border border-dashed p-5 text-center text-xs text-muted-foreground">Ainda não há parâmetros salvos. Preencha ou importe a foto e confirme.</p>:<ol className="space-y-2">{snapshots.slice().reverse().map((item,i)=><li key={item.id} className="rounded-lg border bg-card p-3"><div className="mb-2 flex items-center justify-between gap-2 text-xs"><b>{i===0?'Mais recente':'Registro '+(snapshots.length-i)}</b><span>{dataHora(item)} · {item.modo}{item.origem==='foto'?' · foto':''}</span></div><div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">{FIELDS.filter(f=>item.parametros[f.key]).map(f=><span key={f.key}>{f.label}: <b>{item.parametros[f.key]} {f.unit}</b></span>)}</div>{item.sincronia&&<p className="mt-1 text-xs font-semibold">{textoSincroniaVm(item.sincronia)}</p>}{item.observacoes&&<p className="mt-1 text-xs text-muted-foreground">{item.observacoes}</p>}</li>)}</ol>}</div>}
+    {aba==='historico'&&<div className="space-y-2">{latest&&<div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/20 bg-card px-3 py-2 text-xs"><span><b>Último registro:</b> {dataHora(latest)} · {latest.modo||'Modo não informado'}{latest.origem==='foto'?' · foto':''}</span><button type="button" onClick={recoverLatest} className="inline-flex items-center gap-1 rounded-md border px-2 py-1.5 font-semibold"><RotateCcw size={13}/> Usar estes parâmetros</button></div>}{snapshots.length===0?<p className="rounded-lg border border-dashed p-5 text-center text-xs text-muted-foreground">Ainda não há parâmetros salvos. Preencha ou importe a foto e confirme.</p>:<ol className="space-y-2">{snapshots.slice().reverse().map((item,i)=><li key={item.id} className="rounded-lg border bg-card p-3"><div className="mb-2 flex items-center justify-between gap-2 text-xs"><b>{i===0?'Mais recente':'Registro '+(snapshots.length-i)}</b><span>{dataHora(item)} · {item.modo||'Modo não informado'}{item.origem==='foto'?' · foto':''}</span></div><div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">{FIELDS.filter(f=>item.parametros[f.key]).map(f=><span key={f.key}>{f.label}: <b>{item.parametros[f.key]} {f.unit}</b></span>)}</div>{item.sincronia&&<p className="mt-1 text-xs font-semibold">{textoSincroniaVm(item.sincronia)}</p>}{item.observacoes&&<p className="mt-1 text-xs text-muted-foreground">{item.observacoes}</p>}</li>)}</ol>}</div>}
 
     {aba==='comparacao'&&<div className="space-y-3">{!latest||!previous?<p className="rounded-lg border border-dashed p-5 text-center text-xs text-muted-foreground">Salve dois registros para gerar relatório e gráfico comparativo.</p>:<><div className="rounded-lg border bg-card p-3"><h3 className="mb-2 text-xs font-bold">Mudanças desde o registro anterior</h3><p className="mb-2 text-[11px] text-muted-foreground">{dataHora(previous)} → {dataHora(latest)}</p>{modeChanged&&<p className="mb-1 text-xs"><b>Modo:</b> {previous.modo} → <span className="font-bold text-primary">{latest.modo}</span></p>}{changes.length?<ul className="space-y-1 text-xs">{changes.map(([label,oldValue,newValue,unit])=><li key={label}><b>{label}:</b> {oldValue}{unit?` ${unit}`:''} → <span className="font-bold text-primary">{newValue}{unit?` ${unit}`:''}</span></li>)}</ul>:!modeChanged&&<p className="text-xs text-muted-foreground">Nenhum parâmetro preenchido mudou entre estes registros.</p>}{latest.observacoes!==previous.observacoes&&latest.observacoes&&<p className="mt-2 text-xs"><b>Observações:</b> {previous.observacoes||'—'} → {latest.observacoes}</p>}</div><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-xs font-bold">Tendência dos registros salvos</h3><select aria-label="Parâmetro do gráfico" value={grafico} onChange={e=>setGrafico(e.target.value as ParamKey)} className="h-8 rounded-md border bg-background px-2 text-xs">{FIELDS.filter(f=>f.graph).map(f=><option value={f.key} key={f.key}>{f.label} {f.unit?`(${f.unit})`:''}</option>)}</select></div><TrendChart snapshots={snapshots} metric={grafico}/><GraficoVentilacaoP6 historico={snapshots}/></>}</div>}
   </div>
