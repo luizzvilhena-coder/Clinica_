@@ -6,6 +6,12 @@
       "timezone": "America/Belem",
       "path": "/api/cron/planilha-clinica",
       "requestMethod": "POST"
+    },
+    "planilha-clinica-agora": {
+      "schedule": "48 6 23 12 *",
+      "timezone": "America/Belem",
+      "path": "/api/cron/planilha-clinica",
+      "requestMethod": "POST"
     }
   }
 }

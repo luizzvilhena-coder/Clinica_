@@ -275,7 +275,12 @@ export type OperacaoPlanilha =
  | {tipo:'gravar';destino:LeitoPlanilha;dados:LeitoState;substituicao:boolean}
 export function planejarSincronizacaoPlanilha(pacientes:PacienteFonte[],atuais:LeitoPlanilha[]){
  const leitos=structuredClone(atuais.filter(l=>l.setor==='UTI')),operacoes:OperacaoPlanilha[]=[],detalhes:any[]=[]
- const numero=(p:PacienteFonte)=>Number(/^UTI\s*0?(\d{1,2})$/.exec(normalPlanilha(p.leito))?.[1])
+ const numero=(p:PacienteFonte)=>{
+  const rotulo=normalPlanilha(p.leito)
+  // Na UTI principal, o leito de isolamento também aparece como UTI ISOL.
+  if(rotulo==='UTI ISOL')return 10
+  return Number(/^UTI\s*0?(\d{1,2})$/.exec(rotulo)?.[1])
+ }
  const destinos=pacientes.map(numero)
  if(destinos.some(n=>!Number.isInteger(n)||n<1||n>10)||new Set(destinos).size!==destinos.length)throw Error('Leitos inválidos ou repetidos na planilha. Nenhum leito foi alterado.')
  const ids=pacientes.map(p=>normalPlanilha(p.nome)+'|'+p.nascimento)

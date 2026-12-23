@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),load=require('./helpers/carregar-ts.cjs')();
 const {createLeito}=load('lib/uti');
-const {planejarSincronizacaoPlanilha,complementarPacientePlanilha}=load('lib/planilha-clinica');
+const {planejarSincronizacaoPlanilha,complementarPacientePlanilha,lerFontePlanilha}=load('lib/planilha-clinica');
 const {executarPlanoPlanilha}=load('lib/planilha-clinica-server');
 const paciente=(nome,leito)=>{const celulas=Array(265).fill('');Object.assign(celulas,{1:'UTI '+leito,2:nome,3:'01/01/1970',7:nome,14:'19/12/26',21:'CEFTRIAXONA 2G EV 24/24H',31:'CETAMINA 50MG EV',40:'NORADRENALINA EV',91:'CVC 19/12/2026',96:'CEFTRIAXONA',97:'19/12/26',109:'HDA '+nome});return {linha:leito+11,leito:'UTI '+leito,nome,nascimento:'1970-01-01',prontuario:nome,admissao:'',celulas,registros:[],hash:nome}};
 const ficha=nome=>({...createLeito(),nomeCompleto:nome,dataNascimento:'1970-01-01',prontuario:nome,hdaP6:'DADO EXCLUSIVO '+nome});
@@ -20,6 +20,24 @@ assert.equal(troca.operacoes.filter(o=>o.tipo==='troca').length,2);
 for(const o of troca.operacoes.filter(o=>o.tipo==='gravar')){assert(!o.substituicao);assert.equal(o.dados.hdaP6,'DADO EXCLUSIVO '+o.dados.nomeCompleto)}
 assert.throws(()=>planejarSincronizacaoPlanilha([p,paciente('OUTRO',3)],[anterior]));
 assert.throws(()=>planejarSincronizacaoPlanilha([p,{...p,leito:'UTI 4'}],[anterior]));
+// A linha de isolamento fica após o separador e usa o mesmo destino de UTI 10.
+const grade=Array.from({length:22},()=>[]);
+Object.assign(grade[8],{3:'DN',7:'PEP',117:'T E X T O',129:'DATA'});
+for(let n=1;n<=10;n++)grade[n===10?21:n+10]=paciente('FICTÍCIO '+n,n).celulas;
+grade[20][1]='U T I : I S O L A M E N T O';
+Object.assign(grade[21],{1:'UTI ISOL',53:'DIPIRONA SE DOR',63:'CABECEIRA ELEVADA',129:'19/12/26',130:'HB 9,8 / CR 1,2'});
+const fonte=lerFontePlanilha(grade),dez=planejarSincronizacaoPlanilha(fonte,[]);
+assert.deepEqual(dez.operacoes.map(o=>o.destino.numero),[1,2,3,4,5,6,7,8,9,10]);
+const isol=fonte.at(-1),d10=dez.operacoes.at(-1).dados;
+assert.equal(d10.planilhaClinicaP6.leitoOrigem,'UTI ISOL');
+assert.equal(d10.labHistory[0].values.hb,'9,8');
+assert(d10.prescManualMarcadores[d10.prescManual.indexOf('DIPIRONA SE DOR')].sos);
+assert(d10.prescManual.includes('CUIDADO: CABECEIRA ELEVADA'));
+const gravados=dez.operacoes.map(o=>({...o.destino,dados:o.dados,versao:1}));
+assert.equal(planejarSincronizacaoPlanilha(fonte,gravados).operacoes.length,0);
+assert.equal(planejarSincronizacaoPlanilha([{...isol,leito:' uti   isol '}],[]).operacoes[0].destino.numero,10);
+assert.throws(()=>planejarSincronizacaoPlanilha([...fonte,paciente('OUTRO',10)],[]),/Leitos inválidos ou repetidos/);
+assert.throws(()=>planejarSincronizacaoPlanilha([{...isol,leito:'UTI ISOL 2'}],[]),/Leitos inválidos ou repetidos/);
 function banco({falhaArquivo=false,falhaSalvar=false,arquivoDivergente=false}={}){
  const historicos=new Map(),salvos=[];let dados=anterior.dados,versao=anterior.versao;
  return {historicos,salvos,async rpc(nome,args){
