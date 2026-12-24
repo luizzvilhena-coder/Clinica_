@@ -21,5 +21,9 @@ process.env.ECLINIC_LAB_GUAMA_SENHA=process.env.ECLINIC_LAB_PINOTTI_SENHA='SINTE
  assert.equal(gravacoes,1)
  assert.equal(dados.hospital,'TESTE')
  assert.equal(Object.keys(dados[metadados.CHAVE_PORTAIS].contas).length,1)
+ process.env.ECLINIC_LAB_PINOTTI_SENHA='OUTRA SENHA SINTETICA'
+ const outraConta=await m.exports.reservarParaTeste({setor:'UTI',numero:1,unidade:'2337339'},'laboratorio')
+ assert(outraConta,'Contas com senhas distintas mantêm reservas e sessões independentes.')
+ assert.equal(Object.keys(dados[metadados.CHAVE_PORTAIS].contas).length,2)
  console.log('OK duas solicitações concorrentes para a mesma conta reservam uma única sessão, inclusive entre hospitais.')
 })().catch(e=>{console.error(e);process.exitCode=1})

@@ -16,7 +16,10 @@ function credencial(tipo:TipoPortalP6,unidade:UnidadeImagem){
 }
 function chaveConta(tipo:TipoPortalP6,unidade:UnidadeImagem){
  const acesso=credencial(tipo,unidade)
- return tipo+':'+createHash('sha256').update(acesso?.usuario.trim()||unidade).digest('hex').slice(0,24)
+ return tipo+':'+createHash('sha256').update(acesso?acesso.usuario.trim()+'\0'+acesso.senha:unidade).digest('hex').slice(0,24)
+}
+function contaRestaurada(consulta:ConsultaAutomaticaP6|undefined,tipo:TipoPortalP6,unidade:UnidadeImagem){
+ return consulta?.estado==='erro'&&consulta.aviso==='A conta deste hospital ainda não está configurada.'&&!!credencial(tipo,unidade)
 }
 async function lerLeito(a:AlvoExamesP6){
  const db=bancoPortaisP6(),q=db.from(a.setor==='UTI'?'uti_leitos':'p6_setor_leitos').select('dados,versao,numero').eq('numero',a.numero)
@@ -51,7 +54,7 @@ export async function estadoExamesP6(a:AlvoExamesP6,tipo:TipoPortalP6){
 export async function solicitarExamesP6(a:AlvoExamesP6,tipo:TipoPortalP6,forcar=false){
  const r=await lerLeito(a);if(!r)return null
  const identidade=identidadePortal(r.dados),anterior=r.dados.examesAutomaticosP6?.[tipo],mesmo=anterior?.identidade===identidade&&anterior.unidade===a.unidade
- if(mesmo&&!forcar&&(anterior.estado==='consultando'&&anterior.solicitadoEm>Date.now()-270000||anterior.estado==='fila'||anterior.tentarEm&&anterior.tentarEm>Date.now()))return anterior
+ if(mesmo&&!forcar&&!contaRestaurada(anterior,tipo,a.unidade)&&(anterior.estado==='consultando'&&anterior.solicitadoEm>Date.now()-270000||anterior.estado==='fila'||anterior.tentarEm&&anterior.tentarEm>Date.now()))return anterior
  const consulta:ConsultaAutomaticaP6={identidade,unidade:a.unidade,estado:pacienteValido(r.dados)?'fila':'identificacao',solicitadoEm:Date.now(),tentativas:mesmo?anterior.tentativas:0,retomar:!!(mesmo&&['parcial','erro'].includes(anterior.estado)),...(mesmo?{laboratorio:anterior.laboratorio,imagens:anterior.imagens,concluidos:anterior.concluidos}:{})}
  if(consulta.estado==='identificacao')consulta.aviso='Confira nome completo e data de nascimento na identificação do paciente.'
  await gravarConsulta(a,tipo,consulta)
@@ -176,7 +179,7 @@ export async function processarFilaExamesP6(){
    const previa=(leito.dados as DadosExamesP6).examesAutomaticosP6?.[tipo]
    const cnes=leito.setor.startsWith('UTI privada:')?(previa?.identidade===identidadePortal(leito.dados)?previa.unidade:null):unidade
    if(!cnes)continue
-   if(previa?.identidade===identidadePortal(leito.dados)&&previa.unidade===cnes&&(previa.estado==='identificacao'||previa.tentarEm&&previa.tentarEm>Date.now()||previa.estado==='consultando'&&previa.solicitadoEm>Date.now()-270000))continue
+   if(previa?.identidade===identidadePortal(leito.dados)&&previa.unidade===cnes&&!contaRestaurada(previa,tipo,cnes)&&(previa.estado==='identificacao'||previa.tentarEm&&previa.tentarEm>Date.now()||previa.estado==='consultando'&&previa.solicitadoEm>Date.now()-270000))continue
    jobs[tipo].push({alvo:{setor:leito.setor,numero:leito.numero,unidade:cnes},estado:previa})
   }
  }
