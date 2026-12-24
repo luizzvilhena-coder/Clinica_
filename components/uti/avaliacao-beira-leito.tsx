@@ -1,5 +1,6 @@
 'use client'
 
+import {AVALIACAO_ENFERMARIA_P6,previaNeuroEnfermariaP6,previaOxigenioEnfermariaP6} from '@/lib/avaliacao-enfermaria-p6'
 import {manterAberturaAbaixoP6} from '@/lib/posicao-rolagem'
 import {SeletorCartoesP6} from './faixa-cartoes-p6'
 import {useEffect,useState,type CSSProperties,type ReactNode} from 'react'
@@ -57,10 +58,15 @@ function CardSuporte({id,numero,titulo,icone,previa,rapido,onAbrir,children}:{
 
 export function AvaliacaoBeiraLeito({s,update,numero,hoje,bundleAtivo=false,pediatria=false,onAbrir,setor='UTI',...resto}:Props){
   const props={s,update,numero,hoje,bundleAtivo,setor,...resto}
-  const dvas=DVAS.filter(d=>infusaoAtiva(s.dva?.[d.k]))
-  const sedativos=SEDATIVOS.filter(d=>s.sedoSim&&s.sedo?.[d.k]?.on)
+  const enfermaria=setor==='Enfermaria'
+  const titulo=enfermaria?AVALIACAO_ENFERMARIA_P6.titulo:'Suportes intensivos'
+  const neuroEnfermaria=enfermaria?previaNeuroEnfermariaP6(s):null
+  const dvas=enfermaria?[]:DVAS.filter(d=>infusaoAtiva(s.dva?.[d.k]))
+  const sedativos=enfermaria?[]:SEDATIVOS.filter(d=>s.sedoSim&&s.sedo?.[d.k]?.on)
   const glasgow=glasgowTotal(s)
-  const previaNeurologica=(sedativos.length
+  const previaNeurologica=neuroEnfermaria
+    ?[neuroEnfermaria.estado,neuroEnfermaria.neurologia].filter(Boolean).join(' · ')||'Não informado'
+    :(sedativos.length
     ?[...previasSedoComDose(s),s.rass&&'RASS '+s.rass,s.bps&&'BPS '+s.bps]
     :[glasgow===null?'Glasgow não informado':'Glasgow '+glasgow+(s.glasgowVerbal==='T'?'T':'/15'),s.sedoStop&&textoStopInfusao(s,'sedo')]
   ).filter(Boolean).join(' · ')
@@ -73,11 +79,11 @@ export function AvaliacaoBeiraLeito({s,update,numero,hoje,bundleAtivo=false,pedi
   if(s.svdSim)adicionar('SVD',s.svdImplante)
   if(s.o2Interface==='iot')adicionar('TOT',s.viaAereaImplante)
   if(s.o2Interface==='tqt')adicionar('TQT',s.viaAereaImplante)
-  return <div onClickCapture={manterAberturaAbaixoP6} aria-label="Suportes intensivos" className="col-span-full mb-2 w-full min-w-0 p-1">
+  return <div onClickCapture={manterAberturaAbaixoP6} aria-label={titulo} className="col-span-full mb-2 w-full min-w-0 p-1">
     <div className="grid w-full grid-cols-1 items-start gap-2">
-      <SeletorCartoesP6 tipo="suportes" rotulo="Suportes intensivos"/>
-      <CardSuporte id={2} numero={numero} onAbrir={onAbrir} titulo="Suporte de O₂ e ventilatório" icone={<Wind size={18}/>} 
-        previa={<>{s.confirmacoes?.o2||s.o2Sim||s.o2Interface==='tqt'?previaSuporteVentilatorio(s)||'Não informado':'Não confirmado'}{s.saturacaoAcima94P6&&' · Sat > 94%: '+(s.saturacaoAcima94P6==='sim'?'Sim':'Não')}{s.cabeceiraGraus&&' · Cabeceira '+s.cabeceiraGraus+'°'}</>}
+      <SeletorCartoesP6 tipo="suportes" rotulo={titulo}/>
+      <CardSuporte id={2} numero={numero} onAbrir={onAbrir} titulo={enfermaria?AVALIACAO_ENFERMARIA_P6.oxigenio:'Suporte de O₂ e ventilatório'} icone={<Wind size={18}/>}
+        previa={enfermaria?previaOxigenioEnfermariaP6(s)||'Não informado':<>{s.confirmacoes?.o2||s.o2Sim||s.o2Interface==='tqt'?previaSuporteVentilatorio(s)||'Não informado':'Não confirmado'}{s.saturacaoAcima94P6&&' · Sat > 94%: '+(s.saturacaoAcima94P6==='sim'?'Sim':'Não')}{s.cabeceiraGraus&&' · Cabeceira '+s.cabeceiraGraus+'°'}</>}
         rapido={s.o2Sim&&['Cateter Nasal','MNR','tqt'].includes(s.o2Interface)&&
           <VazaoRapida nome="Fluxo de O₂" unidade="L/min" valor={s.o2Litros||''}
             confirmar={o2Litros=>update(atual=>({...atual,o2Litros}))}/>}>
@@ -95,7 +101,7 @@ export function AvaliacaoBeiraLeito({s,update,numero,hoje,bundleAtivo=false,pedi
         })}>
         <Terapias {...props} part="dva" pediatria={pediatria}/>
       </CardSuporte>}
-      <CardSuporte id={3} numero={numero} onAbrir={onAbrir} titulo="Sedação e avaliação neurológica" icone={<Brain size={18}/>} 
+      <CardSuporte id={3} numero={numero} onAbrir={onAbrir} titulo={enfermaria?AVALIACAO_ENFERMARIA_P6.neurologia:'Sedação e avaliação neurológica'} icone={<Brain size={18}/>}
         previa={previaNeurologica}
         rapido={sedativos.map(d=>{
           const registro=s.sedo[d.k],cfg=referenciaSedo(d.k)

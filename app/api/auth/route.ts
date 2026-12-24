@@ -2,7 +2,7 @@ import {conferirSenhaPremium,premiumSecret,gravarAcessoPremium} from '@/lib/prem
 import {lerConfirmacaoEmail} from '@/lib/confirmacao-email'
 import {NextRequest,NextResponse} from 'next/server'
 import {assinarAcesso,conferirSenhaAplicativo,lerAcesso,loginIndividualObrigatorio,mesmaOrigem,type ContextoProfissional} from '@/lib/acesso-assinado'
-import {clienteAutenticacao,COOKIES_PROFISSIONAL,contextoSessao,cookieCadastro,gravarSessao,limparSessao,sessaoProfissional,perfilDaLinha} from '@/lib/autenticacao-profissional'
+import {clienteAutenticacao,COOKIES_PROFISSIONAL,contextoSessao,cookieCadastro,gravarSessao,manterSessaoProfissional,limparSessao,sessaoProfissional,perfilDaLinha} from '@/lib/autenticacao-profissional'
 import {validarPerfilProfissional,validarSenhaProfissional} from '@/lib/profissionais'
 type Bilhete={email:string;finalidade:'cadastro'|'recuperar';metodo?:'senha-existente';exp:number}
 const resposta=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'no-store'}})
@@ -23,18 +23,18 @@ export async function GET(req:NextRequest){
    const propriaSessao=await sessaoProfissional(req)
    if(!propriaSessao?.perfil)return resposta({error:'Sessão profissional necessária.'},401)
    const r=resposta({cpf:propriaSessao.perfil.cpf||''})
-   if(propriaSessao.sessao)gravarSessao(r,propriaSessao.sessao)
+   if(propriaSessao.sessao)gravarSessao(r,propriaSessao.sessao,manterSessaoProfissional(req))
    return r
   }
   if(req.nextUrl.searchParams.has('config'))return resposta({individualObrigatorio:loginIndividualObrigatorio()})
   const s=await contextoSessao(req)
-  if(s){const r=resposta({ok:true,modo:s.contexto.modo,administrador:s.contexto.administrador===true,perfil:s.contexto.autor,profissional:s.contexto.autor?.nomeProfissional||s.contexto.nomeLegado||''});if(s.sessao)gravarSessao(r,s.sessao);return r}
+  if(s){const r=resposta({ok:true,modo:s.contexto.modo,administrador:s.contexto.administrador===true,perfil:s.contexto.autor,profissional:s.contexto.autor?.nomeProfissional||s.contexto.nomeLegado||''});if(s.sessao)gravarSessao(r,s.sessao,manterSessaoProfissional(req));return r}
   const parcial=await sessaoProfissional(req)
   if(parcial){
    const bilhete=await lerAcesso<Bilhete>(req.cookies.get(COOKIES_PROFISSIONAL.cadastro)?.value,'cadastro-profissional')
    if(bilhete&&bilhete.email===parcial.usuario.email){
     const r=resposta({ok:true,completarPerfil:!parcial.perfil,redefinirSenha:bilhete.finalidade==='recuperar',senhaExistente:bilhete.metodo==='senha-existente',email:bilhete.email})
-    if(parcial.sessao)gravarSessao(r,parcial.sessao)
+    if(parcial.sessao)gravarSessao(r,parcial.sessao,manterSessaoProfissional(req))
     return r
    }
    if(!parcial.perfil&&parcial.usuario.email){
@@ -59,8 +59,8 @@ export async function POST(req:NextRequest){
    if(modo==='legado'&&!nome)return resposta({error:'Informe o profissional responsável.'},400)
    const r=resposta({ok:true,modo,profissional:nome});limparSessao(r)
    const c:ContextoProfissional={modo,autor:null,nomeLegado:nome,exp:Date.now()+24*60*60*1000}
-   r.cookies.set('clinica_auth',await assinarAcesso(c,'sessao-aplicativo'),{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',maxAge:86400})
-   r.cookies.set('clinica_mode',modo==='visualizacao'?'visualizacao':'plantao',{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',maxAge:86400});return r
+   r.cookies.set('clinica_auth',await assinarAcesso(c,'sessao-aplicativo'),{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',...(body.manterConectado===true?{maxAge:86400}:{})})
+   r.cookies.set('clinica_mode',modo==='visualizacao'?'visualizacao':'plantao',{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',...(body.manterConectado===true?{maxAge:86400}:{})});return r
   }
   if(acao==='login'){
    if(!emailValido(body.email)||typeof body.password!=='string')return resposta({error:'Confira seu e-mail e senha.'},400)
@@ -74,7 +74,7 @@ export async function POST(req:NextRequest){
    const automatico=perfil.data.premium_automatico===true
    if(abrirPremium&&!automatico&&!premiumSecret())return resposta({error:'Acesso Premium não configurado no servidor.'},503)
    if(abrirPremium&&!automatico&&!conferirSenhaPremium(body.premiumPassword))return resposta({error:'Confira a senha da área Premium.'},401)
-   const r=resposta({ok:true,modo:'profissional',perfil:perfilDaLinha(perfil.data),premium:automatico||abrirPremium,premiumAutomatico:automatico});gravarSessao(r,data.session)
+   const r=resposta({ok:true,modo:'profissional',perfil:perfilDaLinha(perfil.data),premium:automatico||abrirPremium,premiumAutomatico:automatico});gravarSessao(r,data.session,body.manterConectado===true)
    if(abrirPremium&&!automatico)gravarAcessoPremium(r)
    else r.cookies.set('p6_premium','',{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',maxAge:0})
    return r
@@ -104,7 +104,7 @@ export async function POST(req:NextRequest){
    if(perfil.error)throw Error('Não foi possível conferir o cadastro profissional.')
    if(perfil.data){
     if(!perfil.data.ativo)return resposta({error:'Esta conta está inativa. Solicite a liberação ao administrador.'},403)
-    const r=resposta({ok:true,loginConcluido:true});gravarSessao(r,sessao);return r
+    const r=resposta({ok:true,loginConcluido:true});gravarSessao(r,sessao,senha?body.manterConectado===true:manterSessaoProfissional(req));return r
    }
    return liberarCadastro(usuario.email.toLowerCase(),sessao,senhaExistente)
   }

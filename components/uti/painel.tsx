@@ -1,4 +1,5 @@
 'use client'
+import {topicosDoSetorP6,previaNeuroEnfermariaP6,previaOxigenioEnfermariaP6} from '@/lib/avaliacao-enfermaria-p6'
 import {acompanharGravacoesP6} from '@/lib/avisos-leitos-cliente-p6'
 import {FuncoesEliminacoesP6} from './funcoes-eliminacoes-p6'
 import {alterarEliminacoesP6} from '@/lib/funcoes-eliminacoes-p6'
@@ -142,14 +143,13 @@ function PesquisaTopicosPainel({leitoAtivo,leitoSelecionado,estadosLeitos,setor,
   const gasometriaPesquisa = previaGasometria(estadosLeitos[leitoAtivo ?? leitoSelecionado ?? 1])
   const resultadosPesquisaTopico = (() => {
     const termo = normalizarBuscaP6(pesquisaTopico.trim())
-    const permitido=(id:string)=>(setor!=='Enfermaria'||!['6','9','21'].includes(id))&&(setor==='Pediatria'?id!=='saps3':id!=='pediatria')
     const prioritarios=BUSCA_PRIORITARIOS_P6.map(id=>BUSCA_TOPICOS_P6.find(item=>item.id===id&&!item.label.startsWith('Bundle de UTI')))
       .filter((item):item is (typeof BUSCA_TOPICOS_P6)[number]=>Boolean(item))
     const gasometria=gasometriaPesquisa?BUSCA_TOPICOS_P6.find(item=>item.id==='gasometria'):undefined
     const primeiros=gasometria?[gasometria,...prioritarios]:prioritarios
     const candidatos=[...primeiros,...BUSCA_TOPICOS_P6.filter(item=>(!item.label.startsWith('Bundle de UTI')||premium&&usaBundleUti(setor))&&!primeiros.some(primeiro=>primeiro.id===item.id))]
-      .filter(item=>(!item.label.startsWith('Bundle de UTI')||premium&&usaBundleUti(setor))&&permitido(item.id) && (item.id!=='10'||setorTemPrescricaoP6(setor)))
-    return candidatos.filter(item=>!termo||correspondePesquisaMedicaP6(item,termo)).slice(0,8)
+      .filter(item=>(!item.label.startsWith('Bundle de UTI')||premium&&usaBundleUti(setor))&& (item.id!=='10'||setorTemPrescricaoP6(setor)))
+    return topicosDoSetorP6(candidatos,setor).filter(item=>!termo||correspondePesquisaMedicaP6(item,termo)).slice(0,8)
   })()
   const listaPesquisaRef=useRef<HTMLDivElement>(null)
   useEffect(()=>{
@@ -231,6 +231,7 @@ function ultimaDataPrescricaoResumoLeitosP6(s:LeitoState):string{
 }
 function badgesTopicoP6(s:LeitoState|undefined,id:string,setor?:string):BadgeClinicaP6[]{
  if(!s||!s.nomeCompleto?.trim()&&!s.iniciais?.trim()&&!s.diag?.trim())return []
+ if(setor==='Enfermaria'&&(id==='4'||id==='saps3'))return []
  if(id==='saps3'){
   const pontos=pontuacaoSaps3(s)
   if(pontos===null)return []
@@ -296,7 +297,10 @@ function badgesTopicoP6(s:LeitoState|undefined,id:string,setor?:string):BadgeCli
  if(id==='13')return pendenciasVisiveisP6(s).slice(0,5).map(x=>({label:x.nome,kind:'pendencia' as const}))
  if(id==='3'){
   const glasgow=glasgowTotal(s)
-  if(setor==='Enfermaria')return glasgow!==null?[{label:s.glasgowVerbal==='T'?`Glasgow ${glasgow}T`:`Glasgow ${glasgow}/15`,kind:'sedacao' as const}]:[]
+  if(setor==='Enfermaria'){
+   const {estado,neurologia}=previaNeuroEnfermariaP6(s)
+   return [estado,neurologia].filter(Boolean).map(label=>({label,kind:'sedacao' as const}))
+  }
   const ativas=previasSedoComDose(s).map(label=>({label,kind:'sedacao' as const}))
   return [...ativas,...(s.rass?[{label:`RASS ${s.rass}`,kind:'sedacao' as const}]:[]),...(glasgow!==null?[{label:s.glasgowVerbal==='T'?`Glasgow ${glasgow}T`:`Glasgow ${glasgow}/15`,kind:'sedacao' as const}]:[])]
  }
@@ -321,7 +325,7 @@ function badgesTopicoP6(s:LeitoState|undefined,id:string,setor?:string):BadgeCli
   return itens.map(label=>({label,kind:'dispositivos' as const}))
  }
   if(id==='2'){
-  const label=previaSuporteVentilatorio(s)
+  const label=setor==='Enfermaria'?previaOxigenioEnfermariaP6(s):previaSuporteVentilatorio(s)
   return label?[{label,kind:'oxigenio' as const}]:[]
  }
  if(id==='6')return previaDieta(s).map(label=>({label,kind:'dieta' as const}))

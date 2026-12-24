@@ -40,6 +40,7 @@ export function TextInput({
   value,
   onChange,
   type = 'text',
+  textoLivre = false,
   placeholder,
   step,
   min,
@@ -52,6 +53,7 @@ export function TextInput({
   value: string
   onChange: (v: string) => void
   type?: 'text' | 'number' | 'date'
+  textoLivre?: boolean
   placeholder?: string
   step?: string
   min?: number
@@ -64,6 +66,7 @@ export function TextInput({
     <div className={type === 'date' ? 'p6-data-com-limpar flex min-w-0 items-center gap-1' : 'min-w-0'}>
     <input
       type={type}
+      {...(textoLivre&&type==='text'?{lang:'pt-BR',autoCorrect:'on',spellCheck:true,autoCapitalize:'sentences'}:{})}
       inputMode={type === 'number' ? 'decimal' : undefined}
       value={campo.texto}
       step={step}

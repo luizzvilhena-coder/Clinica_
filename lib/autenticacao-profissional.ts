@@ -2,10 +2,24 @@ import {createClient,type Session} from '@supabase/supabase-js'
 import type {NextRequest,NextResponse} from 'next/server'
 import {lerAcesso,loginIndividualObrigatorio,type ContextoProfissional} from './acesso-assinado'
 import type {PerfilProfissional} from './profissionais'
-export const COOKIES_PROFISSIONAL={acesso:'clinica_access',renovacao:'clinica_refresh',cadastro:'clinica_cadastro'} as const
+export const COOKIES_PROFISSIONAL={acesso:'clinica_access',renovacao:'clinica_refresh',cadastro:'clinica_cadastro',permanencia:'clinica_permanencia'} as const
 export function clienteAutenticacao(){const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SECRET_KEY;if(!url||!key)throw Error('Autenticação Supabase não configurada.');return createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}})}
 const opcoes={httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax' as const,path:'/'}
-export function gravarSessao(res:NextResponse,sessao:Session){res.cookies.set(COOKIES_PROFISSIONAL.acesso,sessao.access_token,{...opcoes,maxAge:sessao.expires_in||3600});res.cookies.set(COOKIES_PROFISSIONAL.renovacao,sessao.refresh_token,{...opcoes,maxAge:60*60*24*30});res.cookies.set('clinica_auth','',{...opcoes,maxAge:0});res.cookies.set('clinica_mode','profissional',{...opcoes,maxAge:60*60*24*30})}
+// A preferência só controla a duração dos cookies. A identidade é sempre validada no servidor.
+export function manterSessaoProfissional(req:NextRequest){
+ const escolha=req.cookies.get(COOKIES_PROFISSIONAL.permanencia)?.value
+ if(escolha!==undefined)return escolha==='manter'
+ // O login anterior à opção já usava cookies persistentes.
+ return req.cookies.get('clinica_mode')?.value==='profissional'&&req.cookies.has(COOKIES_PROFISSIONAL.renovacao)
+}
+export function gravarSessao(res:NextResponse,sessao:Session,manter=false){
+ const duracao=manter?{...opcoes,maxAge:60*60*24*30}:opcoes
+ res.cookies.set(COOKIES_PROFISSIONAL.acesso,sessao.access_token,manter?{...opcoes,maxAge:sessao.expires_in||3600}:opcoes)
+ res.cookies.set(COOKIES_PROFISSIONAL.renovacao,sessao.refresh_token,duracao)
+ res.cookies.set(COOKIES_PROFISSIONAL.permanencia,manter?'manter':'sessao',duracao)
+ res.cookies.set('clinica_auth','',{...opcoes,maxAge:0})
+ res.cookies.set('clinica_mode','profissional',duracao)
+}
 export function limparSessao(res:NextResponse){
  for(const cnes of ['2694778','2337339'])res.cookies.set('ec_imagem_'+cnes,'',{...opcoes,path:'/api/imagem-mobilemed',maxAge:0})
  for(const nome of [...Object.values(COOKIES_PROFISSIONAL),'clinica_auth','clinica_mode','p6_premium'])res.cookies.set(nome,'',{...opcoes,maxAge:0})}

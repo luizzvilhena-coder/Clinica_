@@ -144,8 +144,9 @@ export function evolutionText(s: LeitoState, dataPlantao: string, setor='UTI', f
       return [[d.n.toUpperCase(),doseTexto,vazao?(doseTexto?'('+vazao+' ML/H)':vazao+' ML/H'):''].filter(Boolean).join(' ')]
     })
     sections.push(drogas.length?'EM USO DE '+drogas.slice(0,-1).join(', ')+(drogas.length>1?' E ':'')+drogas.at(-1):'DVA ASSINALADA, SEM FÁRMACO ATIVO REGISTRADO')
-  } else if(s.confirmacoes?.dva)sections.push('SEM USO DE DROGAS VASOATIVAS')
-  else if(setor!=='Enfermaria')sections.push('USO DE DROGAS VASOATIVAS NÃO INFORMADO')
+  } else if(setor!=='Enfermaria'){
+    sections.push(s.confirmacoes?.dva?'SEM USO DE DROGAS VASOATIVAS':'USO DE DROGAS VASOATIVAS NÃO INFORMADO')
+  }
 
   const controls: string[] = [tendency(s.fc), tendency(s.pa)].filter(v=>v&&!(setor==='Enfermaria'&&/^(?:HEMODINAMICAMENTE )?(?:ESTÁVEL|INSTÁVEL)$/.test(v)))
   const temperatura=String(s.temp||'').trim().replace('.',',')

@@ -13,7 +13,7 @@ export function ApagarLeitosButton({setor,hospital,profissional,data,turno}:{set
  }catch(e){setErro(e instanceof Error?e.message:'Falha ao apagar.');setBusy(false)}}}>
  <h2 className="text-lg font-extrabold text-red-600">Apagar todos os leitos de {setor}</h2>
  <p className="text-sm">Libera todos os leitos deste setor, incluindo nos outros aparelhos. Os registros arquivados no histórico são preservados. Confira o setor antes de confirmar.</p>
- <label className="block text-sm font-semibold">Senha do aplicativo<input required type="password" autoComplete="current-password" value={senha} onChange={e=>setSenha(e.target.value)} className="block w-full rounded border bg-background p-2"/></label>
+ <label className="block text-sm font-semibold">Senha do aplicativo<input required type="password" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="current-password" value={senha} onChange={e=>setSenha(e.target.value)} className="block w-full rounded border bg-background p-2"/></label>
  <label className="block text-sm font-semibold">Justificativa obrigatória<textarea required minLength={10} value={justificativa} onChange={e=>setJustificativa(e.target.value)} className="block w-full rounded border bg-background p-2"/></label>
  <label className="block text-sm font-semibold">Digite APAGAR para confirmar<input required pattern="APAGAR" value={confirmacao} onChange={e=>setConfirmacao(e.target.value)} className="block w-full rounded border bg-background p-2"/></label>
  {erro&&<p role="alert" className="text-sm font-bold text-red-600">{erro}</p>}

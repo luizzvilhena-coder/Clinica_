@@ -1,3 +1,4 @@
+import {AVALIACAO_ENFERMARIA_P6} from '@/lib/avaliacao-enfermaria-p6'
 import { ITENS_BUNDLE, usaBundleUti } from '@/lib/bundle-uti'
 import { TITULO_ESPECIALISTAS_P6 } from '@/lib/especialidades-p6'
 import {
@@ -30,10 +31,10 @@ export function topicosLaterais(setor: string, temPrescricao: boolean, premium =
       ],
     },
     {
-      ...topico('suporte', 'Suportes intensivos', HeartPulse),
+      ...topico('suporte', setor==='Enfermaria'?AVALIACAO_ENFERMARIA_P6.titulo:'Suportes intensivos', HeartPulse),
       filhos: [
-        topico('2', 'Suporte de O₂ e ventilatório', Activity),
-        topico('3', 'Sedação e Avaliação neurológica', Brain),
+        topico('2', setor==='Enfermaria'?AVALIACAO_ENFERMARIA_P6.oxigenio:'Suporte de O₂ e ventilatório', Activity),
+        topico('3', setor==='Enfermaria'?AVALIACAO_ENFERMARIA_P6.neurologia:'Sedação e Avaliação neurológica', Brain),
         ...(setor !== 'Enfermaria' ? [topico('4', 'Drogas vasoativas e Choque', HeartPulse)] : []),
         topico('5', 'Cateteres e dispositivos', GitFork),
       ],

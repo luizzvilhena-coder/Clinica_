@@ -572,7 +572,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
     aria-label="Editar evolução completa no resumo" readOnly={somenteLeitura}
     className="min-h-36 w-full flex-1 resize-none rounded border bg-background p-2 text-sm leading-relaxed"
     defaultValue={valorInicial.current} data-p6-digitacao-evolucao="true" data-p6-evolucao-leito={numero} data-p6-evolucao-setor={setor}
-    spellCheck={true} autoCorrect="on" autoComplete="off" autoCapitalize="characters" style={{textTransform:'uppercase'}}
+    lang="pt-BR" spellCheck={true} autoCorrect="on" autoCapitalize="sentences" autoComplete="off"
     placeholder="Digite a evolução livre. Salvamento automático." onChange={e=>editarTexto(e.currentTarget.value)} onBlur={()=>{edicaoAtiva.current=false;flush()}}/>
   {premium&&metasPrompt&&<section className="shrink-0 rounded border border-primary/30 bg-card p-2 text-xs" aria-label="Gerar metas clínicas">
    <div className="flex items-center justify-between gap-2"><b>Gerar metas do dia?</b><button data-p6-x type="button" className="rounded border px-2 py-1" aria-label="Fechar metas" onClick={fecharMetas} data-p6-acao="fechar">×</button></div>
@@ -624,7 +624,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    <div className={'p6-comparativo-modal p6-evolucao-completa-resumo p6-clinical-ui'+(comparativoLocal?' p6-comparativo-modal-leitura':'')} style={{'--p6-comparativo-fonte-texto':fonteComparativa,...estiloComparacao} as import('react').CSSProperties}>
     {comparativoLocal?<div className="p6-comparativo-pareado"><TextoComparativoP6 atalhoResumo={false} s={s} id={comparativoLocal} onSelecionar={setComparativoLocal} onFechar={sairComparacaoParaApp}/>{!comparacaoMobile&&<section className="p6-comparativo-atual">
       <strong>EVOLUÇÃO ATUAL</strong>
-      <textarea ref={refComparacao} aria-label="Evolução atual para comparação" readOnly={somenteLeitura} defaultValue={textoAtual.current} style={{fontSize:fonteComparativa}}
+      <textarea lang="pt-BR" spellCheck={true} autoCorrect="on" autoCapitalize="sentences" ref={refComparacao} aria-label="Evolução atual para comparação" readOnly={somenteLeitura} defaultValue={textoAtual.current} style={{fontSize:fonteComparativa}}
        onChange={e=>{if(!somenteLeitura)editarTexto(e.currentTarget.value)}} onBlur={()=>{edicaoAtiva.current=false;concluirEdicao()}}
        />
       {!somenteLeitura&&<div className="p6-comparativo-edicao-acoes"><span role="status">{aviso||(haPendentes?'Salvando automaticamente…':'Salvamento automático')}</span><button type="button" disabled={salvando||!dataSalvar} onClick={salvarRegistro} data-p6-acao="principal">Salvar evolução atual</button></div>}

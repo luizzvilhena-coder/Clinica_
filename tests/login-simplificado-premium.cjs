@@ -14,7 +14,7 @@ function treeNodes(node){if(!node||typeof node!=='object')return[];if(Array.isAr
 function textOf(node){if(node==null||typeof node==='boolean')return'';if(typeof node!=='object')return String(node);if(Array.isArray(node))return node.map(textOf).join('');return textOf(node.props?.children);}
 (async()=>{try{
  process.env.PREMIUM_PASSWORD='premium-ficticio';process.env.CLINICA_SESSION_SECRET='assinatura-ficticia';process.env.NODE_ENV='production';
- const premium=modulo('lib/premium-auth.ts');
+ const premium=modulo('lib/premium-auth.ts',{'./contexto-profissional-server':load('lib/contexto-profissional-server')});
  const api=modulo('app/api/auth/route.ts',{'@/lib/autenticacao-profissional':profissional,'@/lib/premium-auth':premium});
  const body={acao:'login',email:user.email,password:'conta-ficticia',abrirPremium:true,premiumPassword:'premium-ficticio'};
  let r=await api.POST(req(body));assert.equal(r.status,200);assert.equal((await r.json()).premium,true);assert.ok(r.cookies.get('clinica_access'));const cookie=r.cookies.get('p6_premium');assert.ok(premium.validPremiumCookie(cookie.value));assert.equal(cookie.httpOnly,true);assert.equal(cookie.secure,true);assert.equal(cookie.sameSite,'lax');assert.equal(cookie.maxAge,28800);
@@ -35,15 +35,24 @@ function textOf(node){if(node==null||typeof node==='boolean')return'';if(typeof 
  const valores=new Map();const storage={setItem(k,v){valores.set(k,v)},removeItem(k){valores.delete(k)}};global.sessionStorage=storage;global.localStorage=storage;global.location={search:'?next=%2F%3Fsetor%3DSala%2520Vermelha',replace:x=>redirect=x};
  if(fs.readFileSync(path.join(root,'app/login/page.tsx'),'utf8').includes("etapa==='login'")){
  const Page=modulo('app/login/page.tsx',{'react':hooks,'@/lib/profissional-cliente':{atualizarProfissionalDaSessao:async()=>({modo:'profissional'})}}).default;
- const render=()=>{cursor=0;return Page();};
+ const montar=n=>{
+  if(Array.isArray(n))return n.map(montar);
+  if(!n||typeof n!=='object'||!n.props)return n;
+  if(typeof n.type==='function'&&n.props.rotulo&&n.props.id)return montar(n.type(n.props));
+  return {...n,props:{...n.props,children:montar(n.props.children)}};
+ };
+ const render=()=>{cursor=0;return montar(Page());};
  const button=(node,label)=>treeNodes(node).find(x=>x.type==='button'&&textOf(x)===label);
- const setField=(node,label,value)=>{const l=treeNodes(node).find(x=>x.type==='label'&&textOf(x).startsWith(label));assert.ok(l,label);treeNodes(l).find(x=>x.type==='input').props.onChange({target:{value}});};
+ const setField=(node,label,value)=>{const l=treeNodes(node).find(x=>x.type==='label'&&textOf(x).startsWith(label));assert.ok(l,label);const campo=l.props.htmlFor?treeNodes(node).find(x=>x.type==='input'&&x.props.id===l.props.htmlFor):treeNodes(l).find(x=>x.type==='input'||x.type==='select');assert.ok(campo,label);campo.props.onChange({target:{value}});};
  let ui=render(),nav=treeNodes(ui).find(x=>x.type==='nav'&&x.props['aria-label']==='Opções de acesso');assert.deepEqual(treeNodes(nav).filter(x=>x.type==='button').map(textOf),['Criar nova conta','Já recebi o e-mail','Recuperar senha','Entrar na área Premium']);
  button(ui,'Entrar na área Premium').props.onClick();ui=render();assert.ok(button(ui,'Entrar no aplicativo + Premium'));
- setField(ui,'E-mail',user.email);setField(ui,'Local do plantão','PSM Roberto Macedo');setField(ui,'Senha da sua conta no aplicativo','conta-ficticia');setField(ui,'Senha da área Premium','premium-ficticio');ui=render();
+ const local=load('lib/hospitais-documentos-p6').HOSPITAIS_DOCUMENTOS[0].nome;
+ const manter=treeNodes(ui).find(x=>x.type==='input'&&x.props.type==='checkbox');
+ assert.equal(manter.props.checked,false);manter.props.onChange({target:{checked:true}});
+ setField(ui,'E-mail',user.email);setField(ui,'Local do plantão',local);setField(ui,'Senha da sua conta no aplicativo','conta-ficticia');setField(ui,'Senha da área Premium','premium-ficticio');ui=render();
  failPremium=true;await treeNodes(ui).find(x=>x.type==='form').props.onSubmit({preventDefault(){}});assert.equal(redirect,'');assert.ok(textOf(render()).includes('Senha Premium inválida'));
- failPremium=false;await treeNodes(render()).find(x=>x.type==='form').props.onSubmit({preventDefault(){}});assert.equal(calls.at(-1).body.acao,'login');assert.equal(calls.at(-1).body.abrirPremium,true);assert.equal(calls.at(-1).body.premiumPassword,'premium-ficticio');assert.equal(redirect,'/?setor=Sala%20Vermelha');assert.equal(valores.get('uti-painel:hospital'),'PSM Roberto Macedo');
- button(render(),'Voltar ao login').props.onClick();button(render(),'Já recebi o e-mail').props.onClick();ui=render();assert.ok(textOf(ui).includes('Código ou link do e-mail'));treeNodes(ui).find(x=>x.type==='select').props.onChange({target:{value:'confirmado'}});ui=render();assert.ok(textOf(ui).includes('Senha da sua conta no aplicativo'));
+ failPremium=false;await treeNodes(render()).find(x=>x.type==='form').props.onSubmit({preventDefault(){}});assert.equal(calls.at(-1).body.acao,'login');assert.equal(calls.at(-1).body.abrirPremium,true);assert.equal(calls.at(-1).body.manterConectado,true);assert.equal(calls.at(-1).body.premiumPassword,'premium-ficticio');assert.equal(redirect,'/?setor=Sala%20Vermelha');assert.equal(valores.get('uti-painel:hospital'),local);
+ button(render(),'Voltar ao login').props.onClick();button(render(),'Já recebi o e-mail').props.onClick();ui=render();assert.ok(textOf(ui).includes('Código ou link do e-mail'));setField(ui,'Confirmação do e-mail','confirmado');ui=render();assert.ok(textOf(ui).includes('Senha da sua conta no aplicativo'));
  button(ui,'Voltar ao login').props.onClick();button(render(),'Recuperar senha').props.onClick();assert.ok(button(render(),'Enviar código'));
  }
  Object.assign(global,saved);

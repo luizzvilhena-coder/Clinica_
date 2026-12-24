@@ -3,7 +3,7 @@ import {painelDoAutor} from '@/lib/painel-privado'
 import {setoresNegados} from '@/lib/permissoes-setores'
 import {NextRequest,NextResponse} from 'next/server'
 import {assinarAcesso,mesmaOrigem} from '@/lib/acesso-assinado'
-import {contextoSessao,gravarSessao} from '@/lib/autenticacao-profissional'
+import {contextoSessao,gravarSessao,manterSessaoProfissional} from '@/lib/autenticacao-profissional'
 export async function middleware(req:NextRequest){
  const path=req.nextUrl.pathname
  // Esta rota de serviço verifica o segredo do agendador antes de ler ou gravar.
@@ -32,11 +32,16 @@ export async function middleware(req:NextRequest){
       }catch{}
      }
      const res=NextResponse.redirect(destino)
-     if(sessao.sessao)gravarSessao(res,sessao.sessao)
+     if(sessao.sessao)gravarSessao(res,sessao.sessao,manterSessaoProfissional(req))
      res.headers.set('Cache-Control','private, no-store')
      return res
     }
-    if((req.method==='GET'||req.method==='HEAD')&&!path.startsWith('/api/')&&path!=='/admin'&&sessao.contexto.setoresPermitidos?.length){const u=req.nextUrl.clone();u.pathname='/';u.search='';u.searchParams.set('setor',sessao.contexto.setoresPermitidos[0]);return NextResponse.redirect(u)}
+    if((req.method==='GET'||req.method==='HEAD')&&!path.startsWith('/api/')&&path!=='/admin'&&sessao.contexto.setoresPermitidos?.length){const u=req.nextUrl.clone();u.pathname='/';u.search='';u.searchParams.set('setor',sessao.contexto.setoresPermitidos[0])
+     const res=NextResponse.redirect(u)
+     if(sessao.sessao)gravarSessao(res,sessao.sessao,manterSessaoProfissional(req))
+     res.headers.set('Cache-Control','private, no-store')
+     return res
+    }
     return NextResponse.json({error:'Sua conta não possui acesso a este setor.'},{status:403,headers:{'Cache-Control':'no-store'}})
    }
 
@@ -55,7 +60,7 @@ export async function middleware(req:NextRequest){
      res.cookies.set('app_setor_p6',selecionado,{path:'/',sameSite:'lax',maxAge:31536000})
     }
    }
-   if(sessao.sessao)gravarSessao(res,sessao.sessao)
+   if(sessao.sessao)gravarSessao(res,sessao.sessao,manterSessaoProfissional(req))
    res.headers.set('Cache-Control','private, no-store');return res
   }
  }catch{return NextResponse.json({error:'Não foi possível conferir sua sessão. Tente novamente.'},{status:503,headers:{'Cache-Control':'no-store'}})}

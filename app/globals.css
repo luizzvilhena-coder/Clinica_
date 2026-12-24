@@ -3233,6 +3233,12 @@ html body :is(.p6-nextpep-shell,.p6-resumo-popup,.p6-editor-card-painel,.p6-clin
  html *::file-selector-button {
   text-transform: uppercase !important;
  }
+ /* Respeitar a caixa da credencial mesmo quando a senha for revelada. */
+ html :is(input[type=password],input[type=email],input[type=url],input[autocomplete=one-time-code],[data-preservar-minusculas] input,[data-preservar-minusculas] textarea),
+ html :is(input:not([type]),input[type=text],input[type=search],textarea):focus:not([readonly]),
+ html :is([data-preservar-minusculas] input,input[type=password],input[type=email])::placeholder {
+  text-transform: none !important;
+ }
 }
 
 

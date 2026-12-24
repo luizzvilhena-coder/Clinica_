@@ -1,3 +1,4 @@
+import {AVALIACAO_ENFERMARIA_P6,previaNeuroEnfermariaP6,previaOxigenioEnfermariaP6} from '@/lib/avaliacao-enfermaria-p6'
 import {Settings} from 'lucide-react'
 import {CartaoRecolhivelResumoP6} from './cartao-recolhivel-resumo-p6'
 import {sincroniaAtualVm,textoSincroniaVm} from '@/lib/revisao-ventilatoria'
@@ -67,7 +68,15 @@ export function previaSuporteVentilatorio(s:LeitoState){
  return [via,'VM',s.vmModo,...atuais,s.vmSincronico||s.vmAssincronico?textoSincroniaVm(sincroniaAtualVm(s)):'',s.vmParams?.trim()].filter(Boolean).join(' · ')
 }
 
-export function ResumoSuportes({ s, compacto=false,onEditar,somenteLeitura=false,setor='UTI' }: { s: LeitoState; compacto?: boolean;onEditar?:()=>void;somenteLeitura?:boolean;setor?:string }) {
+function itensAvaliacao(s:LeitoState,enfermaria:boolean){
+  if(enfermaria){
+    const {estado,neurologia}=previaNeuroEnfermariaP6(s)
+    return [
+      [AVALIACAO_ENFERMARIA_P6.oxigenio,previaOxigenioEnfermariaP6(s)],
+      ['Estado geral',estado],
+      ['Avaliação neurológica',neurologia],
+    ]
+  }
   const oxigenio=previaSuporteVentilatorio(s)
   const drogas=previasDvaComDose(s)
   const sedativos=previasSedoComDose(s)
@@ -78,6 +87,16 @@ export function ResumoSuportes({ s, compacto=false,onEditar,somenteLeitura=false
     escalaNeurologica(s)==='rass' && s.rass && 'RASS ' + s.rass,
     escalaNeurologica(s)==='glasgow' && glasgow !== null && 'Glasgow ' + glasgow + (s.glasgowVerbal === 'T' ? 'T' : '/15'),
   ].filter(Boolean).join(' · ')
+  return [
+    ['Suporte de O₂ e ventilatório', oxigenio],
+    ['Drogas vasoativas', drogas.join(' · ') || (s.dvaStop ? textoStopInfusao(s,'dva') : s.confirmacoes?.dva && !s.dvaSim ? 'Sem DVA' : '')],
+    ['Sedação e avaliação neurológica', neurologia],
+  ]
+}
+
+export function ResumoSuportes({ s, compacto=false,onEditar,somenteLeitura=false,setor='UTI' }: { s: LeitoState; compacto?: boolean;onEditar?:()=>void;somenteLeitura?:boolean;setor?:string }) {
+  const enfermaria=setor==='Enfermaria'
+  const titulo=enfermaria?AVALIACAO_ENFERMARIA_P6.titulo:'Suportes intensivos'
   const registrados = s.p6Integracoes?.dispositivos || []
   const nomesRegistrados = new Set(registrados.map(item => item.nome?.trim().toLowerCase()))
   const dispositivos = [...new Set([
@@ -89,12 +108,7 @@ export function ResumoSuportes({ s, compacto=false,onEditar,somenteLeitura=false
       ...(s.outrosDispositivosSim ? s.outrosDispositivos || [] : []),
     ].filter(nome => typeof nome === 'string' && !nomesRegistrados.has(nome.trim().toLowerCase())),
   ].filter(Boolean))]
-  const itens = [
-    ['Suporte de O₂ e ventilatório', oxigenio],
-    ['Drogas vasoativas', drogas.join(' · ') || (s.dvaStop ? textoStopInfusao(s,'dva') : s.confirmacoes?.dva && !s.dvaSim ? 'Sem DVA' : '')],
-    ['Sedação e avaliação neurológica', neurologia],
-    ['Cateteres e dispositivos', dispositivos.join(' · ')],
-  ]
+  const itens=[...itensAvaliacao(s,enfermaria),['Cateteres e dispositivos',dispositivos.join(' · ')]]
   const lista=
     <dl className="p6-suportes-lista">
       {itens.map(([rotulo, valor]) => <div key={rotulo} className="p6-suporte-item">
@@ -102,9 +116,9 @@ export function ResumoSuportes({ s, compacto=false,onEditar,somenteLeitura=false
         <dd className="p6-suporte-dados break-words text-[12px] font-normal leading-snug">{valor || '—'}</dd>
       </div>)}
     </dl>
-  if(compacto)return <CartaoRecolhivelResumoP6 titulo="Suportes intensivos" setor={setor} onEditar={onEditar} somenteLeitura={somenteLeitura} classeCorpo="p6-suportes-intensivos">{lista}</CartaoRecolhivelResumoP6>
-  return <section aria-label="Suportes intensivos" className="p6-suportes-intensivos shrink-0 rounded-md border bg-background p-2">
-    <div className="p6-suportes-cabecalho"><h3 className="text-sm font-extrabold">Suportes intensivos</h3>{onEditar&&<button type="button" className="p6-resumo-editar" aria-label="Editar suportes intensivos no resumo" disabled={somenteLeitura} onClick={onEditar} data-p6-engrenagem title="Editar suportes intensivos" data-p6-acao="editar-icone"><Settings aria-hidden="true" strokeWidth={2}/></button>}</div>
+  if(compacto)return <CartaoRecolhivelResumoP6 titulo={titulo} setor={setor} onEditar={onEditar} somenteLeitura={somenteLeitura} classeCorpo="p6-suportes-intensivos">{lista}</CartaoRecolhivelResumoP6>
+  return <section aria-label={titulo} className="p6-suportes-intensivos shrink-0 rounded-md border bg-background p-2">
+    <div className="p6-suportes-cabecalho"><h3 className="text-sm font-extrabold">{titulo}</h3>{onEditar&&<button type="button" className="p6-resumo-editar" aria-label={'Editar '+titulo.toLowerCase()+' no resumo'} disabled={somenteLeitura} onClick={onEditar} data-p6-engrenagem title={'Editar '+titulo.toLowerCase()} data-p6-acao="editar-icone"><Settings aria-hidden="true" strokeWidth={2}/></button>}</div>
     {lista}
   </section>
 }
