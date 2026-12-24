@@ -1,5 +1,7 @@
 import {descreverImagem} from './modalidade-imagem'
 import {createHash} from 'node:crypto'
+import binario from '@sparticuz/chromium'
+import {chromium} from 'playwright-core'
 import type {Page,Frame,Locator} from 'playwright-core'
 import {laudoProvisorio,textoParaAdicionar,dataValida,extrairConclusao,normalizar,type PacientePortal,type Estudo,type UnidadeImagem} from './portal-imagem'
 
@@ -54,8 +56,6 @@ export async function abrirPortal(host:string,etapa:EtapaPortal=()=>{},estado?:E
  etapa('navegador')
  if(ocioso)clearTimeout(ocioso)
  const iniciar=async()=>{
-  const {default:binario}=await import('@sparticuz/chromium')
-  const {chromium}=await import('playwright-core')
   const executablePath=process.env.P6_BROWSER_EXECUTABLE||await binario.executablePath()
   const env=Object.fromEntries(Object.entries(process.env).filter(([k,v])=>v&&['PATH','LD_LIBRARY_PATH','HOME','TMPDIR','FONTCONFIG_PATH','LANG','TZ','SSL_CERT_FILE','SSL_CERT_DIR'].includes(k))) as Record<string,string>
   return chromium.launch({executablePath,args:[...binario.args,'--disable-webgl','--disable-gpu','--no-sandbox','--disable-setuid-sandbox','--disable-dev-shm-usage'],headless:true,env,timeout:25000})
