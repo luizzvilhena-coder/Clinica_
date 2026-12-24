@@ -945,7 +945,7 @@ async function abrirFichaPaciente(page:Page,p:PacientePortal,cnes:UnidadeImagem,
 }
 export async function entrarDiagnogestP6(page:Page,acesso:AcessoPortal,etapa:EtapaPortal=()=>{},entrada=''){
  etapa('site')
- await page.goto(entrada.startsWith(origem+'/')?entrada:urlDiagnogest,{waitUntil:'domcontentloaded',timeout:25000})
+ await page.goto(urlDiagnogest,{waitUntil:'domcontentloaded',timeout:25000})
  etapa('entrada')
  await page.waitForLoadState('networkidle',{timeout:2200}).catch(()=>{})
  const usuario=page.locator('input[id=control_42]:visible')

@@ -39,6 +39,8 @@ async function gravarConsulta(a:AlvoExamesP6,tipo:TipoPortalP6,consulta:Consulta
   if(geracao?.error)throw Error('geracao_leito')
   const registro=await lerLeito(a)
   if(!registro||identidadePortal(registro.dados)!==consulta.identidade)return false
+  const maisRecente=registro.dados.examesAutomaticosP6?.[tipo]
+  if(maisRecente?.identidade===consulta.identidade&&maisRecente.unidade===a.unidade&&maisRecente.solicitadoEm>consulta.solicitadoEm)return false
   const novo=importarExamesAutomaticosP6(registro.dados,tipo,consulta)
   if(a.setor==='UTI'){
    const r=await db.rpc('p6_salvar_leito',{p_numero:a.numero,p_dados:novo,p_saved_at:Date.now(),p_versao:registro.versao,p_geracao:Number(geracao!.data.geracao)})
@@ -186,6 +188,10 @@ export async function processarFilaExamesP6(){
    const unidadeAnterior=previa?.identidade===identidadePortal(leito.dados)?previa.unidade:null
    const cnes=leito.setor.startsWith('UTI privada:')?unidadeAnterior:unidade||unidadeAnterior
    if(!cnes)continue
+   if(tipo==='laboratorio'&&previa?.identidade===identidadePortal(leito.dados)&&previa.unidade===cnes&&previa.laboratorio?.length){
+    const importado=importarExamesAutomaticosP6(leito.dados,tipo,previa)
+    if(importado.labHistory!==leito.dados.labHistory||importado.gasometriasP6!==leito.dados.gasometriasP6)await gravarConsulta({setor:leito.setor,numero:leito.numero,unidade:cnes},tipo,previa).catch(()=>{})
+   }
    if(previa?.identidade===identidadePortal(leito.dados)&&previa.unidade===cnes&&!contaRestaurada(previa,tipo,cnes)&&(previa.estado==='identificacao'||previa.tentarEm&&previa.tentarEm>Date.now()||previa.estado==='consultando'&&previa.solicitadoEm>Date.now()-270000))continue
    jobs[tipo].push({alvo:{setor:leito.setor,numero:leito.numero,unidade:cnes},estado:previa})
   }

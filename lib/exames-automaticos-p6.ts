@@ -18,7 +18,7 @@ export function importarExamesAutomaticosP6(atual:DadosExamesP6,tipo:TipoPortalP
  if(identidadePortal(atual)!==consulta.identidade)return atual
  let resultado=atual
  if(tipo==='laboratorio'){
-  const novos=ultimasDuasDatasLaboratorioP6(consulta.laboratorio||[]).filter(b=>!b.pendencias?.length&&!labGasoSalvoP6(atual,b))
+  const novos=ultimasDuasDatasLaboratorioP6(consulta.laboratorio||[]).filter(b=>!b.pendencias?.some(p=>!p.endsWith(' (contagem absoluta)'))&&!labGasoSalvoP6(atual,b))
   if(novos.length)resultado=salvarLabGasoP6(atual,novos) as DadosExamesP6
  }else{
   const imagens=[...(atual.examesImagem||[])]

@@ -15,6 +15,12 @@ assert.deepEqual(novo.condutas,s.condutas)
 assert.equal((s.labHistory||[]).length,0)
 assert.equal(importarExamesAutomaticosP6(novo,'laboratorio',c).labHistory.length,2)
 assert.equal(importarExamesAutomaticosP6(s,'laboratorio',{...c,identidade:'outro paciente'}),s)
+const semAbsoluto={...b('2026-12-24','rotina-com-percentual',{hb:'10,4',neutrofilos:'70%'}),pendencias:['NEUT (contagem absoluta)']}
+const importacaoParcial=importarExamesAutomaticosP6(s,'laboratorio',{...c,laboratorio:[semAbsoluto]})
+assert.equal(importacaoParcial.labHistory[0].values.hb,'10,4')
+assert.equal(importacaoParcial.labHistory[0].values.neutrofilos,'70%')
+assert.deepEqual(importacaoParcial.condutas,s.condutas)
+assert.equal((importarExamesAutomaticosP6(s,'laboratorio',{...c,laboratorio:[{...semAbsoluto,pendencias:['HB']}]}).labHistory||[]).length,0)
 const pendente={id:'pendente',data:'2026-12-24',hora:'10:00',tipo:'TC de crânio',estado:'pendente',leitura:'Laudo preliminar'}
 assert.equal(importarExamesAutomaticosP6(s,'imagem',{...c,imagens:[pendente]}).examesImagem.length,0)
 const conferido={id:'conferir',data:'2026-12-24',hora:'10:00',tipo:'TC de crânio',estado:'conferir',leitura:'Documento sem assinatura'}
