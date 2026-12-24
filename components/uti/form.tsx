@@ -62,8 +62,7 @@ export function TextInput({
   'aria-label'?: string
 }) {
   const campo = useCampoTextoFluido(value, onChange)
-  return (
-    <div className={type === 'date' ? 'p6-data-com-limpar flex min-w-0 items-center gap-1' : 'min-w-0'}>
+  const input = (
     <input
       type={type}
       {...(textoLivre&&type==='text'?{lang:'pt-BR',autoCorrect:'on',spellCheck:true,autoCapitalize:'sentences'}:{})}
@@ -78,7 +77,26 @@ export function TextInput({
       onBlur={e=>{if(normalizarAoConfirmar){const valor=normalizarAoConfirmar(e.currentTarget.value);if(valor!==e.currentTarget.value)campo.digitar(valor)}campo.confirmar()}}
       className={cn(controlBase, 'h-10', className)}
     />
-    {type === 'date' && <button type="button" aria-label="Zerar data e deixar sem registro" title="Zerar data — deixar sem registro" onClick={() => {campo.digitar('');campo.confirmar()}} className="h-10 shrink-0 rounded-md border border-border px-2 text-base font-normal italic" disabled={!value} data-p6-acao="perigo">Limpar</button>}
+  )
+  return type === 'date'
+    ? <DataComLimpar valor={campo.texto} rotulo={ariaLabel} onLimpar={()=>{campo.digitar('');campo.confirmar()}}>{input}</DataComLimpar>
+    : <div className="min-w-0">{input}</div>
+}
+
+export function DataComLimpar({ children, valor, rotulo, onLimpar }: {
+  children: ReactNode
+  valor: string
+  rotulo?: string
+  onLimpar: () => void
+}) {
+  return (
+    <div className="p6-data-com-limpar flex min-w-0 items-center gap-1">
+      {children}
+      <button type="button" data-p6-acao="perigo" disabled={!valor} onClick={onLimpar}
+        aria-label={rotulo ? 'Limpar ' + rotulo : 'Zerar data e deixar sem registro'}
+        title="Zerar data — deixar sem registro" className="shrink-0 rounded-md border border-border px-2">
+        Limpar
+      </button>
     </div>
   )
 }

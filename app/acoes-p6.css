@@ -96,7 +96,8 @@
     display: flex !important;
   }
 
-  button[data-p6-acao] {
+  button[data-p6-acao],
+  :where([id$="-topico-gasometria"] [data-p6-acoes="linha"], [data-mobile-grupo="suporte"] .p6-vm-esconder-no-pc) > button[aria-expanded] {
     --altura: calc(var(--acao-altura) / var(--acao-zoom, 1));
     --borda: var(--acao-borda);
     --fundo: var(--acao-papel);
@@ -429,13 +430,181 @@
     overflow-wrap: anywhere !important;
     line-height: 1.3 !important;
   }
-  @media (max-width: 540px) {
-    .p6-laboratorio-acoes button[data-p6-acao] { --acao-padding: 4px; --acao-fonte: 11px; }
-    .p6-laboratorio-acoes button[data-p6-acao] > svg { display: none !important; }
+  /* Na ficha, só a área de toque compensa o zoom. As letras acompanham
+     os rótulos (14 px) e, nas barras de confirmação, o título (16 px). */
+  details:is([data-mobile-grupo="exames"], [data-mobile-grupo="suporte"],
+             [data-mobile-grupo="plano"], [id$="-topico-11"]) {
+    --p6-fonte-comando: 14px;
+
+    & :is([data-p6-acoes="linha"], .p6-vm-salvar-config):has(> button[data-p6-acao="principal"]),
+    & button[data-p6-acao="principal"] {
+      --p6-fonte-comando: 16px;
+    }
+    & button:is([data-p6-acao="incluir"], [data-p6-acao="editar"], [data-p6-acao="secundaria"],
+                [data-p6-acao="cancelar"], [data-p6-acao="principal"], [data-p6-acao="perigo"],
+                [role="radio"], [role="tab"], [data-p6-acoes="linha"] > button[aria-expanded],
+                .p6-vm-esconder-no-pc > button[aria-expanded]) {
+      font-size: var(--p6-fonte-comando) !important;
+      font-weight: 600 !important;
+      font-style: normal !important;
+      letter-spacing: .01em !important;
+      line-height: 1.25 !important;
+      word-break: normal !important;
+      overflow-wrap: normal !important;
+      hyphens: none !important;
+    }
+    & .p6-inclusao-registro {
+      display: flex !important;
+      flex-wrap: wrap !important;
+      justify-content: flex-end !important;
+    }
+    & .p6-inclusao-registro > div { flex: 1 1 12rem; }
+    & .p6-inclusao-registro > button[data-p6-acao] {
+      width: auto !important;
+      min-width: min(100%, 9rem) !important;
+      white-space: nowrap !important;
+    }
+    & .p6-inclusao-registro > div :is(input,select) {
+      min-height: calc(var(--acao-altura) / var(--acao-zoom, 1)) !important;
+      font-size: var(--p6-fonte-comando) !important;
+    }
+    & .p6-vm-esconder-no-pc > button[aria-expanded],
+    & .p6-laboratorio-acoes ~ button[data-p6-acao] {
+      display: flex !important;
+      margin-inline-start: auto !important;
+      width: fit-content !important;
+    }
+    & .p6-condutas-acoes { grid-auto-rows: 1fr; }
+    & .p6-problemas-adicionar { justify-content: flex-end; }
+    & .p6-problemas-adicionar > label { flex-basis: 12rem !important; }
+    & .p6-imagem-dados-linha {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)) !important;
+    }
+    & .p6-dispositivo-edicao { container: p6-dispositivo / inline-size; }
+    & .p6-dispositivo-edicao > label:last-of-type { grid-column: 1 / -1; }
+
+    /* Uma coleta pode conter laudo longo. A faixa rola entre cartões,
+       e as ações do cartão atual ficam visíveis junto do resultado. */
+    & [data-tipo-faixa="culturas"] .p6-faixa-itens {
+      width: 100% !important;
+      grid-auto-columns: minmax(min(100%, 29rem), 1fr) !important;
+    }
+    & .p6-cultura-cartao, & .p6-cultura-registro {
+      min-width: 0 !important;
+      white-space: normal !important;
+      overflow-wrap: anywhere !important;
+    }
+    & .p6-cultura-registro { flex-wrap: wrap !important; justify-content: flex-end; }
+    & .p6-cultura-registro > div:first-child { flex: 1 1 12rem !important; min-width: 0; }
+
+    /* Reservar a data inteira, inclusive o calendário nativo. Se não
+       couberem juntos, o botão ocupa a linha de baixo, sem cobrir o ano. */
+    & .p6-data-com-limpar {
+      display: flex !important;
+      width: 100% !important;
+      max-width: none !important;
+      flex-wrap: wrap !important;
+      gap: 6px !important;
+    }
+    & .p6-data-com-limpar > input[type="date"] {
+      font-size: var(--p6-fonte-comando) !important;
+      flex: 1 0 min(100%, 10rem) !important;
+      min-width: 0 !important;
+      max-width: 100% !important;
+      min-height: calc(34px / var(--acao-zoom, 1)) !important;
+    }
+    & .p6-data-com-limpar > button[data-p6-acao] {
+      --p6-fonte-comando: 14px;
+      white-space: nowrap !important;
+      padding-inline: .65em !important;
+    }
+    & :is(.p6-stop-data-hora, article[data-coleta-id] details > .grid) {
+      display: flex !important;
+      flex-wrap: wrap !important;
+      align-items: flex-start !important;
+    }
+    & :is(.p6-stop-data-hora, article[data-coleta-id] details > .grid) > label {
+      flex: 1 1 11rem;
+      min-width: 0;
+    }
+    & :is(.p6-stop-data-hora, article[data-coleta-id] details > .grid) > label:first-child {
+      flex: 2 1 16.5rem;
+    }
+    & :is(.p6-stop-data-hora, article[data-coleta-id]) input[type="time"] {
+      font-size: var(--p6-fonte-comando) !important;
+      min-height: calc(34px / var(--acao-zoom, 1)) !important;
+    }
+    & .p6-vm-datas > .grid {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 15.375rem), 1fr)) !important;
+      gap: 8px !important;
+    }
+    & :is(.p6-vm-sincronia, .p6-ventilacao-corpo [role="tablist"]) {
+      display: flex !important;
+      flex-wrap: wrap !important;
+      max-width: 100% !important;
+      min-width: 0 !important;
+    }
+    & .p6-vm-sincronia > label { flex: 1 0 auto; white-space: nowrap !important; }
+    & .p6-o2-tres-controles {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.75rem), 1fr)) !important;
+      gap: 12px !important;
+    }
+    & .p6-simnao-opcoes > button[role="radio"] {
+      flex: 1 0 auto !important;
+      min-width: 3.5em !important;
+      min-height: calc(32px / var(--acao-zoom, 1)) !important;
+      white-space: nowrap !important;
+    }
   }
-  @media (max-width: 359px) {
-    .p6-laboratorio-acoes { grid-template-columns: 1fr 1fr !important; }
-    .p6-laboratorio-acoes > button:nth-of-type(3) { grid-column: 1 / -1; }
+
+  /* Reservar espaço para o nome da especialidade antes de anexar fotos. */
+  [id$="-topico-11"] div:has(> strong + div > .p6-adicionar-foto) {
+    justify-content: flex-end !important;
+    & > strong {
+      flex: 1 1 12rem !important;
+      white-space: normal !important;
+      overflow-wrap: anywhere;
+    }
+  }
+  @container p6-dispositivo (max-width: 31rem) {
+    .p6-dispositivo-edicao > label { grid-column: 1 / -1; }
+    .p6-dispositivo-edicao [data-p6-acoes="linha"] { --acao-padding: 6px; }
+  }
+
+  .p6-faixa-cartoes:is([data-tipo-faixa="exames"], [data-tipo-faixa="suportes"], [data-tipo-faixa="plano"])
+    .p6-faixa-cartao {
+    flex-wrap: nowrap !important;
+    & :is(.p6-topic-topline, .p6-topic-label, strong) {
+      font-size: 14px !important;
+      font-weight: 600 !important;
+      line-height: 1.2 !important;
+      white-space: normal !important;
+      text-wrap: balance;
+      text-overflow: clip !important;
+    }
+  }
+
+  /* A largura disponível já considera o zoom do usuário. */
+  .p6-laboratorio-acoes {
+    container: p6-lab / inline-size;
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+  .p6-laboratorio-acoes > button[data-p6-acao] {
+    grid-column: span 2;
+    --acao-padding: 4px;
+    width: 100% !important;
+    min-height: max(3.5rem, var(--altura)) !important;
+  }
+  @container p6-lab (max-width: 38rem) {
+    .p6-laboratorio-acoes > button[data-p6-acao] > svg { display: none !important; }
+  }
+  @container p6-lab (max-width: 30rem) {
+    .p6-laboratorio-acoes > button[data-p6-acao] { grid-column: span 3; }
+    .p6-laboratorio-acoes > button[data-p6-acao]:nth-of-type(3) { grid-column: 1 / -1; }
+  }
+  @container p6-lab (max-width: 20rem) {
+    .p6-laboratorio-acoes > button[data-p6-acao] { grid-column: 1 / -1; }
   }
 
   .p6-patient-actions[data-p6-acoes="linha"] {
@@ -459,7 +628,6 @@
     width: fit-content !important;
     flex: none !important;
   }
-  .p6-laboratorio-acoes > button:nth-of-type(3):last-of-type { justify-self: end; }
   @media (min-width: 768px) and (max-width: 1000px) {
     .p6-resumo-sinais-card .p6-sinais-resumo .p6-sinal-resumo > dt {
       font-size: calc(9px / var(--acao-zoom, 1)) !important;

@@ -10,7 +10,7 @@ import type { SectionProps } from '../types'
 import { calcTfg, diffDays, ANTIMICROBIANOS, type Atb } from '@/lib/uti'
 import {useDicionarioClinicoP6} from '@/lib/dicionario-clinico-cliente-p6'
 import {nomesCadastradosP6} from '@/lib/dicionario-clinico-p6'
-import {AutoCompleteInput,alinharAcoesDireitaP6} from '../form'
+import {AutoCompleteInput,DataComLimpar,alinharAcoesDireitaP6} from '../form'
 import {antibioticosAtuaisBundleP6} from '@/lib/bundle-prescricao-atual'
 import {nomeAntibioticoCardP6} from '@/lib/antibioticos-alias-p6'
 import {dataTrocaAtbP6,nomeAtbTrocaP6,trocarAntibioticoP6} from '@/lib/troca-antibiotico-p6'
@@ -59,7 +59,15 @@ export function IconeDispositivo({nome}:{nome:string}){
  const Icon=/SVD|Cistostomia|Nefrostomia|Duplo J|Ureterostomia/i.test(nome)?Droplets:/CVC|PICC|Port-a-Cath|Acesso|Cateter arterial|Shilley|Permcath|ECMO/i.test(nome)?Syringe:/TOT|TQT|Dreno torácico|Pigtail/i.test(nome)?Wind:/DVE|DVP|lombar|PIC|subgaleal/i.test(nome)?Brain:/SNE|SNG|nasojejunal|Gastrostomia|Jejunostomia|Colostomia|Ileostomia/i.test(nome)?Utensils:/dreno|penrose|portovac|jackson|blake/i.test(nome)?Droplets:Activity
  return <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Icon aria-hidden="true" size={24} strokeWidth={2.4}/></span>
 }
-function Campo({nome,valor,onChange,type='text'}:{nome:string;valor:string;onChange:(v:string)=>void;type?:string}){return <label className="p6-campo-data-limpar min-w-0"><span className={lbl}>{nome}</span><input className={inp} type={type} value={valor} onChange={e=>onChange(e.target.value)} onKeyDown={e=>{if(type==='text'&&e.key==='Enter'){e.preventDefault();onChange(e.currentTarget.value.toLocaleUpperCase('pt-BR'))}}} onBlur={e=>{if(type==='text')onChange(e.currentTarget.value.toLocaleUpperCase('pt-BR'))}}/>{type==='date'&&<button type="button" className="p6-limpar-data mt-1 block w-full text-left text-[10px] text-primary" onClick={()=>onChange('')}>Limpar data</button>}</label>}
+function Campo({nome,valor,onChange,type='text'}:{nome:string;valor:string;onChange:(v:string)=>void;type?:string}){
+ const controle=<input className={inp} type={type} value={valor} onChange={e=>onChange(e.target.value)} onKeyDown={e=>{if(type==='text'&&e.key==='Enter'){e.preventDefault();onChange(e.currentTarget.value.toLocaleUpperCase('pt-BR'))}}} onBlur={e=>{if(type==='text')onChange(e.currentTarget.value.toLocaleUpperCase('pt-BR'))}}/>
+ return <label className="p6-campo-data-limpar min-w-0">
+  <span className={lbl}>{nome}</span>
+  {type==='date'
+    ? <DataComLimpar valor={valor} rotulo={nome} onLimpar={()=>onChange('')}>{controle}</DataComLimpar>
+    : controle}
+ </label>
+}
 function normalizarLado(valor:string){const v=valor.trim().toLocaleLowerCase('pt-BR');if(['e','esq','esquerdo','esquerda','left'].includes(v))return 'Esquerdo';if(['d','dir','direito','direita','right'].includes(v))return 'Direito';return valor}
 function legadosParaRevisao(s:SectionProps['s']){
  const outros=dispositivosLegadosBundle(s)
@@ -125,7 +133,7 @@ export function IntegracoesP6({s,set,update,hoje,confirmarSalvamento,part='all',
     </button>
    </div>)}
   </FaixaCartoesP6></div>}
-  {emEdicao&&(()=>{const r=emEdicao,categoria=categoriaDoRegistro(r.nome);return <div id={dispositivoEditorId} key={r.id} className="mt-2 grid min-w-0 grid-cols-2 gap-2 rounded-xl border border-border bg-card p-2.5 [&>*]:min-w-0">
+  {emEdicao&&(()=>{const r=emEdicao,categoria=categoriaDoRegistro(r.nome);return <div id={dispositivoEditorId} key={r.id} className="p6-dispositivo-edicao mt-2 grid min-w-0 grid-cols-2 gap-2 rounded-xl border border-border bg-card p-2.5 [&>*]:min-w-0">
   <div className="col-span-2 text-xs font-bold text-primary">{categoria} · {r.nome}</div>
   <label className="col-span-2"><span className={lbl}>Nome do dispositivo / cuidado</span><input className={inp} key={r.id+'-'+r.nome} defaultValue={r.nome} onBlur={e=>{const nome=e.currentTarget.value.trim();if(nome&&nome!==r.nome)atualizar(r.id,{nome});else e.currentTarget.value=r.nome}} /></label>
  <Campo nome="Data" type="date" valor={r.data} onChange={v=>atualizar(r.id,{data:v})}/>
@@ -136,7 +144,7 @@ export function IntegracoesP6({s,set,update,hoje,confirmarSalvamento,part='all',
  <Campo nome="Indicação / justificativa" valor={r.justificativa} onChange={v=>atualizar(r.id,{justificativa:v})}/>
   </>}
   <Campo nome={categoria==='Estomias'||categoria==='Feridas e curativos'?'Encerramento do registro (se houver)':'Data da retirada (se houver)'} type="date" valor={r.retirado||''} onChange={v=>atualizar(r.id,{retirado:v})}/>
- <div ref={el=>{alinharAcoesDireitaP6(el);el?.style.setProperty('grid-column','auto','important')}} className="flex justify-end gap-2" data-p6-acoes="linha"><button type="button" className="rounded border px-2 py-1 text-destructive" onClick={()=>{patch({dispositivos:registros.filter(x=>x.id!==r.id)});setExpandido('')}} data-p6-acao="perigo">Excluir</button><button type="button" className="rounded bg-primary px-2 py-1 text-primary-foreground" onClick={()=>setExpandido('')} data-p6-acao="principal">Confirmar</button></div>
+ <div ref={alinharAcoesDireitaP6} className="flex justify-end gap-2" data-p6-acoes="linha"><button type="button" className="rounded border px-2 py-1 text-destructive" onClick={()=>{patch({dispositivos:registros.filter(x=>x.id!==r.id)});setExpandido('')}} data-p6-acao="perigo">Excluir</button><button type="button" className="rounded bg-primary px-2 py-1 text-primary-foreground" onClick={()=>setExpandido('')} data-p6-acao="principal">Confirmar</button></div>
   </div>})()}
  </div>} 
 {(part==='all'||part==='diurese')&&<div className="rounded-lg border border-border p-2"><div className="font-semibold">Diurese e balanço hídrico · {x.viaUrinaria|| (svd?'SVD':'não informado')} · {x.padraoUrinario||'padrão não informado'}</div>
