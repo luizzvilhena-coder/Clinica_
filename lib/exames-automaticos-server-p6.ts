@@ -183,7 +183,8 @@ export async function processarFilaExamesP6(){
   if(!leito.dados?.nomeCompleto?.trim())continue
   for(const tipo of ['laboratorio','imagem'] as const){
    const previa=(leito.dados as DadosExamesP6).examesAutomaticosP6?.[tipo]
-   const cnes=leito.setor.startsWith('UTI privada:')?(previa?.identidade===identidadePortal(leito.dados)?previa.unidade:null):unidade
+   const unidadeAnterior=previa?.identidade===identidadePortal(leito.dados)?previa.unidade:null
+   const cnes=leito.setor.startsWith('UTI privada:')?unidadeAnterior:unidade||unidadeAnterior
    if(!cnes)continue
    if(previa?.identidade===identidadePortal(leito.dados)&&previa.unidade===cnes&&!contaRestaurada(previa,tipo,cnes)&&(previa.estado==='identificacao'||previa.tentarEm&&previa.tentarEm>Date.now()||previa.estado==='consultando'&&previa.solicitadoEm>Date.now()-270000))continue
    jobs[tipo].push({alvo:{setor:leito.setor,numero:leito.numero,unidade:cnes},estado:previa})
