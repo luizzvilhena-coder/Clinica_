@@ -102,18 +102,18 @@ export function ImportarRegistrosP6({s,update,confirmarSalvamento,hoje,setor='',
   }catch{setAviso('Falha ao confirmar no banco. A revisão foi preservada nesta aba.')}finally{setSalvando(false)}
  }
  const titulo=modo==='completo'?'IMPORTAR HDA, ADMISSÕES OU EVOLUÇÃO COMPLETA':modo==='imagem'?'IMPORTAR VÁRIOS EXAMES':'IMPORTAR AVALIAÇÕES E INTERCONSULTAS'
- return <section data-p6-frame="none" hidden={ocultarBotao&&!aberto} className="p6-importar-registros space-y-3 p-2">
-  <button hidden={ocultarBotao} data-p6-import type="button" aria-expanded={aberto} className="mx-auto block w-fit max-w-full rounded border border-primary px-3 py-2 font-semibold" onClick={()=>setAberto(!aberto)}>{aberto?'FECHAR IMPORTAÇÃO':titulo}</button>
-  {aberto&&s&&leituraCompleta&&<div className="space-y-2">
-   <button type="button" className="rounded border px-3 py-2 text-sm" onClick={()=>setLeituraCompleta(null)}>Voltar ao texto colado</button>
+ return <section data-p6-frame="none" hidden={ocultarBotao&&!aberto} className="p6-importar-registros space-y-3 p-2" data-p6-acoes="bloco">
+  <button hidden={ocultarBotao} data-p6-import type="button" aria-expanded={aberto} className="mx-auto block w-fit max-w-full rounded border border-primary px-3 py-2 font-semibold" onClick={()=>setAberto(!aberto)} data-p6-acao="secundaria">{aberto?'FECHAR IMPORTAÇÃO':titulo}</button>
+  {aberto&&s&&leituraCompleta&&<div className="space-y-2" data-p6-acoes="bloco">
+   <button type="button" className="rounded border px-3 py-2 text-sm" onClick={()=>setLeituraCompleta(null)} data-p6-acao="secundaria">Voltar ao texto colado</button>
    <ImportarProntuarioP6 setor={setor} s={s} update={update} leituraInicial={leituraCompleta}/>
   </div>}
-  {aberto&&!leituraCompleta&&<div className="space-y-3">
+  {aberto&&!leituraCompleta&&<div className="space-y-3" data-p6-acoes="bloco">
    <label className="block">Texto original<textarea className={campo} rows={7} value={original} onChange={e=>setOriginal(e.target.value)} placeholder={modo==='imagem'?'TC de crânio 07/11: ... TC de tórax 08/11: ...':modo==='especialista'?'INTERCONSULTAS:\n- Nefrologia 07/11: ...\n- Cirurgia 08/11: ...':'HDA: ... SV 07/11: ... [8 do 11 CTI]: ...'}/></label>
-   <button data-p6-import type="button" disabled={salvando||!original.trim()} className="rounded bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50" onClick={separar}>SEPARAR PARA REVISÃO</button>
-   {revisao&&<fieldset disabled={salvando} className="space-y-3">
-    <button type="button" className="rounded bg-primary px-4 py-2 font-bold text-primary-foreground disabled:opacity-50" onClick={()=>void salvar()}>{salvando?'SALVANDO...':'SALVAR TUDO'}</button>
-    {modo==='completo'&&<div className="space-y-2"><label className="block font-semibold">HDA<textarea className={campo} rows={5} value={hda} onChange={e=>setHda(e.target.value)}/></label>{hda.trim()&&<button type="button" className="rounded border border-primary px-3 py-2 text-sm font-semibold text-primary" onClick={()=>void salvar({ids:[],hda:true})}>SALVAR SÓ HDA</button>}</div>}
+   <button data-p6-import type="button" disabled={salvando||!original.trim()} className="rounded bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50" onClick={separar} data-p6-acao="secundaria">SEPARAR PARA REVISÃO</button>
+   {revisao&&<fieldset disabled={salvando} className="space-y-3" data-p6-acoes="bloco">
+    <button type="button" className="rounded bg-primary px-4 py-2 font-bold text-primary-foreground disabled:opacity-50" onClick={()=>void salvar()} data-p6-acao="principal">{salvando?'SALVANDO...':'SALVAR TUDO'}</button>
+    {modo==='completo'&&<div className="space-y-2" data-p6-acoes="bloco"><label className="block font-semibold">HDA<textarea className={campo} rows={5} value={hda} onChange={e=>setHda(e.target.value)}/></label>{hda.trim()&&<button type="button" className="rounded border border-primary px-3 py-2 text-sm font-semibold text-primary" onClick={()=>void salvar({ids:[],hda:true})} data-p6-acao="principal">SALVAR SÓ HDA</button>}</div>}
     {registros.map((a,i)=><article key={a.id} className="space-y-2 rounded-lg border bg-muted/20 p-3">
      <strong>{i+1}. {rotulos[a.destino]} — {a.nome||'Identificação a confirmar'}</strong>
      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -122,9 +122,9 @@ export function ImportarRegistrosP6({s,update,confirmarSalvamento,hoje,setor='',
       <label>Data (opcional)<input className={campo} type="date" value={a.data} onChange={e=>editar(a.id,{data:e.target.value})}/></label>
      </div>
      <label className="block">Texto<textarea className={campo} rows={5} value={a.texto} onChange={e=>editar(a.id,{texto:e.target.value})}/></label>
-     <div className="flex flex-wrap gap-2"><button type="button" className="rounded border border-primary px-3 py-1.5 text-xs font-semibold text-primary" onClick={()=>void salvar({ids:[a.id],hda:false})}>SALVAR ESTE REGISTRO</button><button type="button" className="rounded border px-2 py-1 text-xs" onClick={()=>setRegistros(v=>v.filter(b=>b.id!==a.id))}>Retirar da importação</button></div>
+     <div className="flex flex-wrap gap-2" data-p6-acoes="linha"><button type="button" className="rounded border px-2 py-1 text-xs" onClick={()=>setRegistros(v=>v.filter(b=>b.id!==a.id))} data-p6-acao="perigo">Retirar da importação</button><button type="button" className="rounded border border-primary px-3 py-1.5 text-xs font-semibold text-primary" onClick={()=>void salvar({ids:[a.id],hda:false})} data-p6-acao="principal">SALVAR ESTE REGISTRO</button></div>
     </article>)}
-    <button type="button" className="rounded border px-3 py-2" onClick={()=>setRegistros(v=>[...v,{id:crypto.randomUUID(),destino:modo==='completo'?'admissao':modo,nome:'',data:'',texto:''}])}>+ Separar outro registro manualmente</button>
+    <button type="button" className="rounded border px-3 py-2" onClick={()=>setRegistros(v=>[...v,{id:crypto.randomUUID(),destino:modo==='completo'?'admissao':modo,nome:'',data:'',texto:''}])} data-p6-acao="incluir">+ Separar outro registro manualmente</button>
    </fieldset>}
    {outros&&<details className="rounded border p-2"><summary className="cursor-pointer font-semibold">Outros trechos — não serão salvos por este botão</summary><p className="whitespace-pre-wrap text-sm">{outros}</p></details>}
   </div>}

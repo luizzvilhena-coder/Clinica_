@@ -27,7 +27,7 @@ export function ConfirmacaoPrescricaoP6({identidade,numero,setor,children}:{iden
     if(e.key==='Tab'){const botoes=Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));const primeiro=botoes[0],ultimo=botoes.at(-1);if(e.shiftKey&&document.activeElement===primeiro){e.preventDefault();ultimo?.focus()}else if(!e.shiftKey&&document.activeElement===ultimo){e.preventDefault();primeiro?.focus()}}
    }}>
     <strong id={tituloId}>{pedido.titulo}</strong>{erro&&<p role="alert">{erro}</p>}
-    <footer><button type="button" ref={cancelarRef} onClick={()=>setPedido(null)}>{pedido.cancelar||'Cancelar'}</button><button type="button" className="p6-confirmacao-prescricao-confirmar" disabled={!!erro} onClick={confirmar}>{pedido.confirmar||'Confirmar'}</button></footer>
+    <footer data-p6-acoes="linha"><button type="button" ref={cancelarRef} onClick={()=>setPedido(null)} data-p6-acao="cancelar">{pedido.cancelar||'Cancelar'}</button><button type="button" className="p6-confirmacao-prescricao-confirmar" disabled={!!erro} onClick={confirmar} data-p6-acao="principal">{pedido.confirmar||'Confirmar'}</button></footer>
    </section>
   </div>,document.body)}</Contexto.Provider>
 }

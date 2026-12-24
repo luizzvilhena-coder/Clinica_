@@ -27,6 +27,6 @@ function makePdf(pages:{title:string;pres:string[];probs:string[]}[]){
 }
 export function ResumoPrescricaoProblemasButton({plantao}:{plantao:Plantao}){
  const baixar=()=>{const pages=Array.from({length:10},(_,i)=>{const st=loadLeito(i+1);if(!st)return null;const s=st.data;const pres=[...prescricaoAuto(s),...(s.prescManual||[]).filter(Boolean)];const auto=computeAutoProblems(s) as Record<string,boolean>;const override=s.probOverride as Record<string,boolean>;const probs=PROBLEMAS.filter(p=>Boolean(override[p.k] ?? auto[p.k])).map(p=>String(p.label));if(s.outrosSim&&s.outrosTxt)probs.push(s.outrosTxt);return{title:'LEITO '+String(i+1).padStart(2,'0')+(s.iniciais?' - '+s.iniciais:''),pres,probs}}).filter(Boolean) as {title:string;pres:string[];probs:string[]}[];if(!pages.length)return alert('Nenhum leito preenchido.');const blob=makePdf(pages);const url=URL.createObjectURL(blob);abrirPdfNovaAba(url);setTimeout(()=>URL.revokeObjectURL(url),60000)}
- return <button type="button" onClick={baixar} className="flex h-11 items-center justify-center gap-2 rounded-md border border-primary px-4 text-sm font-semibold text-primary"><FileDown className="size-4"/>Abrir PDF — Prescrição + problemas ativos</button>
+ return <button type="button" onClick={baixar} className="flex h-11 items-center justify-center gap-2 rounded-md border border-primary px-4 text-sm font-semibold text-primary" data-p6-acao="documento"><FileDown className="size-4"/>Abrir PDF — Prescrição + problemas ativos</button>
 }
 

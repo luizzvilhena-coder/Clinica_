@@ -72,9 +72,9 @@ export function ResgatarPaciente({ onResgatado }: { onResgatado: (destino: numbe
   return <section className="min-w-0 rounded-lg border border-border bg-card px-2 py-2">
     <h2 className="mb-1 text-xs font-bold"><Clock aria-hidden="true" className="p6-historico-icone"/>Resgatar paciente do histórico</h2>
     <p className="mb-2 text-[11px] leading-tight text-muted-foreground">Busque pelo nome, confira o registro e escolha um leito livre. O histórico original permanece disponível.</p>
-    <div className="flex min-w-0 flex-wrap gap-1.5">
+    <div className="flex min-w-0 flex-wrap gap-1.5" data-p6-acoes="campo">
       <input aria-label="Nome do paciente a resgatar" className="h-8 min-w-0 flex-1 rounded-md border bg-background px-2 text-xs" placeholder="Nome do paciente" value={busca} onChange={e => setBusca(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void buscar() }} />
-      <button type="button" disabled={ocupado} onClick={() => void buscar()} className="h-8 rounded-md border px-2 text-xs font-bold disabled:opacity-50">Buscar</button>
+      <button type="button" disabled={ocupado} onClick={() => void buscar()} className="h-8 rounded-md border px-2 text-xs font-bold disabled:opacity-50" data-p6-acao="secundaria">Buscar</button>
     </div>
     {grupos.length > 0 && <div className="mt-2 space-y-2">
       <label className="block text-xs font-semibold">Paciente
@@ -91,12 +91,12 @@ export function ResgatarPaciente({ onResgatado }: { onResgatado: (destino: numbe
             {grupo.versoes.map(item => <option key={item.id} value={item.id}>{item.dataNascimento || 'Nascimento não informado'} · leito {item.numero} · {new Date(item.salvo_em).toLocaleString('pt-BR', { timeZone: 'America/Belem' })}</option>)}
           </select>
         </label>
-        <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5" data-p6-acoes="campo">
           <select aria-label="Leito de destino do resgate" className="h-8 min-w-0 rounded-md border bg-background px-2 text-xs" value={destino} onChange={e => setDestino(e.target.value)}>
             <option value="">Escolha o leito livre</option>
             {Array.from({ length: 10 }, (_, i) => i + 1).map(n => <option key={n} value={n}>Leito {String(n).padStart(2, '0')}</option>)}
           </select>
-          <button type="button" disabled={ocupado || !id || !destino} onClick={() => void resgatar()} className="h-8 rounded-md bg-primary px-2 text-xs font-bold text-primary-foreground disabled:opacity-50">{ocupado ? 'Confirmando...' : 'Resgatar para este leito'}</button>
+          <button type="button" disabled={ocupado || !id || !destino} onClick={() => void resgatar()} className="h-8 rounded-md bg-primary px-2 text-xs font-bold text-primary-foreground disabled:opacity-50" data-p6-acao="principal">{ocupado ? 'Confirmando...' : 'Resgatar para este leito'}</button>
         </div>
       </>}
     </div>}

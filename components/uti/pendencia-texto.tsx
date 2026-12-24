@@ -34,9 +34,9 @@ export function PendenciaTexto({item,update,confirmarSalvamento}:{item:Pendencia
  }
  return <div className="space-y-2 rounded-md border border-primary/40 p-2">
   <label className="block">Pendência<textarea ref={campo} rows={1} aria-label="Texto da pendência" value={texto} onChange={e=>setTexto(e.target.value)} className="mt-1 block w-full min-w-0 resize-none [field-sizing:content] whitespace-pre-wrap rounded border bg-background p-2 [overflow-wrap:anywhere]"/></label>
-  <div className="p6-acoes-registro">
-   <button type="button" disabled={salvando} className="p6-acao-excluir rounded border px-3 py-2 text-destructive" onClick={excluir}>Excluir</button>
-   <button type="button" disabled={salvando||!texto.trim()} onClick={()=>void salvar()} className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-50">{salvando?'Salvando…':'Salvar'}</button>
+  <div className="p6-acoes-registro" data-p6-acoes="linha">
+   <button type="button" disabled={salvando} className="p6-acao-excluir rounded border px-3 py-2 text-destructive" onClick={excluir} data-p6-acao="perigo">Excluir</button>
+   <button type="button" disabled={salvando||!texto.trim()} onClick={()=>void salvar()} className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-50" data-p6-acao="principal">{salvando?'Salvando…':'Salvar'}</button>
   </div>
   {aviso&&<p role="status" className="text-xs">{aviso}</p>}
  </div>

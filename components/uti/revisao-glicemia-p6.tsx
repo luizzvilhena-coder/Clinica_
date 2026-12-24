@@ -55,10 +55,10 @@ function Afericoes({s,update,setor='UTI',numero=0,mostrarMomento=false}:Props&{m
    const chave=chaveAfericao(a),id=chave+':'+a.valor
    return <div className="p6-afericao-registrada flex flex-wrap items-center gap-1.5 border-b py-1" key={id}>
     <span className="min-w-0 flex-1"><b>{a.valor} mg/dL</b> · {a.data.split('-').reverse().join('/')} · {a.hora}{a.momento?' · '+a.momento:''}</span>
-    <div className="ml-auto flex flex-wrap justify-end gap-1">
-     {excluir===id?<><button type="button" className={bot+' border-red-500 text-red-700 dark:text-red-300'} onClick={()=>remover(a)}>Confirmar exclusão</button><button type="button" className={bot} onClick={()=>setExcluir(null)}>Cancelar</button></>:<>
-      <button type="button" aria-label={'Editar aferição de '+a.data+' às '+a.hora} className={bot} disabled={linhas.some(l=>l.original&&chaveAfericao(l.original)===chave)} onClick={()=>{setLinhas(v=>[...v,{id:crypto.randomUUID(),valor:String(a.valor),data:a.data,hora:a.hora,momento:a.momento||'',original:a}]);setExcluir(null)}}>Editar</button>
-      <button type="button" aria-label={'Excluir aferição de '+a.data+' às '+a.hora} className={bot+' border-red-500 text-red-700 dark:text-red-300'} onClick={()=>setExcluir(id)}>Excluir</button>
+    <div className="ml-auto flex flex-wrap justify-end gap-1" data-p6-acoes="linha">
+     {excluir===id?<><button type="button" className={bot+' border-red-500 text-red-700 dark:text-red-300'} onClick={()=>remover(a)} data-p6-acao="perigo">Confirmar exclusão</button><button type="button" className={bot} onClick={()=>setExcluir(null)} data-p6-acao="cancelar">Cancelar</button></>:<>
+      <button type="button" aria-label={'Editar aferição de '+a.data+' às '+a.hora} className={bot} disabled={linhas.some(l=>l.original&&chaveAfericao(l.original)===chave)} onClick={()=>{setLinhas(v=>[...v,{id:crypto.randomUUID(),valor:String(a.valor),data:a.data,hora:a.hora,momento:a.momento||'',original:a}]);setExcluir(null)}} data-p6-acao="editar">Editar</button>
+      <button type="button" aria-label={'Excluir aferição de '+a.data+' às '+a.hora} className={bot+' border-red-500 text-red-700 dark:text-red-300'} onClick={()=>setExcluir(id)} data-p6-acao="perigo">Excluir</button>
      </>}
     </div>
    </div>
@@ -70,12 +70,12 @@ function Afericoes({s,update,setor='UTI',numero=0,mostrarMomento=false}:Props&{m
    <label>Hora<input className={inp} type="time" value={l.hora} onChange={e=>editar(l.id,{hora:e.target.value})}/></label>
    {mostrarMomento&&<label className="col-span-3">Momento<select className={inp} value={l.momento} onChange={e=>editar(l.id,{momento:e.target.value})}><option value="">Selecionar</option>{momentos.map(m=><option key={m}>{m}</option>)}</select></label>}
    {l.erro&&<p className="col-span-3 text-red-700 dark:text-red-300" role="alert">{l.erro}</p>}
-   <div className="p6-afericao-decisoes col-span-3 flex items-center justify-end gap-2">
-    <button type="button" className={bot+' border-red-500 text-red-700 dark:text-red-300'} onClick={()=>cancelar(l.id)}>Cancelar</button>
-    <button type="button" className={bot+' border-primary bg-primary text-primary-foreground'} onClick={()=>gravar(l)}>Confirmar</button>
+   <div className="p6-afericao-decisoes col-span-3 flex items-center justify-end gap-2" data-p6-acoes="linha">
+    <button type="button" className={bot+' border-red-500 text-red-700 dark:text-red-300'} onClick={()=>cancelar(l.id)} data-p6-acao="cancelar">Cancelar</button>
+    <button type="button" className={bot+' border-primary bg-primary text-primary-foreground'} onClick={()=>gravar(l)} data-p6-acao="principal">Confirmar</button>
    </div>
   </div>)}
-  <div className="p6-afericoes-acoes"><button type="button" className={bot+' p6-mais-afericao'} onClick={()=>{const linha=vazia();setLinhas(v=>[...v,linha])}}>+ Aferição</button></div>
+  <div className="p6-afericoes-acoes" data-p6-acoes="linha"><button type="button" className={bot+' p6-mais-afericao'} onClick={()=>{const linha=vazia();setLinhas(v=>[...v,linha])}} data-p6-acao="incluir">+ Aferição</button></div>
  </div>
 }
 export function ControleGlicemiaIntegrada({s,update,setor='UTI',numero}:Props){

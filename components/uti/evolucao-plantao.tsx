@@ -306,16 +306,16 @@ export function EvolucaoPlantaoButton({ plantao, states, premium, setor='UTI' }:
   if (!premium) return null
 
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-2" data-p6-acoes="linha">
+    <button type="button" onClick={()=>abrirUltimaEvolucaoEditavel(setor)} className="min-h-11 rounded-md border border-primary/40 px-3 py-2 text-sm font-semibold text-primary" data-p6-acao="secundaria">Abrir última edição salva</button>
     <button
       type="button"
       onClick={gerar}
-      className="flex h-11 items-center justify-center gap-2 rounded-md border border-primary px-4 text-sm font-semibold text-primary"
+      className="flex h-11 items-center justify-center gap-2 rounded-md border border-primary px-4 text-sm font-semibold text-primary" data-p6-acao="documento"
     >
       <FileDown className="size-4" />
       PDF de evoluções por leito
     </button>
-    <button type="button" onClick={()=>abrirUltimaEvolucaoEditavel(setor)} className="min-h-11 rounded-md border border-primary/40 px-3 py-2 text-sm font-semibold text-primary">Abrir última edição salva</button>
     </div>
   )
 }

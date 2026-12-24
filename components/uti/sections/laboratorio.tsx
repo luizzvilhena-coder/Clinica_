@@ -181,13 +181,13 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
               <strong className="text-sm">{tipo}</strong>
               {coletas.map((c,i)=><div key={c.id} className="p6-cultura-registro flex items-center gap-2 rounded border bg-card p-2 text-xs">
                 <div className="flex-1"><b>{coletas.length>1?`Registro ${i+1} · `:''}{c.data?dataBR(c.data):c.solicitacao?'Solicitada em '+dataBR(c.solicitacao):''}{'hora' in c&&c.hora?' · '+c.hora:''}{'material' in c&&c.material?' · '+c.material:''}{'amostra' in c&&c.amostra?' · '+c.amostra:''}</b> · {c.pendente?(c.detalhe==='Amostra pendente'&&!c.data?'AMOSTRA PENDENTE':'RESULTADO PENDENTE'):<>{c.detalhe?.trim()||'Patógeno não informado'}{c.sensibilidade?.trim()?' · '+c.sensibilidade:''}</>}</div>
-                <div className="p6-acoes-registro">
+                <div className="p6-acoes-registro" data-p6-acoes="linha">
                 <button type="button" className="p6-acao-excluir rounded border border-red-500/40 px-2 py-1" onClick={()=>{
                   if(!window.confirm('Excluir somente este registro de '+tipo+'?'))return;
                   update(st=>{const atual=st.culturas[tipo];if(!atual)return st;if(c.id==='principal')return {...st,culturas:{...st.culturas,[tipo]:{...atual,on:false,detalhe:'',data:'',sensibilidade:'',pendente:false}}};return {...st,culturas:{...st.culturas,[tipo]:{...atual,coletas:(atual.coletas||[]).filter(item=>item.id!==c.id)}}}});
                   setCulturaAberta(false);
-                }}>Excluir</button>
-                <button type="button" className="p6-acao-azul rounded border px-2 py-1 font-semibold" onClick={()=>{setCulturaSelecionada(tipo);setColetaAtiva(c.id);setCulturaAberta(true)}}>Editar</button>
+                }} data-p6-acao="perigo">Excluir</button>
+                <button type="button" className="p6-acao-azul rounded border px-2 py-1 font-semibold" onClick={()=>{setCulturaSelecionada(tipo);setColetaAtiva(c.id);setCulturaAberta(true)}} data-p6-acao="editar">Editar</button>
                 </div>
               </div>)}
               {(grupo.resultados||[]).map(item=><div key={item.id} className="rounded border bg-card p-2 text-xs"><b>Registro anterior</b> · {dataBR(item.coletaData||item.resultadoData)} · {item.detalhe||'Patógeno não informado'}{item.sensibilidade?' · '+item.sensibilidade:''}</div>)}
@@ -212,10 +212,10 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
                 <Field label="Patógeno / resultado"><AutoCompleteInput value={coleta.detalhe||''} onChange={detalhe=>patch({detalhe})} options={PATOGENOS} placeholder="Ex.: negativo ou patógeno identificado"/></Field>
                 <div className="min-w-0 space-y-1"><Field label="Sensibilidade"><TextInput value={coleta.sensibilidade||''} onChange={sensibilidade=>patch({sensibilidade})} placeholder="Antibiograma"/></Field><label className="p6-cultura-pendente flex min-h-9 cursor-pointer items-center justify-end gap-2 text-sm"><input type="checkbox" checked={Boolean(coleta.pendente)} onChange={e=>patch({pendente:e.target.checked})}/>Pendente</label></div>
               </div>
-              <div className="p6-acoes-registro"><button type="button" disabled={salvando} className="rounded bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50" onClick={()=>{
+              <div className="p6-acoes-registro" data-p6-acoes="linha"><button type="button" disabled={salvando} className="rounded bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50" onClick={()=>{
                 const id=coletaAtiva,snapshot={data:coleta.data||'',detalhe:coleta.detalhe||'',sensibilidade:coleta.sensibilidade||'',pendente:Boolean(coleta.pendente)};
                 void confirmar(dados=>{const salvo=dados.culturas?.[tipo];const registro=id==='principal'?salvo:salvo?.coletas?.find(x=>x.id===id);return Boolean(registro&&registro.on&&registro.data===snapshot.data&&registro.detalhe===snapshot.detalhe&&(registro.sensibilidade||'')===snapshot.sensibilidade&&Boolean(registro.pendente)===snapshot.pendente)},'CULTURA SALVA E CONFIRMADA NO BANCO').then(ok=>{if(ok)setCulturaAberta(false)});
-              }}>Salvar cultura</button></div>
+              }} data-p6-acao="principal">Salvar cultura</button></div>
             </div>
           })()}
         </div>
@@ -229,27 +229,27 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
         </Field>
         <div data-p6-frame="none" className="space-y-2 rounded border border-primary/30 bg-primary/5 p-2 text-xs">
           <LaboratorioManualRapidoP6 s={s} numero={numero} setor={setor} hoje={hoje} update={update} confirmarSalvamento={confirmarSalvamento} opcaoDetalhesImportacao={<label className="flex min-w-0 items-center gap-1.5 text-right font-semibold"><input type="checkbox" className="shrink-0" checked={detalhesResumo} onChange={e=>setDetalhesResumo(e.target.checked)}/> Incluir detalhes do hemograma/leucograma</label>} acoesImportacao={[
-            <button data-p6-import type="button" disabled={!textoImportacao.trim()||salvando||lendo} className="flex min-h-14 w-full min-w-0 items-center justify-center rounded bg-primary px-2 py-2 text-center font-semibold text-primary-foreground disabled:opacity-50" onClick={()=>void separarImportacao()}>{lendo?'LENDO EXAMES...':'SEPARAR COLETAS'}</button>,
-          <button type="button" disabled={!textoImportacao.trim()||salvando||lendo} className="flex min-h-14 w-full min-w-0 items-center justify-center rounded border border-emerald-600 bg-emerald-600 px-2 py-2 text-center font-semibold text-white disabled:opacity-50" onClick={resumirLaboratorio}>RESUMIR LABORATÓRIO</button>
+            <button data-p6-import type="button" disabled={!textoImportacao.trim()||salvando||lendo} className="flex min-h-14 w-full min-w-0 items-center justify-center rounded bg-primary px-2 py-2 text-center font-semibold text-primary-foreground disabled:opacity-50" onClick={()=>void separarImportacao()} data-p6-acao="secundaria">{lendo?'LENDO EXAMES...':'SEPARAR COLETAS'}</button>,
+          <button type="button" disabled={!textoImportacao.trim()||salvando||lendo} className="flex min-h-14 w-full min-w-0 items-center justify-center rounded border border-emerald-600 bg-emerald-600 px-2 py-2 text-center font-semibold text-white disabled:opacity-50" onClick={resumirLaboratorio} data-p6-acao="secundaria">RESUMIR LABORATÓRIO</button>
           ]}/>
           <span className="block text-muted-foreground">Os exames da mesma coleta ficam juntos. O horário é opcional.</span>
-          <button type="button" className="rounded border px-2 py-1 font-semibold" onClick={()=>setCadastroLab({termo:'',nome:'',ocupado:false,erro:''})}>Memorizar nome de exame</button>
+          <button type="button" className="rounded border px-2 py-1 font-semibold" onClick={()=>setCadastroLab({termo:'',nome:'',ocupado:false,erro:''})} data-p6-acao="secundaria">Memorizar nome de exame</button>
         </div>
         {cadastroLab&&<div className="space-y-2 rounded border p-2 text-xs" aria-label="Memorizar nome de exame">
           <p>Associe apenas o nome do laudo ao nome desejado. A associação será usada nas próximas leituras; valores e dados de pacientes não entram no dicionário.</p>
           <div className="grid gap-2 sm:grid-cols-2"><label>Nome no laudo<TextInput value={cadastroLab.termo} onChange={termo=>setCadastroLab(c=>c?{...c,termo}:c)}/></label><label>Nome no app<AutoCompleteInput value={cadastroLab.nome} onChange={nome=>setCadastroLab(c=>c?{...c,nome}:c)} options={catalogoCadastroP6('LABORATORIO')}/></label></div>
           {cadastroLab.erro&&<p role="alert">{cadastroLab.erro}</p>}
-          <div className="flex justify-end gap-2"><button type="button" disabled={cadastroLab.ocupado} onClick={()=>setCadastroLab(null)}>Cancelar</button><button type="button" disabled={cadastroLab.ocupado} className="rounded bg-primary px-3 py-2 text-primary-foreground" onClick={()=>void cadastrarLab()}>Confirmar nome</button></div>
+          <div className="flex justify-end gap-2" data-p6-acoes="linha"><button type="button" disabled={cadastroLab.ocupado} onClick={()=>setCadastroLab(null)} data-p6-acao="cancelar">Cancelar</button><button type="button" disabled={cadastroLab.ocupado} className="rounded bg-primary px-3 py-2 text-primary-foreground" onClick={()=>void cadastrarLab()} data-p6-acao="principal">Confirmar nome</button></div>
         </div>}
         {aviso&&<p role={aviso.includes('AINDA NÃO')?'alert':'status'} className={'rounded border p-2 text-sm font-bold '+(aviso.includes('AINDA NÃO')?'border-red-600 text-red-700':'border-emerald-600 text-emerald-800')}>{aviso}</p>}
         {blocosImportados.length>0&&<div ref={revisao} className="space-y-2" aria-label="Revisão dos laboratórios importados">
-          {blocosImportados.length>1&&<div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-xs">REVISE AS COLETAS ANTES DE SALVAR</strong><button type="button" disabled={salvando} className="rounded bg-emerald-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50" onClick={()=>void salvarTodosBlocos()}>SALVAR TUDO ({blocosImportados.length})</button></div>}
+          {blocosImportados.length>1&&<div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-xs">REVISE AS COLETAS ANTES DE SALVAR</strong><button type="button" disabled={salvando} className="rounded bg-emerald-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50" onClick={()=>void salvarTodosBlocos()} data-p6-acao="principal">SALVAR TUDO ({blocosImportados.length})</button></div>}
           {coletaReunida&&<div className="flex flex-wrap items-center justify-end gap-2 text-xs">
             <span>Se os resultados forem da mesma coleta, reúna-os e confira o horário.</span>
             <button type="button" disabled={salvando} className="rounded border px-3 py-2 font-semibold" onClick={()=>{
               setBlocosImportados([paraRevisao(coletaReunida)])
               setAviso('Confira a data e os resultados antes de salvar.'+(coletaReunida.horaColeta?'':' O horário ficou em branco.'))
-            }}>Reunir em uma coleta</button>
+            }} data-p6-acao="secundaria">Reunir em uma coleta</button>
           </div>}
           {blocosImportados.map((bloco,i)=><article key={bloco.id} data-coleta-id={bloco.id} className="space-y-2 rounded border bg-muted/20 p-2">
             <div className="flex items-center justify-between gap-2"><b className="text-xs">Coleta{blocosImportados.length>1?' '+(i+1):''}</b><span className="text-[11px] text-muted-foreground">{LAB_FIELDS.filter(([key])=>bloco.values[key]).length+(bloco.values.outrosExames?.length||0)+(bloco.gasometrias||[]).reduce((n,g)=>n+Object.values(g.valores).filter(Boolean).length+Object.values(g.complementares||{}).filter(Boolean).length,0)} valores reconhecidos{bloco.pendencias?.length?' · Conferir '+[...new Set(bloco.pendencias)].join(', '):''}</span></div>
@@ -262,7 +262,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
               setBlocosImportados(lista=>lista.map(b=>b.id===novo.id?paraRevisao(novo):b))
             }}/>
             <label className="block min-w-0 text-xs font-semibold [&_textarea]:whitespace-pre [&_textarea]:overflow-x-auto">Resultado do laboratório<TextArea compact value={bloco.resultado} onChange={resultado=>editarBloco(bloco.id,{resultado})} /></label>
-            <div className="flex justify-end gap-2">{bloco.id.startsWith('dg-')&&<button type="button" disabled={salvando} className="rounded border px-3 py-1.5 text-xs" onClick={()=>{setBlocosImportados(v=>v.filter(x=>x.id!==bloco.id));setAviso('')}}>Cancelar</button>}<button type="button" disabled={salvando} className="rounded bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground disabled:opacity-50" onClick={()=>void salvarBloco(bloco)}>{bloco.id.startsWith('dg-')?'Salvar alterações':'CONFIRMAR E SALVAR ESTA COLETA'}</button></div>
+            <div className="flex justify-end gap-2" data-p6-acoes="linha">{bloco.id.startsWith('dg-')&&<button type="button" disabled={salvando} className="rounded border px-3 py-1.5 text-xs" onClick={()=>{setBlocosImportados(v=>v.filter(x=>x.id!==bloco.id));setAviso('')}} data-p6-acao="cancelar">Cancelar</button>}<button type="button" disabled={salvando} className="rounded bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground disabled:opacity-50" onClick={()=>void salvarBloco(bloco)} data-p6-acao="principal">{bloco.id.startsWith('dg-')?'Salvar alterações':'CONFIRMAR E SALVAR ESTA COLETA'}</button></div>
           </article>)}
         </div>}
         <p className="text-[11px] text-muted-foreground">Confira os valores identificados antes de salvar. As setas indicam apenas aumento, redução ou estabilidade.</p>
@@ -274,7 +274,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
       <div className="order-1 rounded-lg border border-primary/30 p-2 space-y-2" aria-label="Laboratórios recentes">
         <div data-p6-frame="none" className="p6-laboratorio-historico-topo flex items-center justify-between gap-2">
           <strong className="min-w-0 text-sm text-primary">Laboratórios recentes</strong>
-          <button type="button" className={'rounded-md border px-3 py-2 text-sm font-bold '+(mostrarHistorico?'border-red-600 bg-red-600 text-white':'border-emerald-600 bg-emerald-600 text-white')} onClick={()=>setMostrarHistorico(v=>!v)}><Clock aria-hidden="true" className="p6-historico-icone"/>{mostrarHistorico?'Fechar histórico':'Abrir histórico'}</button>
+          <button type="button" className={'rounded-md border px-3 py-2 text-sm font-bold '+(mostrarHistorico?'border-red-600 bg-red-600 text-white':'border-emerald-600 bg-emerald-600 text-white')} onClick={()=>setMostrarHistorico(v=>!v)} aria-expanded={mostrarHistorico} data-p6-acao="secundaria"><Clock aria-hidden="true" className="p6-historico-icone"/>{mostrarHistorico?'Fechar histórico':'Abrir histórico'}</button>
         </div>
         {mostrarHistorico&&<div data-p6-frame="none" className="max-h-64 overflow-auto p-2 text-xs">{linhas.length?<table className="w-max min-w-full border-collapse text-left text-[11px]">
           <thead><tr className="sticky top-0 bg-card">
@@ -291,7 +291,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
                   if(!window.confirm('Excluir todos os resultados da coleta de '+quando+' deste paciente? '+(quantidade>1?'A linha reúne '+quantidade+' registros. ':'')+'As outras coletas, inclusive desta data, serão preservadas.'))return
                   update(st=>({...st,labHistory:excluirLinhaLabP6(st.labHistory||[],origens)}))
                   setAviso('Exclusão solicitada. Aguarde a confirmação SALVO NO BANCO.')
-                }}>Excluir</button>
+                }} data-p6-acao="perigo">Excluir</button>
               </th>
               {colunas.map(([key],i)=><td key={key} className={classeColuna(i)}>{item.values[key]||'—'}</td>)}
               {temOutros&&<td className="whitespace-nowrap border-l border-primary/25 pl-4 pr-2 py-1">{(item.values.outrosExames||[]).map(x=>x.nome+' '+x.valor).join(' · ')||'—'}</td>}

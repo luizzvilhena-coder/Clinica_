@@ -26,11 +26,11 @@ export function InterpretacaoGasometria({ atual }: { atual?: MedidasGasometria }
   return <section className="space-y-2 rounded border border-primary/30 p-3" aria-label="Interpretação ácido-base">
     <b>Interpretação ácido-base arterial</b>
     <p className="text-xs">Use pH, PaCO₂ e HCO₃⁻ da mesma gasometria arterial. Para o gap, informe sódio e cloro da mesma avaliação. O CO₂ total sérico é preferível para esse cálculo.</p>
-    {atual && <div className="flex justify-end"><button type="button" className="rounded border px-2 py-1.5 text-xs" onClick={() => {
+    {atual && <div className="flex justify-end" data-p6-acoes="linha"><button type="button" className="rounded border px-2 py-1.5 text-xs" onClick={() => {
       const {ph,pco2,hco3,be}=atual
       setEntrada({...vazio,ph,pco2,hco3,be})
       setResultado(null)
-    }}>Usar gasometria arterial atual</button></div>}
+    }} data-p6-acao="secundaria">Usar gasometria arterial atual</button></div>}
     <div className="grid grid-cols-2 gap-2">
       {[...obrigatorios.map(k=>campos.find(([chave])=>chave===k)!),...(opcionais?campos.filter(([k])=>!obrigatorios.includes(k)):[])].map(([chave, titulo]) => <label className="min-w-0 text-xs font-semibold" key={String(chave)}>
         {titulo}
@@ -41,8 +41,8 @@ export function InterpretacaoGasometria({ atual }: { atual?: MedidasGasometria }
           }} />
       </label>)}
     </div>
-    <div className="flex flex-wrap justify-end gap-2"><button type="button" aria-expanded={opcionais} className="rounded border px-3 py-2 font-semibold" onClick={()=>setOpcionais(v=>!v)}>{opcionais?'Ocultar opcionais':'Adicionar opcionais'}</button><button type="button" disabled={!preenchidos} className="rounded bg-primary disabled:opacity-50 px-3 py-2 font-semibold text-primary-foreground"
-      onClick={() => {if(preenchidos)setResultado(analisarAcidoBase(entrada))}}>Ver interpretação</button></div>
+    <div className="flex flex-wrap justify-end gap-2" data-p6-acoes="linha"><button type="button" aria-expanded={opcionais} className="rounded border px-3 py-2 font-semibold" onClick={()=>setOpcionais(v=>!v)}>{opcionais?'Ocultar opcionais':'Adicionar opcionais'}</button><button type="button" disabled={!preenchidos} className="rounded bg-primary disabled:opacity-50 px-3 py-2 font-semibold text-primary-foreground"
+      onClick={() => {if(preenchidos)setResultado(analisarAcidoBase(entrada))}} data-p6-acao="secundaria">Ver interpretação</button></div>
     {resultado && <div role="status" className="space-y-2 rounded border bg-muted/30 p-2 text-sm">
       {'erro' in resultado ? <p>{resultado.erro}</p> : <>
         <strong>{resultado.estado} · {resultado.padrao}</strong>

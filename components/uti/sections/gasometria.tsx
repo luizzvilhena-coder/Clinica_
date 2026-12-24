@@ -61,8 +61,8 @@ export function RevisaoGasometrias({ coletas, update, confirmarSalvamento, onSal
       <p className="rounded bg-muted p-2">{interpretarGasometria(item)}</p>
       <details><summary className="cursor-pointer">Texto original da coleta</summary><p className="whitespace-pre-wrap">{item.texto}</p></details>
     </article>)}
-    <div className="flex justify-end"><button type="button" disabled={salvando||itens.some(item=>!Object.values(item.valores).some(Boolean))} onClick={()=>void salvar()}
-      className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-50">
+    <div className="flex justify-end" data-p6-acoes="linha"><button type="button" disabled={salvando||itens.some(item=>!Object.values(item.valores).some(Boolean))} onClick={()=>void salvar()}
+      className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-50" data-p6-acao="principal">
       {salvando?'Salvando...':'Confirmar gasometrias'}
     </button></div>
     {aviso&&<p role="status">{aviso}</p>}
@@ -101,7 +101,7 @@ export function Gasometria({ s, hoje, update, confirmarSalvamento }: SectionProp
   return <div className="space-y-3 p-3">
     {Object.values(s.gaso).some(Boolean)&&<div className="space-y-1 rounded border bg-muted/30 p-2 text-sm">
       <div className="flex items-center justify-between gap-2"><b>Gasometria atual</b>
-        <button type="button" disabled={excluindo} aria-label="Excluir gasometria atual" onClick={()=>void excluir(atual)} className="p6-acao-excluir rounded border border-red-500/40 px-2 py-1 disabled:opacity-50">Excluir</button>
+        <button type="button" disabled={excluindo} aria-label="Excluir gasometria atual" onClick={()=>void excluir(atual)} className="p6-acao-excluir rounded border border-red-500/40 px-2 py-1 disabled:opacity-50" data-p6-acao="perigo">Excluir</button>
       </div>
       <p>{[s.gasometriaAtualP6?.tipo,s.gasometriaAtualP6?.data.split('-').reverse().join('/'),s.gasometriaAtualP6?.horaColeta].filter(Boolean).join(' · ')}</p>
       <p>{CAMPOS_GASOMETRIA.filter(([k])=>s.gaso[k]).map(([k,label])=>label+' '+s.gaso[k]).join(' · ')}</p>
@@ -112,8 +112,8 @@ export function Gasometria({ s, hoje, update, confirmarSalvamento }: SectionProp
       <textarea className="mt-1 block w-full rounded border bg-background p-2" rows={4} value={texto} onChange={e=>{setTexto(e.target.value);setRevisao([]);setAviso('')}}
         placeholder="Gasometria arterial (16/11): pH 7,40 | PCO₂ 40 | HCO₃⁻ 24"/>
     </label>
-    <div className="flex justify-end"><button data-p6-import type="button" disabled={!texto.trim()} onClick={ler}
-      className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-50">Ler gasometria</button></div>
+    <div className="flex justify-end" data-p6-acoes="linha"><button data-p6-import type="button" disabled={!texto.trim()} onClick={ler}
+      className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-50" data-p6-acao="secundaria">Ler gasometria</button></div>
     {revisao.length>0&&<RevisaoGasometrias coletas={revisao} update={update} confirmarSalvamento={confirmarSalvamento}
       onSalvo={()=>{setRevisao([]);setTexto('');setAviso('Gasometria salva e confirmada no banco.')}}/>}
     {aviso&&<p role="status">{aviso}</p>}
@@ -122,7 +122,7 @@ export function Gasometria({ s, hoje, update, confirmarSalvamento }: SectionProp
       {s.gasometriasP6?.slice().reverse().map(item=><div key={item.id} className="border-t py-1">
         <div className="flex items-center justify-between gap-2">
           <b>{item.data?item.data.split('-').reverse().join('/'):'Sem data'}{item.horaColeta?' · '+item.horaColeta:''} · {item.tipo||'Tipo não informado'}</b>
-          <button type="button" disabled={excluindo} onClick={()=>void excluir(item)} className="p6-acao-excluir rounded border border-red-500/40 px-2 py-1 disabled:opacity-50">Excluir</button>
+          <button type="button" disabled={excluindo} onClick={()=>void excluir(item)} className="p6-acao-excluir rounded border border-red-500/40 px-2 py-1 disabled:opacity-50" data-p6-acao="perigo">Excluir</button>
         </div>
         <p>{[CAMPOS_GASOMETRIA.filter(([k])=>item.valores[k]).map(([k,label])=>label+' '+item.valores[k]).join(' · '),textoComplementaresGasometriaP6(item)].filter(Boolean).join(' · ')}</p>
       </div>)}

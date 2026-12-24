@@ -26,9 +26,9 @@ export function HistoricoPrescricaoPorDataP6({s,onReplicar,onAdicionarAcrescimos
      </button>
      {aberto&&<>
       <ol className="mt-2 list-decimal space-y-1 pl-5">{r.itens.map((texto,i)=><li key={i} className="whitespace-pre-wrap">{texto}</li>)}</ol>
-      <div className="mt-2 flex flex-wrap justify-end gap-2">
-       <button type="button" className="rounded border px-3 py-2 font-semibold" onClick={async()=>{try{await navigator.clipboard.writeText(r.itens.join('\n').toLocaleUpperCase('pt-BR'));setAviso('Prescrição copiada.')}catch{setAviso('Não foi possível copiar a prescrição.')}}}>Copiar</button>
-       <button type="button" className="rounded border px-3 py-2 font-semibold" onClick={()=>onReplicar(r)}>Replicar esta prescrição</button>
+      <div className="mt-2 flex flex-wrap justify-end gap-2" data-p6-acoes="linha">
+       <button type="button" className="rounded border px-3 py-2 font-semibold" onClick={async()=>{try{await navigator.clipboard.writeText(r.itens.join('\n').toLocaleUpperCase('pt-BR'));setAviso('Prescrição copiada.')}catch{setAviso('Não foi possível copiar a prescrição.')}}} data-p6-acao="secundaria">Copiar</button>
+       <button type="button" className="rounded border px-3 py-2 font-semibold" onClick={()=>onReplicar(r)} data-p6-acao="principal">Replicar esta prescrição</button>
       </div>
      </>}
     </article>
@@ -42,11 +42,11 @@ export function HistoricoPrescricaoPorDataP6({s,onReplicar,onAdicionarAcrescimos
      </button>
      {aberto&&<>
       <ol className="mt-2 list-decimal space-y-1 pl-5">{r.itens.map((texto,i)=><li key={i} className="whitespace-pre-wrap">{texto}</li>)}</ol>
-      <div className="mt-2 flex justify-end"><button type="button" className="rounded border px-3 py-2 font-semibold" onClick={()=>onPdfAcrescimo(r)}>Gerar PDF do acréscimo</button></div>
+      <div className="mt-2 flex justify-end" data-p6-acoes="linha"><button type="button" className="rounded border px-3 py-2 font-semibold" onClick={()=>onPdfAcrescimo(r)} data-p6-acao="documento">Gerar PDF do acréscimo</button></div>
      </>}
     </article>
    })}
-   {acrescimos.length>0&&<div className="flex justify-end"><button type="button" className="rounded bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground" onClick={()=>onAdicionarAcrescimos(data)}>Adicionar acréscimos desta data</button></div>}
+   {acrescimos.length>0&&<div className="flex justify-end" data-p6-acoes="linha"><button type="button" className="rounded bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground" onClick={()=>onAdicionarAcrescimos(data)} data-p6-acao="incluir">Adicionar acréscimos desta data</button></div>}
    {!prescricoes.length&&!acrescimos.length&&<p className="text-sm text-muted-foreground">Nenhum registro salvo nesta data.</p>}
   </>}
   {aviso&&<p role="status" className="text-xs">{aviso}</p>}

@@ -500,7 +500,7 @@ function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps, posic
         {!buscando && sugeridos.map(item => <div key={item.motivo} className="rounded border p-2">
           <p>{item.motivo}. Confirme se o instrumento se aplica.</p>
           {item.nomes.map(nome => <button key={nome} type="button" className="mr-1 rounded border px-2 py-1"
-            onClick={() => { setBusca(''); setSelecionado(nome) }}>Avaliar {nome}</button>)}
+            onClick={() => { setBusca(''); setSelecionado(nome) }} data-p6-acao="secundaria">Avaliar {nome}</button>)}
         </div>)}
         {buscando && encontrados.length === 0 && <p role="status">Nenhum resultado para a busca.</p>}
         {encontrados.map(({ nome, score }) => {
@@ -513,7 +513,7 @@ function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps, posic
             {selecionada && (score
               ? 'campos' in score ? <CalculadoraNumerica score={score} /> : <Calculadora score={score} />
               : nome === nomeLight ? <CriteriosDeLight /> : <button type="button" className="m-2 rounded border p-2"
-                onClick={() => { const ficha=document.getElementById(`leito-${numero}-topico-saps3`) as HTMLDetailsElement|null; if(ficha){ficha.open=true;ficha.scrollIntoView({block:'nearest'})} }}>
+                onClick={() => { const ficha=document.getElementById(`leito-${numero}-topico-saps3`) as HTMLDetailsElement|null; if(ficha){ficha.open=true;ficha.scrollIntoView({block:'nearest'})} }} data-p6-acao="secundaria">
                 Abrir calculadora SAPS 3 do leito
               </button>)}
           </details>

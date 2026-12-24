@@ -37,11 +37,11 @@ export function HistoricoTextosOriginais({s,update,registros,onDelete,onUse}:Pro
    {[...validos].reverse().map(item=><details key={item.id} className="min-w-0 rounded border p-2">
     <summary className="cursor-pointer text-xs font-medium">Importação de {item.importadoEm&&!Number.isNaN(Date.parse(item.importadoEm))?new Date(item.importadoEm).toLocaleString('pt-BR',{timeZone:'America/Belem'}):'data não informada'} — ver texto completo</summary>
     <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded bg-muted/40 p-2 text-xs font-sans">{item.texto}</pre>
-    <div className="mt-2 flex flex-wrap items-center gap-2">
-     <button type="button" disabled={!item.texto.trim()||!s||!update} className={acao+" bg-primary text-primary-foreground"} onClick={()=>enviar(item)}>Enviar para evolução médica</button>
-     {onUse&&<button type="button" className={acao+" bg-primary text-primary-foreground"} onClick={()=>onUse(item)}>Usar este texto na importação</button>}
-     <button type="button" disabled={!item.texto} className={acao+" bg-primary text-primary-foreground"} onClick={()=>void copiar(item)}>Copiar</button>
-     {onDelete&&<button type="button" className={acao+" border-red-500/50 text-red-600"} onClick={()=>onDelete(item.id)}>Excluir</button>}
+    <div className="mt-2 flex flex-wrap items-center gap-2" data-p6-acoes="linha">
+     <button type="button" disabled={!item.texto.trim()||!s||!update} className={acao+" bg-primary text-primary-foreground"} onClick={()=>enviar(item)} data-p6-acao="principal">Enviar para evolução médica</button>
+     {onUse&&<button type="button" className={acao+" bg-primary text-primary-foreground"} onClick={()=>onUse(item)} data-p6-acao="principal">Usar este texto na importação</button>}
+     <button type="button" disabled={!item.texto} className={acao+" bg-primary text-primary-foreground"} onClick={()=>void copiar(item)} data-p6-acao="secundaria">Copiar</button>
+     {onDelete&&<button type="button" className={acao+" border-red-500/50 text-red-600"} onClick={()=>onDelete(item.id)} data-p6-acao="perigo">Excluir</button>}
     </div>
     {enviado===item.id&&<p role="status" className="mt-1 text-xs">Texto aplicado à evolução deste leito.</p>}
     {copia?.id===item.id&&<p role="status" aria-live="polite" className="mt-1 text-xs">{copia.mensagem}</p>}

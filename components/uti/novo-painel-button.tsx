@@ -59,7 +59,7 @@ export function NovoPainelButton({ onConfirm }: { onConfirm: () => Promise<void>
               onClick={close}
               disabled={busy}
               autoFocus
-              className="h-11 rounded-md border border-border px-4 text-sm font-medium transition-colors hover:bg-muted"
+              className="h-11 rounded-md border border-border px-4 text-sm font-medium transition-colors hover:bg-muted" data-p6-acao="cancelar"
             >
               Cancelar
             </button>
@@ -67,7 +67,7 @@ export function NovoPainelButton({ onConfirm }: { onConfirm: () => Promise<void>
               <button
                 type="button"
                 onClick={() => setStep(2)}
-                className="h-11 rounded-md bg-destructive/10 px-4 text-sm font-semibold text-destructive transition-colors hover:bg-destructive/20"
+                className="h-11 rounded-md bg-destructive/10 px-4 text-sm font-semibold text-destructive transition-colors hover:bg-destructive/20" data-p6-acao="principal"
               >
                 Continuar
               </button>
@@ -83,7 +83,7 @@ export function NovoPainelButton({ onConfirm }: { onConfirm: () => Promise<void>
                   catch(e) { setError(e instanceof Error?e.message:'Não foi possível apagar no Supabase. Tente novamente.') }
                   finally { setBusy(false) }
                 }}
-                className="h-11 rounded-md bg-destructive px-4 text-sm font-semibold text-white transition-colors hover:bg-destructive/90"
+                className="h-11 rounded-md bg-destructive px-4 text-sm font-semibold text-white transition-colors hover:bg-destructive/90" data-p6-acao="perigo"
               >
                 {busy?'Apagando...':'Sim, apagar tudo'}
               </button>

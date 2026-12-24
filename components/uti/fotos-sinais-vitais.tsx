@@ -106,20 +106,20 @@ export function FotosSinaisVitais({s,update,confirmarSalvamento,hoje,numero,seto
  return <section aria-label={"Fotos de "+titulo} className={compacto?"p6-fotos-compactas min-w-0":"p6-controles-foto min-w-0"}>
   <div className="p6-controles-foto-linha">
    {recente&&numero&&<div className="p6-controles-foto-salva">
-    <button type="button" aria-haspopup="dialog" onClick={()=>setSelecionada(recente.id)} className="inline-flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-md border border-primary bg-card px-2 py-1 text-sm font-bold text-primary">
+    <button type="button" aria-haspopup="dialog" onClick={()=>setSelecionada(recente.id)} className="inline-flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-md border border-primary bg-card px-2 py-1 text-sm font-bold text-primary" data-p6-acao="secundaria">
      <ImageIcon size={16} aria-hidden="true"/>Ver foto
     </button>
     <time dateTime={recente.data} className="shrink-0 text-xs font-semibold">{dataBR(recente.data)}</time>
    </div>}
-   <button type="button" disabled={!cadastrado||enviando} aria-expanded={adicionando} onClick={()=>setAdicionando(v=>!v)} className="p6-controles-foto-adicionar inline-flex min-w-0 items-center justify-center gap-1.5 rounded-md border border-primary bg-primary px-2 py-1 text-sm font-bold text-primary-foreground disabled:opacity-50">
+   <button type="button" disabled={!cadastrado||enviando} aria-expanded={adicionando} onClick={()=>setAdicionando(v=>!v)} className="p6-controles-foto-adicionar inline-flex min-w-0 items-center justify-center gap-1.5 rounded-md border border-primary bg-primary px-2 py-1 text-sm font-bold text-primary-foreground disabled:opacity-50" data-p6-acao="incluir">
     <Camera size={16} aria-hidden="true"/>{enviando?'Salvando...':'+ Adicionar foto'}
    </button>
   </div>
   {adicionando&&<div className="mt-2 flex flex-wrap items-end gap-2" aria-label="Anexar foto de controles">
    <label className="text-xs font-semibold">Data da foto <input aria-label="Data da foto" type="date" value={data} disabled={enviando} onChange={e=>setData(e.target.value)} className="ml-1 min-h-9 rounded border bg-background px-1 text-xs"/></label>
-   <div ref={el=>{alinharAcoesDireitaP6(el);if(el){el.style.setProperty('width','auto','important');el.style.setProperty('flex','1 1 auto','important')}}} className="ml-auto flex flex-1 justify-end gap-2">
-    <button type="button" disabled={enviando} className="min-h-9 rounded border px-2 text-xs font-semibold" onClick={()=>{setAdicionando(false);setErro('')}}>Cancelar</button>
-    <button type="button" disabled={enviando||!data} className="min-h-9 rounded border bg-primary px-2 text-xs font-bold text-primary-foreground disabled:opacity-50" onClick={()=>arquivoRef.current?.click()}>Escolher arquivo</button>
+   <div ref={el=>{alinharAcoesDireitaP6(el);if(el){el.style.setProperty('width','auto','important');el.style.setProperty('flex','1 1 auto','important')}}} className="ml-auto flex flex-1 justify-end gap-2" data-p6-acoes="linha">
+    <button type="button" disabled={enviando} className="min-h-9 rounded border px-2 text-xs font-semibold" onClick={()=>{setAdicionando(false);setErro('')}} data-p6-acao="cancelar">Cancelar</button>
+    <button type="button" disabled={enviando||!data} className="min-h-9 rounded border bg-primary px-2 text-xs font-bold text-primary-foreground disabled:opacity-50" onClick={()=>arquivoRef.current?.click()} data-p6-acao="secundaria">Escolher arquivo</button>
    </div>
   </div>}
   <input ref={arquivoRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" aria-label={"Escolher foto de "+titulo} className="hidden" onChange={e=>{const file=e.currentTarget.files?.[0]||null;e.currentTarget.value='';void enviar(file)}}/>

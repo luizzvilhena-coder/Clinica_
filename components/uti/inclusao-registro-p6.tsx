@@ -13,6 +13,6 @@ export function InclusaoRegistroP6({children,rotulo,onAdicionar,desabilitado,abe
     <div className="min-w-0">{children}</div>
     <button type="button" data-p6-ui-keep="true" aria-label={rotulo} aria-expanded={aberto}
       disabled={desabilitado} onClick={onAdicionar}
-      className="rounded-md bg-primary px-2 text-xs font-semibold text-primary-foreground disabled:opacity-50">+ Adicionar</button>
+      className="rounded-md bg-primary px-2 text-xs font-semibold text-primary-foreground disabled:opacity-50" data-p6-acao="incluir">+ Adicionar</button>
   </div>
 }

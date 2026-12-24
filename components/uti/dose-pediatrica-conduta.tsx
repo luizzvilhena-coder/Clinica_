@@ -20,14 +20,14 @@ export function DosePediatricaConduta({ protocoloId, medicacao, regimesPediatric
     <button type="button" aria-expanded={aberto} aria-controls={`${id}-form`} className="rounded-md border border-sky-200 bg-sky-50 px-2 py-1 font-medium text-sky-800 hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950/30 dark:text-sky-200" onClick={() => setAberto(!aberto)}>Dose pediátrica</button>
     {aberto && <div id={`${id}-form`} className="mt-2 space-y-2 rounded-md border border-sky-200 p-2 dark:border-sky-900">
       {!regimes.length ? <p className="text-muted-foreground">{MOTIVO_SEM_REGIME_PEDIATRICO}</p> : <>
-        <form className="flex flex-wrap items-end gap-2" onSubmit={e => { e.preventDefault(); setConfirmado({ chave, peso, idade, resultado: calcularDosePediatrica(protocoloId, medicacao.nome, peso, idade, regimesPediatricos) }) }}>
+        <form className="flex flex-wrap items-end gap-2" onSubmit={e => { e.preventDefault(); setConfirmado({ chave, peso, idade, resultado: calcularDosePediatrica(protocoloId, medicacao.nome, peso, idade, regimesPediatricos) }) }} data-p6-acoes="campo">
           <label htmlFor={`${id}-peso`} className="flex flex-col gap-1">Peso (kg)
             <input id={`${id}-peso`} name="pesoKg" type="text" inputMode="decimal" autoComplete="off" value={peso} placeholder="Ex.: 20" className="w-24 rounded border bg-background px-2 py-1" onChange={e => { setPeso(e.target.value); setConfirmado(null) }} />
           </label>
           <label htmlFor={`${id}-idade`} className="flex flex-col gap-1">Idade (meses)
             <input id={`${id}-idade`} name="idadeMeses" type="text" inputMode="decimal" autoComplete="off" value={idade} placeholder="Ex.: 72" className="w-28 rounded border bg-background px-2 py-1" onChange={e => { setIdade(e.target.value); setConfirmado(null) }} />
           </label>
-          <button type="submit" className="rounded bg-sky-700 px-3 py-1.5 font-medium text-white hover:bg-sky-800">Confirmar</button>
+          <button type="submit" className="rounded bg-sky-700 px-3 py-1.5 font-medium text-white hover:bg-sky-800" data-p6-acao="principal">Confirmar</button>
         </form>
         <p className="text-xs text-muted-foreground">Para esta indicação: {regimes.map(r => `${r.indicacao} (a partir de ${r.minimoMeses} meses${r.maximoMeses ? ` e antes de ${r.maximoMeses} meses` : ', antes de 18 anos'})`).join('; ')}. Peso de cálculo deve ser conferido; prematuridade, obesidade ou disfunção orgânica exigem revisão individual.</p>
       </>}

@@ -11,6 +11,7 @@ import {SolicitacaoLfLamP6} from './solicitacao-lf-lam-p6'
 import {ControleZoom} from './controle-zoom'
 import {comRenovacaoExclusiva,profissionalDaSessao} from '@/lib/profissional-cliente'
 
+import {BuscaComListaP6} from './busca-com-lista-p6'
 import { useContext, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import dynamic from 'next/dynamic'
 import { ANTIMICROBIANOS, type LeitoState } from '@/lib/uti'
@@ -322,7 +323,7 @@ function ModeloOficialEditavel({
   }
 
   return <section className="mt-3 space-y-2">
-    <div className="flex flex-wrap items-center gap-2"><strong>{type} — formulário original preenchível</strong><button type="button" className="rounded border px-3 py-2 text-xs" onClick={() => addAt(.12, .30)}>+ Texto livre</button><button type="button" disabled={!ready||salvando} className="rounded border-2 border-[#056579] bg-[#056579] px-4 py-2 text-sm font-extrabold text-white shadow-md disabled:opacity-50" onClick={()=>void salvarImagem()}>{salvando?'SALVANDO...':'💾 SALVAR '+type+' NO BANCO'}</button><button type="button" className="rounded bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50" disabled={!ready || busy} onClick={() => void exportPng()}>{busy ? 'Gerando...' : 'Abrir imagem preenchida'}</button></div>
+    <div className="flex flex-wrap items-center gap-2" data-p6-acoes="campo"><strong>{type} — formulário original preenchível</strong><button type="button" className="rounded border px-3 py-2 text-xs" onClick={() => addAt(.12, .30)} data-p6-acao="incluir">+ Texto livre</button><button type="button" disabled={!ready||salvando} className="rounded border-2 border-[#056579] bg-[#056579] px-4 py-2 text-sm font-extrabold text-white shadow-md disabled:opacity-50" onClick={()=>void salvarImagem()} data-p6-acao="principal">{salvando?'SALVANDO...':'Salvar '+type}</button><button type="button" className="rounded bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50" disabled={!ready || busy} onClick={() => void exportPng()} data-p6-acao="documento">{busy ? 'Gerando...' : 'Abrir imagem preenchida'}</button></div>
     <p className="text-xs text-muted-foreground">Toque no campo para editar e arraste pela alça azul para ajustar a posição. O rascunho neste dispositivo é temporário; use Salvar no banco para vê-lo em outras URLs e dispositivos.</p>
     <div ref={frame} className="relative mx-auto w-full max-w-[760px] overflow-hidden border bg-white" style={{ aspectRatio: `${FORM_WIDTH}/${FORM_HEIGHT}`, containerType: 'inline-size', touchAction: dragging.current ? 'none' : 'auto' }} onPointerMove={onMove} onPointerUp={() => { dragging.current = null }} onPointerCancel={() => { dragging.current = null }}>
       <img src={image} alt={'Formulário oficial ' + type} className="absolute inset-0 h-full w-full select-none" draggable={false} />
@@ -333,7 +334,7 @@ function ModeloOficialEditavel({
         </div>)}
       </div>
     </div>
-    {selected && <div className="flex flex-wrap items-center gap-2 text-xs"><label>Tamanho da fonte <input type="number" min="12" max="38" className="w-16 rounded border px-1 py-2" value={marks.find(mark => mark.id === selected)?.fontSize || 22} onChange={event => persist(marksRef.current.map(mark => mark.id === selected ? { ...mark, fontSize: clamp(Number(event.target.value), 12, 38) } : mark))} /></label><button type="button" className="rounded border px-2 py-1" onClick={() => { persist(marksRef.current.filter(mark => mark.id !== selected)); setSelected(null) }}>Remover campo</button></div>}
+    {selected && <div className="flex flex-wrap items-center gap-2 text-xs" data-p6-acoes="campo"><label>Tamanho da fonte <input type="number" min="12" max="38" className="w-16 rounded border px-1 py-2" value={marks.find(mark => mark.id === selected)?.fontSize || 22} onChange={event => persist(marksRef.current.map(mark => mark.id === selected ? { ...mark, fontSize: clamp(Number(event.target.value), 12, 38) } : mark))} /></label><button type="button" className="rounded border px-2 py-1" onClick={() => { persist(marksRef.current.filter(mark => mark.id !== selected)); setSelected(null) }} data-p6-acao="perigo">Remover campo</button></div>}
     <p role={message.includes('AINDA NÃO')?'alert':'status'} className={'rounded p-2 text-sm font-bold '+(message.includes('AINDA NÃO')?'border border-red-600 text-red-700':message.includes('SALVA NO BANCO')?'border border-emerald-600 text-emerald-800':'')}>{message || 'Confira o alinhamento e os dados antes de usar o formulário.'}</p>
   </section>
 }
@@ -1080,7 +1081,7 @@ function FormularioAnexoEditavelP6({tipo,numero,nomePaciente,idadePaciente,dataN
  const labels=new Map(campos.map(x=>[x.key,x.label]))
  return <section {...atributosFonte} className="mt-3 space-y-3 rounded-lg border bg-card p-3">
   {controleFonte}
-  <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold">{tipo==='FEC'?'Formulário de Encaminhamento de Cadáver':'Termo de Autorização de Necrópsia'} — preenchível</h3><p className="text-xs text-muted-foreground">Leito {String(numero).padStart(2,'0')} · dados do paciente pré-preenchidos; revise os campos antes de gerar.</p></div><button type="button" className="rounded border px-3 py-2 text-xs" onClick={onClose}>Voltar aos documentos</button></div>
+  <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold">{tipo==='FEC'?'Formulário de Encaminhamento de Cadáver':'Termo de Autorização de Necrópsia'} — preenchível</h3><p className="text-xs text-muted-foreground">Leito {String(numero).padStart(2,'0')} · dados do paciente pré-preenchidos; revise os campos antes de gerar.</p></div><button type="button" className="rounded border px-3 py-2 text-xs" onClick={onClose} data-p6-acao="secundaria">Voltar aos documentos</button></div>
   <div className="grid min-w-0 gap-3 grid-cols-1"><details open className="p6-documento-modo"><summary>Preencher por campos</summary><div className="flex min-w-0 flex-col gap-2">
   {grupo.map(([titulo,keys],indice)=><details key={titulo} open={indice===0} className="min-w-0 w-full rounded-md border p-3"><summary className="cursor-pointer text-sm font-bold">{titulo}</summary><div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">{keys.map(key=>{const label=labels.get(key)||key
    if(dataAnexoP6(key)||assinatura.includes(key)){
@@ -1098,7 +1099,7 @@ function FormularioAnexoEditavelP6({tipo,numero,nomePaciente,idadePaciente,dataN
     const Controle=f.area?'textarea':'input';return <Controle key={f.key+'_'+f.page+(f.marca||'')} aria-label={f.label+(f.marca?' '+f.marca:'')+' no documento'} title={f.label} type={f.marca?'checkbox':undefined} checked={f.marca?value(f.key)===f.marca:undefined} value={f.marca?undefined:value(f.key)} onChange={e=>onChange(f.key,f.marca?((e.target as HTMLInputElement).checked?f.marca:''):e.target.value)} className="absolute m-0 rounded-none border border-sky-300/50 bg-sky-100/20 text-black outline-none focus:z-10 focus:bg-sky-100" ref={(el:HTMLInputElement|HTMLTextAreaElement|null)=>{if(el)for(const [k,v] of Object.entries({position:'absolute',left:f.x*largura+'px',top:f.y*altura+'px',width:f.w*largura+'px',height:(f.h||.018)*altura+'px','min-height':'0','min-width':'0','max-height':'none','max-width':'none','box-sizing':'border-box','font-family':'Arial, sans-serif','font-size':tamanhoCampoAnexoP6(f,value(f.key))*escalaFonte*largura/100+'px','font-weight':'500','line-height':'1.15',padding:'0 1px',margin:'0','border-radius':'0',resize:'none',overflow:'hidden'}))el.style.setProperty(k,v,'important')}}/>})}
    </div></div>
   </section></details></div>
-  <div className="flex flex-wrap items-center gap-2"><button type="button" disabled={salvando} className="rounded-md bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50" onClick={()=>onSave({...defaults,...valores})}>{salvando?'Salvando…':'Salvar rascunho no leito'}</button><button type="button" className="rounded-md border px-4 py-2 text-sm font-bold" onClick={preview}>Gerar prévia preenchida</button>{aviso&&<span className="text-xs font-semibold">{aviso}</span>}</div>
+  <div className="flex flex-wrap items-center gap-2" data-p6-acoes="linha"><button type="button" disabled={salvando} className="rounded-md bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50" onClick={()=>onSave({...defaults,...valores})} data-p6-acao="principal">{salvando?'Salvando…':'Salvar rascunho no leito'}</button><button type="button" className="rounded-md border px-4 py-2 text-sm font-bold" onClick={preview} data-p6-acao="documento">Gerar prévia preenchida</button>{aviso&&<span className="text-xs font-semibold">{aviso}</span>}</div>
  </section>
 }
 
@@ -1269,14 +1270,15 @@ export function DocumentosProntuarioP6({ s, update, confirmarSalvamento, numero,
     })
   },[buscaDocumento])
   return <section className="min-w-0"><div className="relative flex flex-wrap items-end gap-2">
-    <label className="min-w-0 flex-1 text-sm font-semibold">Pesquisar documento ou doença
-      <input role="combobox" aria-label="Pesquisar documento ou doença" aria-expanded={buscaDocumentoAberta} aria-controls="p6-documentos-resultados" autoComplete="off" className="mt-1 w-full rounded-md border bg-background px-3 py-2" value={buscaDocumento} placeholder="Digite o documento, doença ou agravo. Ex.: SINAN, dengue, meningite" onFocus={()=>setBuscaDocumentoAberta(true)} onChange={e=>{setBuscaDocumento(e.target.value);setBuscaDocumentoAberta(true)}} onKeyDown={e=>{if(e.key==='Escape')setBuscaDocumentoAberta(false);if(e.key==='Enter'&&documentosFiltrados.length){e.preventDefault();confirmarModelo(documentosFiltrados[0][0] as typeof selecao)}}}/>
-    </label>
-    {buscaDocumentoAberta&&<div id="p6-documentos-resultados" role="listbox" aria-label="Documentos encontrados" className="absolute left-0 right-0 top-full z-40 mt-1 max-h-72 overflow-y-auto rounded-lg border bg-background shadow-lg">
-     {documentosFiltrados.map(([id,nome])=><button key={id} type="button" role="option" aria-selected={selecao===id} className="block w-full border-b px-3 py-3 text-left text-sm hover:bg-accent focus:bg-accent" onClick={()=>{setBuscaDocumento(nome);confirmarModelo(id as typeof selecao)}}>{nome}{FICHAS_SINAN_P6.find(f=>f.id===id)?.tipo==='apoio'&&<span className="ml-2 text-xs text-amber-700">Ficha de apoio — conferir sistema específico</span>}</button>)}
-     {!documentosFiltrados.length&&<p className="p-3 text-sm">Nenhum documento encontrado. Tente o nome da doença ou uma abreviação.</p>}
-    </div>}
-    {edicaoAberta&&<button data-p6-x type="button" onClick={()=>{setEdicaoAberta(false);setBuscaDocumentoAberta(false)}} aria-label="Fechar edição" className="p6-fechar-clinico">×</button>}
+    <BuscaComListaP6 rotulo="Pesquisar documento ou doença" lista="Documentos encontrados"
+      placeholder="Digite o documento, doença ou agravo. Ex.: SINAN, dengue, meningite"
+      valor={buscaDocumento} opcoes={documentosFiltrados} selecionado={selecao}
+      expandida={buscaDocumentoAberta} aoExpandir={setBuscaDocumentoAberta}
+      aoDigitar={setBuscaDocumento} aoEscolher={(id,nome)=>{setBuscaDocumento(nome);confirmarModelo(id as typeof selecao)}}
+      vazio="Nenhum documento encontrado. Tente o nome da doença ou uma abreviação."
+      complemento={id=>FICHAS_SINAN_P6.find(f=>f.id===id)?.tipo==='apoio'&&
+        <span className="ml-2 text-xs text-amber-700">Ficha de apoio — conferir sistema específico</span>}/>
+    {edicaoAberta&&<button data-p6-x type="button" onClick={()=>{setEdicaoAberta(false);setBuscaDocumentoAberta(false)}} aria-label="Fechar edição" className="p6-fechar-clinico" data-p6-acao="fechar">×</button>}
   </div>
     {edicaoAberta&&((selecao==='parenteral'||selecao==='parenteralPinotti'||selecao==='pep')?<DocumentosAdicionadosP6 key={selecao+':'+pacienteChave+':'+s.dataNascimento} id={selecao} s={s} numero={numero} setor={setor} hoje={hoje} hospital={hospital} profissional={[medico,crm&&'CRM '+crm].filter(Boolean).join(' — ')} update={update} confirmarSalvamento={confirmarSalvamento}/>: (selecao==='sivep-malaria'||selecao.startsWith('sinan-'))?<SinanDocumentoP6 key={selecao+':'+pacienteChave+':'+s.dataNascimento} id={selecao} s={s} hoje={hoje} hospital={hospital} update={update} confirmarSalvamento={confirmarSalvamento}/>:selecao==='hemopaRev3'?<HemopaRev3Documento key={'hemopa:'+setor+':'+numero+':'+pacienteChave} s={s} numero={numero} setor={setor} hoje={hoje} hospital={hospital} profissional={[medico,crm&&'CRM '+crm].filter(Boolean).join(' — ')} update={update} confirmarSalvamento={confirmarSalvamento}/>:phmAberto?<PhmDocumento key={pacienteChave} s={s} numero={numero} hoje={hoje} profissional={[medico,crm&&'CRM '+crm].filter(Boolean).join(' — ')} update={update} onClose={()=>{setPhmAberto(false);setEdicaoAberta(false)}}/>
     :selecao==='lfLam'?<SolicitacaoLfLamP6 key={'lfLam:'+pacienteChave+':'+s.dataNascimento+':'+s.admissaoHospital} s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje} hospital={hospital} profissional={profissional}/>

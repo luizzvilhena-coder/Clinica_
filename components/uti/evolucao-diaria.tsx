@@ -65,13 +65,13 @@ export function EditorDiarioPaciente({numero,setor,dados,hoje,identidade,compact
  },[identidade])
  const editar=(valor:string)=>{textoRef.current=valor;sujo.current=true;setTexto(valor);setAviso('')}
  return <div className={'p6-diaria-editor '+(compact?'p6-diaria-editor-compact':'')} data-p6-editor-diario>
-  <div className="p6-diaria-acoes">
+  <div className="p6-diaria-acoes" data-p6-acoes="linha">
    {navegacao}
-   {premium&&<button type="button" disabled={somenteLeitura||invalido} onClick={()=>{const gerado=setor==='Pediatria'?textoSecoesPediatricas(montarEvolucaoP6(dados,hoje,setor,'')):evolutionText(dados,hoje,setor);if(textoRef.current.trim()&&textoRef.current!==gerado&&!window.confirm('Substituir o texto da evolução diária pelo texto gerado a partir deste leito?'))return;editar(gerado);void gravarRef.current()}}>Gerar evolução</button>}
-   <button type="button" disabled={salvando||somenteLeitura||invalido} onClick={async()=>{setSalvando(true);await gravarRef.current(true);if(montado.current)setSalvando(false)}}>{salvando?'Salvando…':'Salvar'}</button>
-   <button type="button" disabled={!texto} onClick={async()=>{try{await navigator.clipboard.writeText(textoRef.current.toLocaleUpperCase('pt-BR'));setAviso('Evolução copiada.')}catch{setAviso('Não foi possível copiar. Selecione o texto e copie.')}}}>Copiar</button>
-   <button type="button" disabled={!texto.trim()||invalido} onClick={async()=>{void gravarRef.current();try{await downloadEvolucaoEditavelPdf('evolucao-diaria-leito-'+rotuloLeitoP6(setor,numero)+'-'+hoje+'.pdf',{nome:dados.nomeCompleto||dados.iniciais||'PACIENTE NÃO IDENTIFICADO',leito:numeroFisicoLeito(setor,numero),data:hoje,hospital,profissional,prontuario:dados.prontuario||'',texto:textoRef.current});setAviso('PDF editável gerado.')}catch{setAviso('Não foi possível gerar o PDF. O texto continua preservado.')}}}>PDF editável</button>
-   {recuperavel&&<button type="button" disabled={invalido||somenteLeitura} onClick={()=>{editar(recuperavel);setRecuperavel('')}}>Recuperar rascunho</button>}
+   {premium&&<button type="button" disabled={somenteLeitura||invalido} onClick={()=>{const gerado=setor==='Pediatria'?textoSecoesPediatricas(montarEvolucaoP6(dados,hoje,setor,'')):evolutionText(dados,hoje,setor);if(textoRef.current.trim()&&textoRef.current!==gerado&&!window.confirm('Substituir o texto da evolução diária pelo texto gerado a partir deste leito?'))return;editar(gerado);void gravarRef.current()}} data-p6-acao="principal">Gerar evolução</button>}
+   <button type="button" disabled={salvando||somenteLeitura||invalido} onClick={async()=>{setSalvando(true);await gravarRef.current(true);if(montado.current)setSalvando(false)}} data-p6-acao="principal">{salvando?'Salvando…':'Salvar'}</button>
+   <button type="button" disabled={!texto} onClick={async()=>{try{await navigator.clipboard.writeText(textoRef.current.toLocaleUpperCase('pt-BR'));setAviso('Evolução copiada.')}catch{setAviso('Não foi possível copiar. Selecione o texto e copie.')}}} data-p6-acao="secundaria">Copiar</button>
+   <button type="button" disabled={!texto.trim()||invalido} onClick={async()=>{void gravarRef.current();try{await downloadEvolucaoEditavelPdf('evolucao-diaria-leito-'+rotuloLeitoP6(setor,numero)+'-'+hoje+'.pdf',{nome:dados.nomeCompleto||dados.iniciais||'PACIENTE NÃO IDENTIFICADO',leito:numeroFisicoLeito(setor,numero),data:hoje,hospital,profissional,prontuario:dados.prontuario||'',texto:textoRef.current});setAviso('PDF editável gerado.')}catch{setAviso('Não foi possível gerar o PDF. O texto continua preservado.')}}} data-p6-acao="documento">PDF editável</button>
+   {recuperavel&&<button type="button" disabled={invalido||somenteLeitura} onClick={()=>{editar(recuperavel);setRecuperavel('')}} data-p6-acao="secundaria">Recuperar rascunho</button>}
 
   </div>
   {(invalido||aviso)&&<span className="p6-diaria-status" role="status">{invalido?'O paciente deste leito mudou. Este texto não será gravado no novo paciente.':aviso}</span>}
@@ -89,7 +89,7 @@ export function EvolucaoDiariaCard(props:Props){
   return()=>window.removeEventListener('uti:evolucao-diaria-aberta',acompanhar)
  },[identidade])
  return <section className="p6-diaria-card rounded-md border p-3">
-  <button type="button" className="mb-2 rounded-md border border-primary px-3 py-2 font-semibold" onClick={()=>abrirEvolucaoDiaria(props.numero,props.setor)}>Abrir evolução diária no topo</button>
+  <button type="button" className="mb-2 rounded-md border border-primary px-3 py-2 font-semibold" onClick={()=>abrirEvolucaoDiaria(props.numero,props.setor)} data-p6-acao="secundaria">Abrir evolução diária no topo</button>
   {noTopo?<p className="text-sm text-muted-foreground">Edição aberta no topo da tela para este paciente.</p>:<EditorEvolucaoDiaria {...props}/>}
  </section>
 }
@@ -131,7 +131,7 @@ export function EvolucaoDiariaPainel({setor,estados,hoje,premium,somenteLeitura,
  const invalido=identidadeCondutas(alvo.numero,setor,atual)!==alvo.identidade
  const dados=invalido?alvo.dados:{...atual,...((alvo.dados.evolucaoDiariaP6?.atualizadoEm||'')>(atual.evolucaoDiariaP6?.atualizadoEm||'')?{evolucaoDiariaP6:alvo.dados.evolucaoDiariaP6}:{})}
  return createPortal(<section ref={painel} className="p6-diaria-painel" aria-label="Evolução diária fixa no topo" data-p6-editor-diario data-p6-diaria-identidade={alvo.identidade}>
-  <header><strong>Evolução diária · Leito {rotuloLeitoP6(setor,alvo.numero)} · {dados.nomeCompleto||dados.iniciais||'Sem identificação'}</strong><button data-p6-x type="button" aria-label="Fechar evolução diária" onClick={()=>{window.dispatchEvent(new Event('uti:flush-evolucao-diaria'));setAlvo(null)}}>Fechar ×</button></header>
+  <header><strong>Evolução diária · Leito {rotuloLeitoP6(setor,alvo.numero)} · {dados.nomeCompleto||dados.iniciais||'Sem identificação'}</strong><button data-p6-x type="button" aria-label="Fechar evolução diária" onClick={()=>{window.dispatchEvent(new Event('uti:flush-evolucao-diaria'));setAlvo(null)}} data-p6-acao="secundaria">Fechar ×</button></header>
 
   <EditorEvolucaoDiaria navegacao={<nav className="p6-diaria-leitos" aria-label="Escolher leito da evolução diária">
    {Array.from({length:10},(_,i)=>i+1).map(n=><button type="button" key={n} aria-label={'Editar evolução diária do leito '+rotuloLeitoP6(setor,n)} aria-pressed={alvo.numero===n} onClick={()=>{window.dispatchEvent(new Event('uti:flush-evolucao-diaria'));onSelecionarLeito(n);abrirEvolucaoDiaria(n,setor)}}>{n}</button>)}

@@ -85,9 +85,9 @@ export function LaudoMedicoP6({s,update,confirmarSalvamento,hoje,hospital,profis
   </div>
   <label className="block text-sm font-semibold">Texto do laudo médico<textarea className={input+' min-h-72 resize-y leading-relaxed'} value={texto} readOnly={somenteLeitura} onChange={e=>{setTexto(e.target.value);atualizar({texto:e.target.value})}} placeholder="Digite o laudo médico. Este texto será impresso em uma via no A4."/></label>
   </details><DocumentoLivreImagemP6 escalaFonte={escalaFonte} titulo="Laudo médico" hospital={hospitalEscolhido?.nome||''} paciente={paciente} data={data} texto={texto} profissional={profissional} somenteLeitura={somenteLeitura} onPaciente={v=>{setPaciente(v);atualizar({paciente:v})}} onData={v=>{setData(v);atualizar({data:v})}} onTexto={v=>{setTexto(v);atualizar({texto:v})}}/>
-  {!somenteLeitura&&<div className="flex flex-wrap gap-2">
-   <button type="button" disabled={busy||!paciente.trim()||!texto.trim()} className="rounded-md border border-sky-500 px-4 py-2 text-sm font-bold disabled:opacity-40" onClick={()=>void salvar()}>{busy?'Processando…':'Salvar rascunho no leito'}</button>
-   <button type="button" disabled={busy||!paciente.trim()||!texto.trim()||!data||!hospitalEscolhido} className="rounded-md bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-40" onClick={()=>void gerar()}>Gerar laudo médico em A4</button>
+  {!somenteLeitura&&<div className="flex flex-wrap gap-2" data-p6-acoes="linha">
+   <button type="button" disabled={busy||!paciente.trim()||!texto.trim()||!data||!hospitalEscolhido} className="rounded-md bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-40" onClick={()=>void gerar()} data-p6-acao="documento">Gerar laudo médico em A4</button>
+   <button type="button" disabled={busy||!paciente.trim()||!texto.trim()} className="rounded-md border border-sky-500 px-4 py-2 text-sm font-bold disabled:opacity-40" onClick={()=>void salvar()} data-p6-acao="principal">{busy?'Processando…':'Salvar rascunho no leito'}</button>
   </div>}
   {aviso&&<p role="status" className="text-sm">{aviso}</p>}
  </section>

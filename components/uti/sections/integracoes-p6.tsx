@@ -112,11 +112,11 @@ export function IntegracoesP6({s,set,update,hoje,confirmarSalvamento,part='all',
  const [avisoTroca,setAvisoTroca]=useState('')
  return <div className="space-y-2 text-xs">
   {(part==='all'||part==='dispositivos')&&<div ref={dispositivosRef} data-p6-frame="none" className="p6-dispositivos-lista p-2"><div className="font-semibold">Cateteres e dispositivos · {ativos.length} ativos</div>
-  {legadosParaRevisao(s).length>0&&<div className="mt-2 space-y-1 rounded-md border bg-card p-2">{legadosParaRevisao(s).map(r=><p key={r.nome}>{[r.nome,r.local,r.data].filter(Boolean).join(' · ')}</p>)}<button type="button" className="rounded border px-2 py-1" onClick={()=>update(prev=>{const antigos=prev.p6Integracoes?.dispositivos||[];const novos=legadosParaRevisao(prev).map(r=>({...r,id:crypto.randomUUID(),debito:'',aspecto:'',revisao:'',justificativa:''}));return {...prev,p6Integracoes:{...prev.p6Integracoes,dispositivos:[...antigos,...novos]}}})}>Trazer registros antigos para revisão</button></div>}
+  {legadosParaRevisao(s).length>0&&<div className="mt-2 space-y-1 rounded-md border bg-card p-2" data-p6-acoes="bloco">{legadosParaRevisao(s).map(r=><p key={r.nome}>{[r.nome,r.local,r.data].filter(Boolean).join(' · ')}</p>)}<button type="button" className="rounded border px-2 py-1" onClick={()=>update(prev=>{const antigos=prev.p6Integracoes?.dispositivos||[];const novos=legadosParaRevisao(prev).map(r=>({...r,id:crypto.randomUUID(),debito:'',aspecto:'',revisao:'',justificativa:''}));return {...prev,p6Integracoes:{...prev.p6Integracoes,dispositivos:[...antigos,...novos]}}})} data-p6-acao="secundaria">Trazer registros antigos para revisão</button></div>}
   <div className="p6-dispositivos-adicao mt-2 grid grid-cols-2 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
  <Escolha nome="Categoria" valor={grupo} opcoes={Object.keys(grupos)} onChange={v=>{setGrupo(v);setNome('')}}/>
   <Escolha nome="Tipo / cuidado" valor={nome} opcoes={grupo==='Outros suportes'?[...grupos[grupo],...novosDispositivos]:grupos[grupo]||[]} onChange={setNome}/>
-  <button type="button" data-p6-abre-abaixo disabled={!nome} className="col-span-2 rounded bg-primary px-2 py-1.5 text-primary-foreground disabled:opacity-40 sm:col-span-1" onClick={inserir}>+ Adicionar</button>
+  <button type="button" data-p6-abre-abaixo disabled={!nome} className="col-span-2 rounded bg-primary px-2 py-1.5 text-primary-foreground disabled:opacity-40 sm:col-span-1" onClick={inserir} data-p6-acao="incluir">+ Adicionar</button>
  </div>
   {dispositivosOrdenados.length>0&&<div className="mt-3"><FaixaCartoesP6 tipo="dispositivos" rotulo="Cateteres e dispositivos cadastrados" classeGrade="grid">
    {dispositivosOrdenados.map(r=><div key={r.id} className={`p6-dispositivo-item min-w-0 rounded-xl border border-border bg-card p-2.5 shadow-sm ${expandido===r.id?'ring-2 ring-primary/25':''}`}>
@@ -136,7 +136,7 @@ export function IntegracoesP6({s,set,update,hoje,confirmarSalvamento,part='all',
  <Campo nome="Indicação / justificativa" valor={r.justificativa} onChange={v=>atualizar(r.id,{justificativa:v})}/>
   </>}
   <Campo nome={categoria==='Estomias'||categoria==='Feridas e curativos'?'Encerramento do registro (se houver)':'Data da retirada (se houver)'} type="date" valor={r.retirado||''} onChange={v=>atualizar(r.id,{retirado:v})}/>
- <div ref={el=>{alinharAcoesDireitaP6(el);el?.style.setProperty('grid-column','auto','important')}} className="flex justify-end gap-2"><button type="button" className="rounded bg-primary px-2 py-1 text-primary-foreground" onClick={()=>setExpandido('')}>Confirmar</button><button type="button" className="rounded border px-2 py-1 text-destructive" onClick={()=>{patch({dispositivos:registros.filter(x=>x.id!==r.id)});setExpandido('')}}>Excluir</button></div>
+ <div ref={el=>{alinharAcoesDireitaP6(el);el?.style.setProperty('grid-column','auto','important')}} className="flex justify-end gap-2" data-p6-acoes="linha"><button type="button" className="rounded border px-2 py-1 text-destructive" onClick={()=>{patch({dispositivos:registros.filter(x=>x.id!==r.id)});setExpandido('')}} data-p6-acao="perigo">Excluir</button><button type="button" className="rounded bg-primary px-2 py-1 text-primary-foreground" onClick={()=>setExpandido('')} data-p6-acao="principal">Confirmar</button></div>
   </div>})()}
  </div>} 
 {(part==='all'||part==='diurese')&&<div className="rounded-lg border border-border p-2"><div className="font-semibold">Diurese e balanço hídrico · {x.viaUrinaria|| (svd?'SVD':'não informado')} · {x.padraoUrinario||'padrão não informado'}</div>
@@ -208,12 +208,12 @@ function TrocaAntibiotico({s,anterior,indice,update,confirmarSalvamento,informar
    }else informar('Troca registrada no editor. Confirme o salvamento do leito.')
   }catch{informar('Salvamento ainda não confirmado. Confira a prescrição.')}finally{setOcupado(false)}
  }
- return <div className="mt-2 space-y-2 rounded border border-primary/40 bg-card p-2 text-xs">
+ return <div className="mt-2 space-y-2 rounded border border-primary/40 bg-card p-2 text-xs" data-p6-acoes="bloco">
   <b>Trocar antimicrobiano</b><p>Finalização de {anterior.nome}: {hoje.split('-').reverse().join('/')}</p>
   <AutoCompleteInput value={novo} onChange={v=>{setNovo(v);setAviso('')}} options={ANTIMICROBIANOS} placeholder="Novo antimicrobiano" ariaLabel="Novo antimicrobiano"/>
   {nome&&<p><b>{nome}</b> · Início: {hoje.split('-').reverse().join('/')}</p>}
   <p>O anterior será transferido para prévios e retirado da prescrição atual. Complete a posologia do novo na prescrição.</p>
-  <button type="button" disabled={!nome||ocupado} className="w-full rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-40" onClick={()=>void confirmar()}>{ocupado?'Confirmando...':'Confirmar troca'}</button>
+  <button type="button" disabled={!nome||ocupado} className="w-full rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-40" onClick={()=>void confirmar()} data-p6-acao="principal">{ocupado?'Confirmando...':'Confirmar troca'}</button>
   {aviso&&<p role="alert">{aviso}</p>}{nome&&!aviso&&validar().erro&&<p role="status">{validar().erro}</p>}
  </div>
 }

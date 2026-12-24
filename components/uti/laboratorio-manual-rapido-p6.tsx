@@ -50,26 +50,26 @@ function EntradaManual({identidade,hoje,update,confirmarSalvamento,acoesImportac
   finally{if(montado.current)setOcupado(false)}
  }
  const campo=exames[indice]
- return <section aria-label="Adicionar laboratório manualmente" className="space-y-2">
+ return <section aria-label="Adicionar laboratório manualmente" className="space-y-2" data-p6-acoes="bloco">
   {acoesImportacao?<div data-p6-frame="none" className="p6-laboratorio-acoes grid grid-cols-3 items-stretch gap-3 text-xs">
-   <button type="button" disabled={ocupado} aria-expanded={aberto} className="flex min-h-14 w-full min-w-0 items-center justify-center rounded border border-slate-400 bg-white px-2 py-2 text-center font-semibold text-slate-900 disabled:opacity-50" onClick={aberto?fechar:abrir}>ADICIONAR MANUALMENTE</button>
+   <button type="button" disabled={ocupado} aria-expanded={aberto} className="flex min-h-14 w-full min-w-0 items-center justify-center rounded border border-slate-400 bg-white px-2 py-2 text-center font-semibold text-slate-900 disabled:opacity-50" onClick={aberto?fechar:abrir} data-p6-acao="incluir">{aberto?'Fechar preenchimento':'Adicionar manualmente'}</button>
    {acoesImportacao[1]}{acoesImportacao[0]}
    {opcaoDetalhesImportacao&&<div className="col-span-full flex min-w-0 justify-end">{opcaoDetalhesImportacao}</div>}
-  </div>:!aberto&&<button type="button" className={acao} onClick={abrir}>Adicionar manualmente</button>}
+  </div>:!aberto&&<button type="button" className={acao} onClick={abrir} data-p6-acao="incluir">Adicionar manualmente</button>}
   {aberto&&<div className="space-y-3 rounded border border-primary/40 bg-background p-3">
-   <div className="flex flex-wrap items-center justify-between gap-2"><strong>Laboratório · preenchimento rápido</strong><button type="button" disabled={ocupado} className={acao} onClick={fechar}>Cancelar</button></div>
+   <div className="flex flex-wrap items-center justify-between gap-2"><strong>Laboratório · preenchimento rápido</strong><button type="button" disabled={ocupado} className={acao} onClick={fechar} data-p6-acao="cancelar">Cancelar</button></div>
    <label className="block text-sm font-semibold">Data da coleta<input ref={dataRef} aria-label="Data da coleta manual" type="date" className="mt-1 block min-h-10 rounded border bg-background px-2" disabled={ocupado} value={data} onChange={e=>setData(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();if(indice===-1)avancar();else campoRef.current?.focus()}}}/></label>
    <label className="block text-sm font-semibold">Horário da coleta (opcional)<input aria-label="Horário da coleta manual" type="time" className="mt-1 block min-h-10 rounded border bg-background px-2" disabled={ocupado} value={hora} onChange={e=>setHora(e.target.value)}/></label>
-   {indice===-1?<><p className="text-xs text-muted-foreground">Uma data para todos os resultados. Enter confirma e passa ao próximo; vazio pula. Você pode voltar para corrigir.</p><div className="flex justify-end"><button type="button" className={acao+' bg-primary text-primary-foreground'} onClick={avancar}>Começar · Enter</button></div></>:campo?<>
+   {indice===-1?<><p className="text-xs text-muted-foreground">Uma data para todos os resultados. Enter confirma e passa ao próximo; vazio pula. Você pode voltar para corrigir.</p><div className="flex justify-end" data-p6-acoes="linha"><button type="button" className={acao+' bg-primary text-primary-foreground'} onClick={avancar} data-p6-acao="principal">Começar · Enter</button></div></>:campo?<>
     <label className="block font-bold">{campo.label}<span className="ml-2 text-xs font-normal text-muted-foreground">{indice+1} de {exames.length}</span><input ref={campoRef} key={campo.key} aria-label={'Valor de '+campo.label} type="text" inputMode="decimal" enterKeyHint="next" autoComplete="off" className="mt-2 block min-h-12 w-full rounded border bg-background px-3 text-lg" value={String(valores[campo.key]||'')} disabled={ocupado} onChange={e=>{const valor=e.target.value;setValores(v=>({...v,[campo.key]:valor}))}} onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing){e.preventDefault();avancar()}}}/></label>
     <p className="text-xs text-muted-foreground">Enter para confirmar · Enter vazio para pular{exames[indice+1]?' · Próximo: '+exames[indice+1].label:' · Próximo: revisar e salvar'}.</p>
-    <div className="flex justify-end gap-2"><button type="button" disabled={ocupado} className={acao} onClick={()=>setIndice(i=>i-1)}>Voltar</button><button type="button" disabled={ocupado} className={acao+' bg-primary text-primary-foreground'} onClick={avancar}>{String(valores[campo.key]||'').trim()?'Confirmar e avançar':'Pular'}</button></div>
+    <div className="flex justify-end gap-2" data-p6-acoes="linha"><button type="button" disabled={ocupado} className={acao} onClick={()=>setIndice(i=>i-1)} data-p6-acao="secundaria">Voltar</button><button type="button" disabled={ocupado} className={acao+' bg-primary text-primary-foreground'} onClick={avancar} data-p6-acao="principal">{String(valores[campo.key]||'').trim()?'Confirmar e avançar':'Pular'}</button></div>
    </>:<>
     <strong>Revisar · {data.split('-').reverse().join('/')}</strong>
     <div className="grid grid-cols-2 gap-2">{exames.filter(c=>String(valores[c.key]||'').trim()).map(c=><button key={c.key} type="button" disabled={ocupado} className="rounded border px-2 py-2 text-left text-sm" onClick={()=>setIndice(exames.indexOf(c))}><b>{c.label}</b>: {String(valores[c.key])}</button>)}</div>
     {!Object.keys(blocoLaboratorioManualP6(data,valores,coletaId.current,hora).values).length&&<p className="text-sm">Nenhum resultado preenchido.</p>}
     <p className="text-xs text-muted-foreground">Esta é uma nova coleta. Outros resultados da mesma data serão preservados.</p>
-    <div className="flex justify-end gap-2"><button type="button" disabled={ocupado} className={acao} onClick={()=>setIndice(exames.length-1)}>Voltar</button><button type="button" disabled={ocupado} className={acao+' bg-primary text-primary-foreground'} onClick={()=>void salvar()}>{ocupado?'Salvando...':'Confirmar e salvar laboratório'}</button></div>
+    <div className="flex justify-end gap-2" data-p6-acoes="linha"><button type="button" disabled={ocupado} className={acao} onClick={()=>setIndice(exames.length-1)} data-p6-acao="secundaria">Voltar</button><button type="button" disabled={ocupado} className={acao+' bg-primary text-primary-foreground'} onClick={()=>void salvar()} data-p6-acao="principal">{ocupado?'Salvando...':'Confirmar e salvar laboratório'}</button></div>
    </>}
   </div>}
   {aviso&&<p role="status" className="text-sm font-semibold">{aviso}</p>}

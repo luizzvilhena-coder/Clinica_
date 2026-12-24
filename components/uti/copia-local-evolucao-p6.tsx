@@ -32,12 +32,12 @@ export function CopiaLocalEvolucaoP6({chave,atual}:{chave:string;atual:string}){
   {aberto&&<>
    <p className="my-1">Confira o texto e copie os trechos que quiser recuperar. Abrir esta cópia não altera a evolução.</p>
    <textarea readOnly aria-label="Rascunho local não enviado" className="w-full rounded border bg-background p-2 text-sm" rows={6} value={copia}/>
-   <div className="flex justify-end"><button type="button" className="rounded border px-2 py-1" onClick={()=>{
+   <div className="flex justify-end" data-p6-acoes="linha"><button type="button" className="rounded border px-2 py-1" onClick={()=>{
     if(!window.confirm('Descartar apenas esta cópia local? A evolução no banco será mantida.'))return
     removerRascunhoConfirmadoP6(chave,copia)
     removerRascunhoConfirmadoP6(resgate,copia)
     setCopia(null)
-   }}>Descartar cópia local</button></div>
+   }} data-p6-acao="perigo">Descartar cópia local</button></div>
   </>}
  </aside>
 }

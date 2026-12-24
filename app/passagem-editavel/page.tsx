@@ -190,22 +190,22 @@ export default function PassagemEditavelPage(){
    }catch{setErro('Falha na restauração. Seu rascunho local foi preservado.')}
  }
  if(loading)return <main className="p-6">Carregando última passagem salva no Supabase...</main>
- if(!doc)return <main className="space-y-3 p-6"><p role="alert">{erro||'Passagem não encontrada.'}</p><button type="button" className="rounded border p-2" onClick={()=>window.location.reload()}>Tentar novamente</button></main>
+ if(!doc)return <main className="space-y-3 p-6" data-p6-acoes="bloco"><p role="alert">{erro||'Passagem não encontrada.'}</p><button type="button" className="rounded border p-2" onClick={()=>window.location.reload()} data-p6-acao="secundaria">Tentar novamente</button></main>
  return <main className="min-h-screen bg-slate-100 p-3 text-slate-900">
-  <header className="sticky top-0 z-10 mb-3 flex flex-wrap items-center gap-2 rounded bg-white p-3 shadow">
+  <header className="sticky top-0 z-10 mb-3 flex flex-wrap items-center gap-2 rounded bg-white p-3 shadow" data-p6-acoes="campo">
    <strong className="mr-auto">PASSAGEM DE PLANTÃO — EDITÁVEL</strong>
-   <button type="button" disabled={salvando} onClick={()=>void salvarExplicitamente()} className="rounded border px-3 py-2 disabled:opacity-50">Salvar versão</button>
-   <button type="button" disabled={salvando} onClick={()=>void imprimir()} className="rounded bg-slate-900 px-3 py-2 text-white disabled:opacity-50">Salvar e gerar PDF</button>
-   <button type="button" onClick={()=>void consultarHistorico()} className="rounded border px-3 py-2">Histórico de passagens</button>
+   <button type="button" disabled={salvando} onClick={()=>void salvarExplicitamente()} className="rounded border px-3 py-2 disabled:opacity-50" data-p6-acao="principal">Salvar versão</button>
+   <button type="button" disabled={salvando} onClick={()=>void imprimir()} className="rounded bg-slate-900 px-3 py-2 text-white disabled:opacity-50" data-p6-acao="documento">Salvar e gerar PDF</button>
+   <button type="button" onClick={()=>void consultarHistorico()} className="rounded border px-3 py-2" data-p6-acao="secundaria">Histórico de passagens</button>
    <span role="status" className="w-full text-xs font-semibold">{status}</span>
-   {erro&&<div role="alert" className="w-full rounded border border-red-500 bg-red-50 p-2 text-xs font-bold text-red-900">{erro}<button type="button" className="ml-2 underline" onClick={()=>void salvarExplicitamente()}>Tentar salvar novamente</button></div>}
+   {erro&&<div role="alert" className="w-full rounded border border-red-500 bg-red-50 p-2 text-xs font-bold text-red-900">{erro}<button type="button" className="ml-2 underline" onClick={()=>void salvarExplicitamente()} data-p6-acao="secundaria">Tentar salvar novamente</button></div>}
   </header>
   {historicoAberto&&<section className="mb-3 space-y-2 rounded border bg-white p-3">
     <strong>Versões salvas — Supabase</strong>
     {versoes.length===0&&<p className="text-xs">Nenhuma versão arquivada.</p>}
     {versoes.map(v=><div key={v.id} className="flex flex-wrap items-center justify-between gap-2 border-b py-2 text-xs">
       <span>{new Date(v.criado_em).toLocaleString('pt-BR')} • Revisão {v.revisao} • {v.motivo.replaceAll('_',' ')}</span>
-      <button type="button" onClick={()=>void restaurar(v)} className="rounded border px-3 py-2 font-bold">Restaurar cópia</button>
+      <button type="button" onClick={()=>void restaurar(v)} className="rounded border px-3 py-2 font-bold" data-p6-acao="secundaria">Restaurar cópia</button>
     </div>)}
    </section>}
   <div className="mx-auto max-w-[1191px] bg-white p-4 uppercase">

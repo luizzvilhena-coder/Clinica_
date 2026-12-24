@@ -54,11 +54,11 @@ export function Checkout({ s, update, hoje }: SectionProps) {
                   <p className="text-[9px] font-medium text-warning-foreground">
                     {ok ? `Reabrir "${item.titulo}"?` : `Confirma que "${item.titulo}" foi realizada?`}
                   </p>
-                  <div className="flex gap-1">
+                  <div className="flex gap-1" data-p6-acoes="linha">
                     <button
                       type="button"
                       onClick={() => setConfirmando(null)}
-                      className="h-8 flex-1 rounded-md border border-border bg-card text-[9px] font-medium"
+                      className="h-8 flex-1 rounded-md border border-border bg-card text-[9px] font-medium" data-p6-acao="cancelar"
                     >
                       Cancelar
                     </button>
@@ -68,7 +68,7 @@ export function Checkout({ s, update, hoje }: SectionProps) {
                       className={cn(
                         'min-h-7 flex-1 rounded-md text-[9px] font-semibold text-white',
                         ok ? 'bg-destructive' : 'bg-success',
-                      )}
+                      )} data-p6-acao="principal"
                     >
                       {ok ? 'Sim, reabrir' : 'Sim, confirmar'}
                     </button>
@@ -83,7 +83,7 @@ export function Checkout({ s, update, hoje }: SectionProps) {
                     ok
                       ? 'border border-border bg-card text-muted-foreground'
                       : 'bg-primary text-primary-foreground',
-                  )}
+                  )} data-p6-acao="principal"
                 >
                   {ok ? 'Desfazer' : 'Concluir'}
                 </button>

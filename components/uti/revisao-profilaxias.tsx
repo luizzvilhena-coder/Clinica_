@@ -49,7 +49,7 @@ export function RevisaoProfilaxias({s,update,hoje}:{s:LeitoState;update:(fn:(s:L
  <p>Idade, tipo de cirurgia e graus de imobilidade não são somados entre si dentro da mesma categoria. Conferir função renal, plaquetas, peso e procedimentos antes de definir fármaco, dose e horário.</p>
  </div></details>
  </div>
- <details className="p6-bundle-etapa"><summary>Conclusões / plano de profilaxias</summary><div className="space-y-2 p-2 p6-bundle-espaco-campos"><button type="button" className="rounded border px-3 py-2" onClick={()=>dado('conclusao','LAMG: '+lamg.titulo+'. '+lamg.texto+'\nTEV: '+tev.titulo+'. '+tev.texto)}>Registrar conclusões da revisão</button>
+ <details className="p6-bundle-etapa"><summary>Conclusões / plano de profilaxias</summary><div className="space-y-2 p-2 p6-bundle-espaco-campos" data-p6-acoes="bloco"><button type="button" className="rounded border px-3 py-2" onClick={()=>dado('conclusao','LAMG: '+lamg.titulo+'. '+lamg.texto+'\nTEV: '+tev.titulo+'. '+tev.texto)} data-p6-acao="principal">Registrar conclusões da revisão</button>
  {dados.conclusaoRevisar==='sim'&&<p role="status">Critérios alterados após a conclusão registrada: revise e registre uma nova conclusão.</p>}
  <Field label="Conclusões / plano de profilaxias"><TextArea value={dados.conclusao||''} onChange={v=>dado('conclusao',v)}/></Field></div></details>
  <details><summary>Referências e escopo</summary><p>Conferidas em 26/11/2026. Pádua original; Caprini 2005 (tabela CHEST 2012), com cortes de conduta para cirurgia geral/abdominopélvica. Modelos não intercambiáveis.</p>

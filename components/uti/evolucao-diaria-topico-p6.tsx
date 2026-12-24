@@ -30,10 +30,10 @@ export function EvolucaoDiariaTopicoP6({s,update,confirmarSalvamento,hoje,setor,
  return <section className="space-y-2" aria-label="Evolução diária">
   <p className="text-xs text-muted-foreground">Este texto corresponde somente ao tópico # EVOLUÇÃO da evolução médica.</p>
   <label className="block text-sm font-semibold">Evolução diária<textarea rows={7} readOnly={somenteLeitura} disabled={ocupado} className="mt-1 min-h-40 w-full rounded-md border bg-background p-3 text-sm" value={texto} onChange={e=>{setEditando(true);setTexto(e.target.value)}}/></label>
-  {!somenteLeitura&&<div className="p6-evolucao-diaria-acoes flex justify-end gap-2">
-   {premium&&<button type="button" disabled={ocupado} className="min-w-0 rounded border px-3 py-2 text-sm" onClick={gerar}>Gerar evolução</button>}
-   <button type="button" disabled={ocupado} className="min-w-0 rounded border px-3 py-2 text-sm" onClick={()=>{setEditando(false);setTexto(fonte);setAviso('')}}>Cancelar</button>
-   <button type="button" aria-label="Salvar evolução diária" disabled={ocupado} className="min-w-0 rounded bg-primary px-3 py-2 text-sm text-primary-foreground" onClick={()=>void salvar()}>Salvar</button>
+  {!somenteLeitura&&<div className="p6-evolucao-diaria-acoes flex justify-end gap-2" data-p6-acoes="linha">
+   {premium&&<button type="button" disabled={ocupado} className="min-w-0 rounded border px-3 py-2 text-sm" onClick={gerar} data-p6-acao="principal">Gerar evolução</button>}
+   <button type="button" disabled={ocupado} className="min-w-0 rounded border px-3 py-2 text-sm" onClick={()=>{setEditando(false);setTexto(fonte);setAviso('')}} data-p6-acao="cancelar">Cancelar</button>
+   <button type="button" aria-label="Salvar evolução diária" disabled={ocupado} className="min-w-0 rounded bg-primary px-3 py-2 text-sm text-primary-foreground" onClick={()=>void salvar()} data-p6-acao="principal">Salvar</button>
   </div>}
   {aviso&&<p role="status" className="text-sm">{aviso}</p>}
  </section>

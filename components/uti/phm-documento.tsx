@@ -56,7 +56,7 @@ export function PhmDocumento({s,numero,hoje,profissional,update,onClose,dadosBas
  }
  return <div {...atributosFonte} className="mt-3 rounded-lg border border-primary/30 p-3">
   {controleFonte}
-  <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold">PHM — solicitação de procedimentos e produtos hemoterápicos</h3><button data-p6-x type="button" onClick={onClose} aria-label="Fechar PHM" className="p6-fechar-clinico">×</button></div>
+  <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold">PHM — solicitação de procedimentos e produtos hemoterápicos</h3><button data-p6-x type="button" onClick={onClose} aria-label="Fechar PHM" className="p6-fechar-clinico" data-p6-acao="fechar">×</button></div>
   <p className="mt-1 text-sm text-muted-foreground">{dadosBase?'Confira a identificação e a prescrição na área de conferência. Os demais dados e marcações dependem de preenchimento e revisão manual.':'Dados do paciente, data e hora aparecem automaticamente. Edite nos campos acima ou diretamente no documento. As duas páginas ficam sincronizadas.'}</p>
   <ExamesDocumentosP6 s={s} campos={['hb','ht','plaquetas','tp','ttpa']}/>
   <div className="mt-3 grid min-w-0 gap-3 grid-cols-1">
@@ -84,7 +84,7 @@ export function PhmDocumento({s,numero,hoje,profissional,update,onClose,dadosBas
    </section></details>
   </div>
   {exigirRevisao&&<label className="mt-3 flex items-start gap-2 text-sm font-semibold"><input type="checkbox" checked={revisado} onChange={e=>setRevisado(e.target.checked)}/>Conferi quantidades, unidades, identificação e campos da requisição PHM e confirmo a emissão do PDF.</label>}
-  <div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={()=>salvar()} className="rounded-md border px-4 py-2 text-sm font-bold">Salvar rascunho</button><button type="button" disabled={gerando||(exigirRevisao&&!revisado)} className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50" onClick={()=>void gerar()}>{gerando?'Gerando…':'Gerar PDF editável'}</button></div>
+  <div className="mt-3 flex flex-wrap gap-2" data-p6-acoes="linha"><button type="button" disabled={gerando||(exigirRevisao&&!revisado)} className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50" onClick={()=>void gerar()} data-p6-acao="documento">{gerando?'Gerando…':'Gerar PDF editável'}</button><button type="button" onClick={()=>salvar()} className="rounded-md border px-4 py-2 text-sm font-bold" data-p6-acao="principal">Salvar rascunho</button></div>
   {aviso&&<p role="status" className="mt-2 text-xs">{aviso}</p>}
  </div>
 }

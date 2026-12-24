@@ -40,8 +40,8 @@ function RegistroAntibioticoP6({atb,index,previos,ocupado,opcoes,onSalvar,onExcl
  const resumoData=previos&&fimResumo?'Finalização '+dataLegivel(fimResumo):inicioResumo?'Início '+dataLegivel(inicioResumo):''
  const medicamento=nome===nomeBase?atb.nome:nome
  const pendente=nome!==nomeBase||data!==atb.data
- const excluir=<button type="button" disabled={ocupado} className={previos?'text-destructive':'p6-acao-excluir'} onClick={()=>void onExcluir()}>Excluir</button>
- const salvar=<button type="button" disabled={ocupado||!nome.trim()} className={previos?undefined:'p6-acao-azul'} onClick={()=>void onSalvar({nome:nome===nomeBase?atb.nome:nomeAntibioticoCardP6(nome),data,...(previos?{fim}:{})}).then(ok=>{if(ok)setAberto(false)})}>{ocupado?'Salvando…':'Salvar'}</button>
+ const excluir=<button type="button" disabled={ocupado} className={previos?'text-destructive':'p6-acao-excluir'} onClick={()=>void onExcluir()} data-p6-acao="perigo">Excluir</button>
+ const salvar=<button type="button" disabled={ocupado||!nome.trim()} className={previos?undefined:'p6-acao-azul'} onClick={()=>void onSalvar({nome:nome===nomeBase?atb.nome:nomeAntibioticoCardP6(nome),data,...(previos?{fim}:{})}).then(ok=>{if(ok)setAberto(false)})} data-p6-acao="principal">{ocupado?'Salvando…':'Salvar'}</button>
  return <details data-p6-atb-previo={previos||undefined} className="p6-atb-item-compacto" open={aberto} onToggle={e=>{if(e.target===e.currentTarget)setAberto(e.currentTarget.open)}}>
   <summary aria-label={(aberto?'Fechar':'Editar')+' antimicrobiano '+(nomeBase||index+1)}><span className="p6-atb-identidade"><strong>{(edicoes?nome:nomeBase)||(compacto?'Antimicrobiano '+(index+1):'Novo antimicrobiano')}</strong>{resumoData&&<span>{resumoData}</span>}</span>{(nomeBase||!edicoes)&&<span data-p6-engrenagem className="p6-atb-engrenagem rounded-md" title={aberto?'Fechar':'Editar'}>{aberto?<X aria-hidden="true"/>:<Settings aria-hidden="true" strokeWidth={2}/>}</span>}</summary>
   <div className="p6-atb-formulario">
@@ -60,10 +60,10 @@ function RegistroAntibioticoP6({atb,index,previos,ocupado,opcoes,onSalvar,onExcl
     <label>Data de início<input aria-label={'Data de início do antimicrobiano '+rotulo+' '+(index+1)} type="date" value={data} disabled={ocupado} onChange={e=>alterar({data:e.target.value})}/></label>
    </>}
    {!previos&&(detalhes||(!compacto&&<p className="p6-atb-aviso">Dose, via e intervalo são ajustados na linha da prescrição.</p>))}
-   {consultar&&aberto&&identificarAtbRenal(medicamento)&&<button type="button" className="p6-atb-ajuste-renal min-h-9 justify-self-end rounded-md border px-3 text-xs font-semibold text-primary" onClick={()=>consultar(medicamento)}>Dose e ajuste renal</button>}
-   {(!edicoes||nomeBase)&&<div className="p6-atb-acoes">
-    {!previos&&!compacto&&onMover&&<button type="button" disabled={ocupado||pendente} title={pendente?'Salve a edição antes de mover.':undefined} onClick={()=>void onMover()}>Mover para prévios</button>}
-    {onIncluir&&<button type="button" disabled={ocupado} onClick={()=>void onIncluir()}>Incluir na prescrição</button>}
+   {consultar&&aberto&&identificarAtbRenal(medicamento)&&<button type="button" className="p6-atb-ajuste-renal min-h-9 justify-self-end rounded-md border px-3 text-xs font-semibold text-primary" onClick={()=>consultar(medicamento)} data-p6-acao="secundaria">Dose e ajuste renal</button>}
+   {(!edicoes||nomeBase)&&<div className="p6-atb-acoes" data-p6-acoes="linha">
+    {!previos&&!compacto&&onMover&&<button type="button" disabled={ocupado||pendente} title={pendente?'Salve a edição antes de mover.':undefined} onClick={()=>void onMover()} data-p6-acao="secundaria">Mover para prévios</button>}
+    {onIncluir&&<button type="button" disabled={ocupado} onClick={()=>void onIncluir()} data-p6-acao="principal">Incluir na prescrição</button>}
     {nomeBase&&excluir}{!edicoes&&salvar}
    </div>}
   </div>

@@ -1,7 +1,6 @@
 'use client'
 import {alinharAcoesDireitaP6} from './form'
 import {useMemo,useState} from 'react'
-import {X} from 'lucide-react'
 import {PERFIS_P6,categoriaValidaP6,listarPerfisP6,classificarPerfilP6,reordenarPerfisP6,type CategoriaPerfilP6} from '@/lib/perfil-paciente-p6'
 import type {LeitoState} from '@/lib/uti'
 import {rotuloLeitoP6} from '@/lib/setores-p6'
@@ -43,9 +42,9 @@ export function PerfilPacienteModal({leito,setor,estados,onClose,somenteLeitura=
     <div className="min-w-0 flex-1"><h2 className="text-base font-extrabold">Perfil do paciente · Leito {rotuloLeitoP6(setor,leito)}</h2>
     <p className="text-sm">{atual.nomeCompleto||'Leito sem paciente'}</p>
     <p className="text-xs text-muted-foreground">Primeiro classifique os pacientes. Depois, quando quiser, escolha quem será 1º, 2º, 3º.</p></div>
-    <button data-p6-x type="button" onClick={onClose} aria-label="Fechar perfil do paciente" title="Fechar" className="inline-flex size-10 shrink-0 items-center justify-center whitespace-nowrap rounded-md border border-red-500 text-red-600 hover:bg-red-50 dark:hover:bg-red-950" ref={el=>{if(!el)return;for(const [k,v] of Object.entries({width:'40px','min-width':'40px','max-width':'40px',height:'40px','min-height':'40px','max-height':'40px',flex:'0 0 40px',padding:'0',color:'#dc2626'}))el.style.setProperty(k,v,'important')}}><X size={20} stroke="#dc2626" aria-hidden="true"/></button>
+    <button data-p6-x type="button" onClick={onClose} aria-label="Fechar perfil do paciente" title="Fechar" data-p6-acao="fechar">×</button>
    </div>
-   <fieldset disabled={somenteLeitura||!atual.nomeCompleto?.trim()||salvando} className="space-y-3">
+   <fieldset disabled={somenteLeitura||!atual.nomeCompleto?.trim()||salvando} className="space-y-3" data-p6-acoes="bloco">
     <legend className="mb-2 text-xs font-bold">Classificação clínica</legend>
     <div className="grid gap-2">{PERFIS_P6.map(p=><label key={p.id} className="flex cursor-pointer items-center gap-3 rounded-lg border p-2.5 text-sm" style={{borderColor:categoria===p.id?p.cor:undefined,background:categoria===p.id?p.fundo:undefined,color:categoria===p.id?'#172033':undefined}}>
      <input type="radio" name={'p6-perfil-'+leito} value={p.id} checked={categoria===p.id} onClick={()=>{setCategoria(categoria===p.id?'':p.id);setOrdenarAgora(false);setPosicao(1)}} onChange={()=>{}}/>
@@ -62,8 +61,8 @@ export function PerfilPacienteModal({leito,setor,estados,onClose,somenteLeitura=
     {categoria&&<div className="rounded-lg border bg-muted/40 p-2 text-xs"><b>Pacientes já classificados neste grupo:</b>
      <p>{pares.length?pares.map(p=>(p.ordemGrupo?p.ordemGrupo+'º':'Sem ordem')+' · '+(estados[p.leito]?.nomeCompleto||'Leito '+p.leito)).join(' · '):'Nenhum ainda.'}</p>
      <p className="mt-1 text-muted-foreground">{ordenarAgora?'Ao inserir nesta posição, as prioridades já definidas são renumeradas.':'Pacientes ainda sem prioridade ficam sem número.'} Os leitos físicos não mudam.</p></div>}
-    {atual.perfilPacienteP6&&<button type="button" onClick={()=>{setCategoria('');setOrdenarAgora(false);setPosicao(1)}} className="text-xs font-semibold underline">Retirar classificação</button>}
-    <div ref={alinharAcoesDireitaP6} className="flex justify-end gap-2"><button type="button" onClick={()=>void concluir()} className="rounded-lg bg-sky-600 px-4 py-3 text-sm font-extrabold text-white disabled:opacity-50">{salvando?'Confirmando no banco…':ordenarAgora&&categoria?'Salvar classificação e prioridade':'Salvar classificação'}</button></div>
+    {atual.perfilPacienteP6&&<button type="button" onClick={()=>{setCategoria('');setOrdenarAgora(false);setPosicao(1)}} className="text-xs font-semibold underline" data-p6-acao="perigo">Retirar classificação</button>}
+    <div ref={alinharAcoesDireitaP6} className="flex justify-end gap-2" data-p6-acoes="linha"><button type="button" onClick={()=>void concluir()} className="rounded-lg bg-sky-600 px-4 py-3 text-sm font-extrabold text-white disabled:opacity-50" data-p6-acao="principal">{salvando?'Confirmando no banco…':ordenarAgora&&categoria?'Salvar classificação e prioridade':'Salvar classificação'}</button></div>
     {aviso&&<p role="status" className="rounded border border-amber-500/50 p-2 text-xs">{aviso}</p>}
    </fieldset>
   </section>

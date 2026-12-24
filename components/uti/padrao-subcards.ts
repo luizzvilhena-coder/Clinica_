@@ -58,14 +58,17 @@ export function aplicarQuadrosUniformes(root: ParentNode) {
 /** One content-only presentation contract. Navigation and disclosure triggers
  * retain their own geometry; text actions share a size and a semantic variant. */
 export function aplicarInterfaceClinica(root: HTMLElement) {
- // Touch geometry also applies to summaries without changing clinical typography.
- for(const b of root.querySelectorAll<HTMLButtonElement>('button')){
+ // Ações e opções tipadas no JSX já têm estilo próprio, inclusive antes da
+ // hidratação. A heurística abaixo atende apenas aos controles legados.
+ const legado = 'button:not([data-p6-acao],[role="option"])'
+ for(const b of root.querySelectorAll<HTMLButtonElement>(legado)){
   const texto=(b.textContent||'').trim(),rotulo=b.getAttribute('aria-label')||''
   if(b.closest('nav,[role="radiogroup"],[role="tablist"]')||b.matches('[aria-pressed]'))continue
   const icone=/^[×✕xX]$/.test(texto)
   if(icone||/^(?:editar|excluir|remover|salvar|fechar|cancelar|confirmar)\b/i.test(texto)||/^(?:editar|excluir|remover|salvar|fechar)/i.test(rotulo)){
-   b.dataset.p6TouchAction='true';b.dataset.p6TouchIcon=icone?'true':'false'
-   if(/^salvar\b/i.test(texto))b.dataset.p6TouchSave='true'
+   if(b.dataset.p6TouchAction!=='true')b.dataset.p6TouchAction='true'
+   if(b.dataset.p6TouchIcon!==String(icone))b.dataset.p6TouchIcon=String(icone)
+   if(/^salvar\b/i.test(texto)&&b.dataset.p6TouchSave!=='true')b.dataset.p6TouchSave='true'
   }
  }
 
@@ -77,7 +80,7 @@ export function aplicarInterfaceClinica(root: HTMLElement) {
   return
  }
  if(!root.classList.contains('p6-clinical-ui'))root.classList.add('p6-clinical-ui')
- for(const button of root.querySelectorAll<HTMLButtonElement>('button')){
+ for(const button of root.querySelectorAll<HTMLButtonElement>(legado)){
   if(button.matches('.p6-nav-card,.p6-grupo-cabecalho,.p6-subtopico-prontuario,.p6-dva-drug-button,.p6-sedo-drug-button,[data-p6-ui-keep]')||button.closest('nav,[role="radiogroup"],[role="tablist"]')||button.getAttribute('role')==='radio'||button.hasAttribute('aria-pressed')){
    delete button.dataset.p6UiAction
    delete button.dataset.p6UiIcon
@@ -87,8 +90,9 @@ export function aplicarInterfaceClinica(root: HTMLElement) {
   const icone=!texto||/^[×✕xX+−–↶↷←→▴▾⌄]$/.test(texto)
   const perigo=/text-destructive|text-red-|bg-red-|border-destructive/.test(button.className)
   const primaria=/\bbg-primary(?!\/)|bg-\[#056579\]|\bbg-teal-/.test(button.className)||button.classList.contains('p6-save-prescricao')
-  button.dataset.p6UiIcon=icone?'true':'false'
-  button.dataset.p6UiAction=perigo?'danger':icone?'icon':primaria?'primary':'secondary'
+  const variante=perigo?'danger':icone?'icon':primaria?'primary':'secondary'
+  if(button.dataset.p6UiIcon!==String(icone))button.dataset.p6UiIcon=String(icone)
+  if(button.dataset.p6UiAction!==variante)button.dataset.p6UiAction=variante
  }
 }
 

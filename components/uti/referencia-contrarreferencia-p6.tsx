@@ -42,7 +42,7 @@ export function ReferenciaContrarreferenciaP6({s,update,confirmarSalvamento,hoje
   </details>
   <ReferenciaBelemImagemP6 escalaFonte={escalaFonte} campos={campos} somenteLeitura={somenteLeitura} alterar={alterar}/>
   <p className="text-xs">{nomeAssinaturaDocumento(profissional)} · Assinatura / carimbo</p>
-  {!somenteLeitura&&<div className="flex flex-wrap gap-2"><button type="button" disabled={busy} className="rounded-md border border-sky-500 px-4 py-2 text-sm font-bold disabled:opacity-40" onClick={()=>void salvar()}>{busy?'Processando…':'Salvar rascunho no leito'}</button><button type="button" disabled={busy||!campos.paciente.trim()||!campos.data} className="rounded-md bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-40" onClick={()=>void gerar()}>Gerar PDF da ficha</button></div>}
+  {!somenteLeitura&&<div className="flex flex-wrap gap-2" data-p6-acoes="linha"><button type="button" disabled={busy||!campos.paciente.trim()||!campos.data} className="rounded-md bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-40" onClick={()=>void gerar()} data-p6-acao="documento">Gerar PDF da ficha</button><button type="button" disabled={busy} className="rounded-md border border-sky-500 px-4 py-2 text-sm font-bold disabled:opacity-40" onClick={()=>void salvar()} data-p6-acao="principal">{busy?'Processando…':'Salvar rascunho no leito'}</button></div>}
   {aviso&&<p role="status" className="text-sm">{aviso}</p>}
  </section>
 }

@@ -20,9 +20,9 @@ export class AtalhoErrorBoundary extends Component<Props,State>{
       <p className="mt-1 text-xs text-muted-foreground">{this.props.inline?'Erro de exibição somente neste tópico.':'Erro de exibição; os demais leitos permanecem disponíveis.'}</p>
       <p className="mt-1 break-words rounded border border-destructive/20 bg-background p-1.5 font-mono text-[10px]">{this.state.erro.name}: {this.state.erro.message.slice(0,260)}</p>
       <details className="mt-1 text-[10px]"><summary className="cursor-pointer font-semibold">Detalhes técnicos</summary><pre className="max-h-36 overflow-auto whitespace-pre-wrap break-all">{this.state.componentes}</pre></details>
-      <div className="mt-2 flex flex-wrap gap-2">
-        <button type="button" className="rounded-md border border-primary px-3 py-2 text-xs font-bold text-primary" onClick={()=>this.setState({erro:null,componentes:''})}>Tentar novamente</button>
-        <button type="button" className="rounded-md border px-3 py-2 text-xs font-bold" onClick={this.props.onClose}>Fechar</button>
+      <div className="mt-2 flex flex-wrap gap-2" data-p6-acoes="linha">
+        <button type="button" className="rounded-md border border-primary px-3 py-2 text-xs font-bold text-primary" onClick={()=>this.setState({erro:null,componentes:''})} data-p6-acao="secundaria">Tentar novamente</button>
+        <button type="button" className="rounded-md border px-3 py-2 text-xs font-bold" onClick={this.props.onClose} data-p6-acao="secundaria">Fechar</button>
       </div>
     </div>
   }

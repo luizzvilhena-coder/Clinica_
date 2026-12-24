@@ -75,7 +75,7 @@ export function TextInput({
       onBlur={e=>{if(normalizarAoConfirmar){const valor=normalizarAoConfirmar(e.currentTarget.value);if(valor!==e.currentTarget.value)campo.digitar(valor)}campo.confirmar()}}
       className={cn(controlBase, 'h-10', className)}
     />
-    {type === 'date' && <button type="button" aria-label="Zerar data e deixar sem registro" title="Zerar data — deixar sem registro" onClick={() => {campo.digitar('');campo.confirmar()}} className="h-10 shrink-0 rounded-md border border-border px-2 text-base font-normal italic" disabled={!value}>Limpar</button>}
+    {type === 'date' && <button type="button" aria-label="Zerar data e deixar sem registro" title="Zerar data — deixar sem registro" onClick={() => {campo.digitar('');campo.confirmar()}} className="h-10 shrink-0 rounded-md border border-border px-2 text-base font-normal italic" disabled={!value} data-p6-acao="perigo">Limpar</button>}
     </div>
   )
 }
@@ -390,6 +390,6 @@ export function AutoCompleteInput({ value, onChange, options, placeholder, ariaL
 /** Cancelar e Salvar juntos à direita, sem depender das regras gerais do painel. */
 export function alinharAcoesDireitaP6(el:HTMLDivElement|null){
  if(!el)return
- for(const [k,v] of Object.entries({display:'flex','flex-direction':'row','flex-wrap':'nowrap','justify-content':'flex-end','align-items':'center',width:'100%','max-width':'100%','min-width':'0','grid-column':'1 / -1','margin-inline-start':'auto','margin-inline-end':'0',gap:'8px'}))el.style.setProperty(k,v,'important')
- Array.from(el.children).forEach((b,i)=>{if(b instanceof HTMLButtonElement)for(const [k,v]of Object.entries({width:'auto',flex:'0 0 auto',margin:'0',float:'none',order:String(i+1)}))b.style.setProperty(k,v,'important')})
+ for(const [k,v] of Object.entries({display:'flex','flex-direction':'row','flex-wrap':'wrap','justify-content':'flex-end','align-items':'center',width:'100%','max-width':'100%','min-width':'0','grid-column':'1 / -1','margin-inline-start':'auto','margin-inline-end':'0',gap:'8px'}))el.style.setProperty(k,v,'important')
+ Array.from(el.children).forEach((b,i)=>{if(b instanceof HTMLButtonElement)for(const [k,v]of Object.entries({width:'auto',flex:'0 1 auto',margin:'0',float:'none',order:String(i+1)}))b.style.setProperty(k,v,'important')})
 }

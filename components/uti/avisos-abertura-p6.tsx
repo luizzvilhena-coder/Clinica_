@@ -1,21 +1,66 @@
 'use client'
-import {useEffect,useId,useRef,useState} from 'react'
+
+import {useEffect, useId, useRef, useState} from 'react'
 import {createPortal} from 'react-dom'
 import {normalizarBuscaDocumentoP6} from '@/lib/catalogo-sinan-p6'
-export const DESTINOS_ENTRADA_P6:[string,string?][]=[['UTI','UTI'],['Sala Vermelha','Sala Vermelha'],['Sala Amarela','Sala Amarela'],['Enfermaria','Enfermaria'],['Administração'],['Farmácia'],['Gestão'],['Gestão de recursos'],['Avaliação de especialistas']]
-export function AvisosAberturaP6({setor,profissional='',onSelecionar,disponiveis}:{setor:string;profissional?:string;onSelecionar?:(s:string)=>void;disponiveis?:string[]}){
- const [aberto,setAberto]=useState(false),[busca,setBusca]=useState(''),[lista,setLista]=useState(false),[escolha,setEscolha]=useState<[string,string?]|null>(null)
- const dialog=useRef<HTMLDialogElement>(null),titulo=useId()
- useEffect(()=>{try{setAberto(sessionStorage.getItem('p6:boas-vindas-concluidas')!=='1')}catch{setAberto(true)}},[])
- useEffect(()=>{if(aberto&&!dialog.current?.open)dialog.current?.showModal()},[aberto])
- const concluir=()=>{try{sessionStorage.setItem('p6:boas-vindas-concluidas','1')}catch{}setAberto(false)}
- const ir=()=>{if(!escolha?.[1])return;concluir();if(escolha[1]!==setor)onSelecionar?.(escolha[1])}
- const opcoes=DESTINOS_ENTRADA_P6.filter(([nome,rota])=>(!rota||!disponiveis||disponiveis.includes(rota))&&normalizarBuscaDocumentoP6(nome).includes(normalizarBuscaDocumentoP6(busca)))
- if(!aberto||typeof document==='undefined')return null
- return createPortal(<dialog ref={dialog} aria-modal="true" aria-labelledby={titulo} onCancel={concluir} className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-lg rounded-xl border bg-background p-6 text-foreground shadow-xl backdrop:bg-black/50">
- <h2 id={titulo} className="text-xl font-bold">Olá, bem-vindo{profissional.trim()?', '+profissional.trim():''}.</h2><p className="my-3 text-base">Onde iremos hoje?</p>
- <div className="flex items-end gap-2"><label className="min-w-0 flex-1 text-sm font-semibold">Selecione ou pesquise uma área<input role="combobox" aria-label="Pesquisar setor" aria-expanded={lista} aria-controls="p6-destinos-entrada" autoComplete="off" className="mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm" value={busca} onFocus={()=>setLista(true)} onChange={e=>{setBusca(e.target.value);setLista(true)}} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();setLista(false)}if(e.key==='Enter'&&lista&&opcoes[0]){e.preventDefault();setEscolha(opcoes[0]);setBusca(opcoes[0][0]);setLista(false)}}}/></label><button type="button" disabled={!escolha?.[1]} onClick={ir} className="h-10 rounded-md bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-40">Ir →</button></div>
- {lista&&<div role="listbox" id="p6-destinos-entrada" aria-label="Áreas disponíveis" className="mt-2 max-h-60 overflow-y-auto rounded-lg border bg-background">{opcoes.map(d=><button key={d[0]} type="button" role="option" aria-selected={escolha?.[0]===d[0]} onClick={()=>{setEscolha(d);setBusca(d[0]);setLista(false)}} className="block w-full border-b px-3 py-3 text-left text-sm hover:bg-accent">{d[0]}</button>)}</div>}
- {escolha&&<div className="mt-3 rounded-lg border bg-muted/30 p-3 text-sm"><strong>{escolha[0]}</strong>{!escolha[1]&&<p className="mt-1 text-muted-foreground">Área em preparação.</p>}</div>}
- </dialog>,document.body)
+import {nomeSetorP6, setorP6} from '@/lib/setores-p6'
+import {BuscaComListaP6} from './busca-com-lista-p6'
+
+type Props = {
+  setor: string
+  profissional?: string
+  onSelecionar?: (setor: string) => void
+  disponiveis?: string[]
+}
+
+export function AvisosAberturaP6({setor, profissional='', onSelecionar, disponiveis}: Props) {
+  const [aberto, setAberto] = useState(false)
+  const [busca, setBusca] = useState('')
+  const [escolha, setEscolha] = useState('')
+  const dialog = useRef<HTMLDialogElement>(null)
+  const titulo = useId()
+
+  useEffect(()=>{
+    try { setAberto(sessionStorage.getItem('p6:boas-vindas-concluidas') !== '1') }
+    catch { setAberto(true) }
+  }, [])
+  useEffect(()=>{if (aberto && !dialog.current?.open) dialog.current?.showModal()}, [aberto])
+
+  if (!aberto || typeof document === 'undefined') return null
+
+  // Até chegar a lista da conta, só ofereça o painel já aberto.
+  const destinos = [...new Set(disponiveis ?? [setor])].filter(s =>
+    setorP6(s) === s && (s === setor || !!onSelecionar))
+  const termo = normalizarBuscaDocumentoP6(busca)
+  const opcoes = destinos.map(s => [s, nomeSetorP6(s)] as const)
+    .filter(([,nome])=>normalizarBuscaDocumentoP6(nome).includes(termo))
+  const podeIr = !!escolha && destinos.includes(escolha)
+  function concluir() {
+    try { sessionStorage.setItem('p6:boas-vindas-concluidas','1') } catch {}
+    dialog.current?.close()
+    setAberto(false)
+  }
+  function ir() {
+    if (!podeIr) return
+    concluir()
+    if (escolha !== setor) onSelecionar?.(escolha)
+  }
+
+  return createPortal(
+    <dialog ref={dialog} aria-modal="true" aria-labelledby={titulo} onCancel={concluir}
+      className="p6-entrada fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-lg rounded-xl border bg-background p-5 text-foreground shadow-xl backdrop:bg-black/50">
+      <header className="mb-4 flex items-center justify-between gap-3">
+        <h2 id={titulo} className="min-w-0 break-words text-lg font-bold">Olá{profissional.trim() ? ', '+profissional.trim() : ''}</h2>
+        <button data-p6-acao="fechar" type="button" aria-label="Fechar seleção de setor" onClick={concluir}>×</button>
+      </header>
+      <BuscaComListaP6 rotulo="Pesquisar setor" lista="Setores disponíveis" embutida
+        placeholder="Digite ou escolha um setor" valor={busca} opcoes={opcoes} selecionado={escolha}
+        vazio="Nenhum setor encontrado."
+        aoDigitar={texto=>{setBusca(texto);setEscolha('')}}
+        aoEscolher={(id,nome)=>{setBusca(nome);setEscolha(id)}}/>
+      <footer data-p6-acoes="linha" className="mt-4 flex">
+        <button data-p6-acao="secundaria" type="button" onClick={concluir}>Continuar em {nomeSetorP6(setor)}</button>
+        <button data-p6-acao="principal" type="button" disabled={!podeIr} onClick={ir}>Ir para o setor</button>
+      </footer>
+    </dialog>, document.body)
 }
