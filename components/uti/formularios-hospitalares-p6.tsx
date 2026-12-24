@@ -262,7 +262,12 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
       grupo.filter(chave=>chave!==nome).forEach(chave=>onChange(chave,''))
     }
     onChange(nome,valor)
-    if(campoMedicamento(nome)&&valor.trim()&&catalogoFormulario.some(n=>chaveImpresso(n)===chaveImpresso(valor)&&(n.trim().toLocaleLowerCase('pt-BR')===valor.trim().toLocaleLowerCase('pt-BR')||['TRAMAL','HALDOL','ALOPERIDOL','RIVOTRIL','DIMORF','MERONEM','VANCOCIN','TAZOCIN'].includes(valor.trim().toUpperCase()))))preencherMedicamento(nome,valor)
+    if(campoMedicamento(nome)&&valor.trim()){
+      const chave=chaveImpresso(valor)
+      const digitado=valor.trim().toLocaleLowerCase('pt-BR')
+      const apelido=['TRAMAL','HALDOL','ALOPERIDOL','RIVOTRIL','DIMORF','MERONEM','VANCOCIN','TAZOCIN'].includes(valor.trim().toUpperCase())
+      if(catalogoFormulario.some(n=>(apelido||n.trim().toLocaleLowerCase('pt-BR')===digitado)&&chaveImpresso(n)===chave))preencherMedicamento(nome,valor)
+    }
   }
   const unidadePlantao:Record<string,string>=hospitalPlantao?{hospital:hospitalPlantao.nome,cnes:hospitalPlantao.cnes,executante:hospitalPlantao.nome,cnesExecutante:hospitalPlantao.cnes}:{}
   const valorCampo=(nome:string)=>unidadePlantao[nome]??(Object.prototype.hasOwnProperty.call(valores,nome)?valores[nome]:automaticos[nome]||'')
@@ -467,7 +472,8 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
           if(data!==undefined)return data&&<div key={campo.nome} className="min-w-0 text-sm font-semibold">{modelo==='controlados'?'Data':tituloCampo(campo.nome,modelo)}{data}</div>
           const med = campoMedicamento(campo.nome)
           const sugestoesVia=modelo==='controlados'?(pacientesDocumentos.find(p=>p.leito===leitoSelecionado(Number(grupo.slice(4))))?.medicamentos||[]):sugestoes
-          const encontrados = catalogoFormulario.filter(nome=>nome.toLocaleLowerCase('pt-BR').includes((buscas[campo.nome]||'').toLocaleLowerCase('pt-BR')))
+          const termo=med?buscas[campo.nome]?.toLocaleLowerCase('pt-BR'):''
+          const encontrados=termo?catalogoFormulario.filter(nome=>nome.toLocaleLowerCase('pt-BR').includes(termo)):catalogoFormulario
           const formaCampo=modelo==='controlados'&&/^Forma Farmacêutica(?:_[2-6])?$/.test(campo.nome)
           const medicamentoDaVia=formaCampo?valorCampo('Medicamento'+(campo.nome.match(/_[2-6]$/)?.[0]||'')):''
           const formas=formaCampo?formasImpresso(medicamentoDaVia):[]

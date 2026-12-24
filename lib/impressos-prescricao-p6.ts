@@ -5,14 +5,34 @@ import {unidadeApresentacao} from './seccionar-prescricao'
 export const CONTROLADOS_IMPRESSOS=[...SEDATIVOS.slice(0,6).map(x=>x.n),'Haloperidol','Tramadol','Clonazepam']
 const norm=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim()
 const aliases:Record<string,string>={TRAMAL:'TRAMADOL',HALDOL:'HALOPERIDOL',ALOPERIDOL:'HALOPERIDOL',RIVOTRIL:'CLONAZEPAM',DIMORF:'MORFINA',TAZOCIN:'PIPERACILINA TAZOBACTAM',MERONEM:'MEROPENEM',VANCOCIN:'VANCOMICINA',DEXMEDETOMIDINA:'PRECEDEX',KETAMINA:'CETAMINA',FENTANILA:'FENTANIL'}
+// Estes índices contêm só o catálogo fixo. Os dados da prescrição são
+// sempre lidos do estado atual de cada leito.
+const apelidos=Object.keys(aliases)
+const catalogo=[...ANTIMICROBIANOS,...CONTROLADOS_IMPRESSOS]
+const nomes=catalogo.map(norm).sort((a,b)=>b.length-a.length)
 export function chaveImpresso(texto:string){
  const bruto=norm(texto.replace(/^\s*(?:\d+[.)-]\s*)?ANTIBI[ÓO]TICO\s*:\s*/i,'').replace(/^\s*\d+[.)-]\s*/,''))
- const apelido=Object.keys(aliases).find(k=>bruto===k||bruto.startsWith(k+' '))
+ const apelido=apelidos.find(k=>bruto===k||bruto.startsWith(k+' '))
  if(apelido)return aliases[apelido]
- const nomes=[...ANTIMICROBIANOS,...CONTROLADOS_IMPRESSOS].map(norm).sort((a,b)=>b.length-a.length)
  return nomes.find(n=>bruto===n||bruto.startsWith(n+' '))||norm(chaveMedicamentoPrescricao(texto))
 }
 export type OrdemImpresso={nome:string;via:string;dose:string;doseDiaria:string;forma:string}
+function indexarNomes(lista:readonly string[]){
+ const indice=new Map<string,string[]>()
+ for(const nome of lista){
+  const chave=chaveImpresso(nome)
+  const grupo=indice.get(chave)
+  if(grupo)grupo.push(nome)
+  else indice.set(chave,[nome])
+ }
+ return indice
+}
+const antimicrobianos=indexarNomes(ANTIMICROBIANOS)
+const controlados=indexarNomes(CONTROLADOS_IMPRESSOS)
+export function nomesAtuaisImpresso(ordens:readonly OrdemImpresso[],modelo:'antimicrobiano'|'controlados'){
+ const indice=modelo==='antimicrobiano'?antimicrobianos:controlados
+ return [...new Set(ordens.flatMap(o=>indice.get(chaveImpresso(o.nome))||[]))]
+}
 const rota=(s:string)=>{const n=norm(s);return ({EV:'EV',IV:'EV',ENDOVENOSA:'EV',ENDOVENOSO:'EV',INTRAVENOSA:'EV',INTRAVENOSO:'EV',VO:'VO',ORAL:'VO',IM:'IM',INTRAMUSCULAR:'IM',SC:'SC',SUBCUTANEA:'SC',SNG:'SNG',SNE:'SNE',SL:'SL'} as Record<string,string>)[n]||''}
 const formaRegistrada=(s:string)=>unidadeApresentacao(s)||(/\bSOLU[ÇC][ÃA]O ORAL\b/i.test(s)?'Solução oral':'')
 function intervalo(s:string){
@@ -32,9 +52,11 @@ export function formasImpresso(nome:string):string[]{
  return [...new Set([...(extras[chaveImpresso(nome)]||[]),...(apresentacoesParaMedicamento(nome)?.opcoes||[]).map(formaRegistrada).filter(Boolean)])]
 }
 export function ordensImpressos(s:LeitoState):OrdemImpresso[]{
- const catalogo=[...ANTIMICROBIANOS,...CONTROLADOS_IMPRESSOS]
  return prescricaoVisualAtual(s).flatMap(item=>{
-  const nome=catalogo.find(n=>chaveImpresso(n)===chaveImpresso(item.texto));if(!nome)return []
+  const chave=chaveImpresso(item.texto)
+  // Mesmo desempate do find original, na ordem do catálogo.
+  const nome=antimicrobianos.get(chave)?.[0]??controlados.get(chave)?.[0]
+  if(!nome)return []
   const d=item.index!==undefined?s.prescManualDetalhes?.[String(item.index)]:item.sourceText?s.prescEditadosDetalhes?.[item.sourceText]:undefined
   const marc=item.index!==undefined?s.prescManualMarcadores?.[String(item.index)]:item.sourceText?s.prescEditadosMarcadores?.[item.sourceText]:undefined
   const texto=item.texto
@@ -49,11 +71,18 @@ export function ordensImpressos(s:LeitoState):OrdemImpresso[]{
  })
 }
 export function sugestaoOrdemImpressos(ordens:OrdemImpresso[],nome:string){
- const itens=ordens.filter(o=>chaveImpresso(o.nome)===chaveImpresso(nome))
+ const chave=chaveImpresso(nome)
+ const itens=ordens.filter(o=>chaveImpresso(o.nome)===chave)
  const unico=(k:'via'|'dose'|'doseDiaria'|'forma')=>itens.length&&itens.every(o=>o[k]===itens[0][k])?itens[0][k]:''
  // Multiple distinct active orders must not be summed or silently choose one.
  return {via:unico('via'),dose:unico('dose'),doseDiaria:itens.length===1?unico('doseDiaria'):'',forma:unico('forma')}
 }
 export function associadosImpressos(ordens:OrdemImpresso[],nome:string){
- return [...new Set(ordens.filter(o=>ANTIMICROBIANOS.some(n=>chaveImpresso(n)===chaveImpresso(o.nome))&&chaveImpresso(o.nome)!==chaveImpresso(nome)).map(o=>o.nome))].join(', ')
+ const selecionado=chaveImpresso(nome)
+ const associados=new Set<string>()
+ for(const ordem of ordens){
+  const chave=chaveImpresso(ordem.nome)
+  if(chave!==selecionado&&antimicrobianos.has(chave))associados.add(ordem.nome)
+ }
+ return [...associados].join(', ')
 }
