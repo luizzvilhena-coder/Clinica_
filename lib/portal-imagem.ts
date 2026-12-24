@@ -3,7 +3,7 @@ import {HOSPITAIS_DOCUMENTOS} from './hospitais-documentos-p6'
 
 export type UnidadeImagem='2694778'|'2337339'
 export type PacientePortal=Pick<LeitoState,'nomeCompleto'|'dataNascimento'|'admissaoHospital'|'prontuario'>
-export type Estudo={id:string;referencia?:string;data:string;hora:string;tipo:string;estado:'pendente'|'liberado'|'conferir';conclusao?:string;leitura?:string;motivo?:string}
+export type Estudo={id:string;linhaId?:string;referencia?:string;data:string;hora:string;tipo:string;estado:'pendente'|'liberado'|'conferir';conclusao?:string;leitura?:string;motivo?:string}
 export const normalizar=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim().replace(/\s+/g,' ')
 export function unidadePlantao(nome:string){
  const n=normalizar(nome)

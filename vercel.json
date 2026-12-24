@@ -7,5 +7,11 @@
       "path": "/api/cron/planilha-clinica",
       "requestMethod": "POST"
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/exames-automaticos",
+      "schedule": "* * * * *"
+    }
+  ]
 }

@@ -1,3 +1,4 @@
+import {ExamesAutomaticosP6} from '../exames-automaticos-p6'
 import {compactarLaudo,normalizar,identidadePortal} from '@/lib/portal-imagem'
 import {useEffect,useRef,useState} from 'react'
 import {InclusaoRegistroP6} from '../inclusao-registro-p6'
@@ -112,6 +113,7 @@ export function ExamesImagem({s,update,confirmarSalvamento,hoje,hospital,numero,
   setAberto(true)
  }
  return <div ref={editorRef} data-p6-frame="none" className="space-y-2 px-2 pb-2 pt-1">
+  <ExamesAutomaticosP6 s={s} numero={numero} setor={setor} hospital={hospital} tipo="imagem"/>
   {aviso&&<p role="status" className="text-xs">{aviso}</p>}
   <InclusaoRegistroP6 rotulo="Adicionar exame de imagem" aberto={aberto} onAdicionar={adicionar}>
    <select aria-label="Selecionar exame de imagem" value={tipo} onChange={e=>{setTipo(e.target.value as Modalidade);setRegiao('');setRegiaoLivre('');setLado('');setContraste(false)}} className="w-full min-w-0 rounded border bg-background px-2 text-xs"><option value="">Selecionar...</option>{TIPOS.map(x=><option key={x} value={x}>{({TC:'Tomografia computadorizada',RX:'Radiografia',USG:'Ultrassonografia',RM:'Ressonância magnética'} as Record<string,string>)[x]||x}</option>)}</select>

@@ -1,4 +1,5 @@
 'use client'
+import {ExamesAutomaticosP6} from '../exames-automaticos-p6'
 import {InclusaoRegistroP6} from '../inclusao-registro-p6'
 import {FaixaCartoesP6} from '../faixa-cartoes-p6'
 import {LaboratorioManualRapidoP6} from '../laboratorio-manual-rapido-p6'
@@ -156,6 +157,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
   const PainelCulturas = parte === 'culturas' ? 'div' : 'details'
   return (
     <Section index={3} title={parte==='culturas'?'Culturas':'Laboratório e Culturas'}>
+      {parte!=='culturas'&&<ExamesAutomaticosP6 s={s} numero={numero} setor={setor} hospital={hospital} tipo="laboratorio"/>}
             <PainelCulturas data-p6-frame={parte==='culturas'?'none':undefined} className={'order-2 rounded-lg border border-teal-500/40 bg-teal-500/10 p-3 '+(parte==='separado'?'hidden':'')}>
         {parte!=='culturas'&&<summary className="cursor-pointer text-base font-extrabold">Culturas <span className="ml-2 text-sm font-medium text-muted-foreground">{[...culturasEmUso,...outrasEmUso].join(' · ')||'Não informado'}</span></summary>}
         <div className="mt-1 space-y-3">

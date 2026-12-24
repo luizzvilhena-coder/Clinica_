@@ -7,7 +7,7 @@ import {contextoSessao,gravarSessao,manterSessaoProfissional} from '@/lib/autent
 export async function middleware(req:NextRequest){
  const path=req.nextUrl.pathname
  // Esta rota de serviço verifica o segredo do agendador antes de ler ou gravar.
- if(path==='/api/cron/planilha-clinica')return NextResponse.next()
+ if(path==='/api/cron/planilha-clinica'||path==='/api/cron/exames-automaticos')return NextResponse.next()
  if(path==='/login'||path.startsWith('/login/')||path.startsWith('/api/auth/')||path==='/api/auth'||path.startsWith('/_next/')||path==='/favicon.ico'||path==='/manifest.json'||/^\/(?:icon|apple-icon|placeholder)/.test(path)||path.startsWith('/formularios/')||path.startsWith('/documentos/'))return NextResponse.next()
  if(['/api/consulta-exames-gpt','/api/lab-diagnogest','/api/imagem-mobilemed'].includes(path))return NextResponse.json({erro:'recurso_removido',aviso:'A consulta automática de exames foi removida.'},{status:410,headers:{'Cache-Control':'no-store'}})
  try{

@@ -1,0 +1,20 @@
+const assert=require('node:assert/strict')
+const load=require('./helpers/carregar-ts.cjs')()
+const {resumirDiagnogest,unidadeLab}=load('lib/diagnogest-server')
+const {conferirLinha}=load('lib/mobilemed-server')
+const p={nomeCompleto:'Pessoa Fictícia',dataNascimento:'1990-02-01',admissaoHospital:'2026-01-10',prontuario:'TESTE'}
+const texto='Paciente: Pessoa Fictícia\nData de nascimento: 01/02/1990\nMaterial: Soro Coleta: 10/01/2026 07:00\nCreatinina: 0,9\nUreia: 29\nHIV 1 e 2\nResultado: Amostra não reagente\nLiberado em: 11/01/2026'
+const b=resumirDiagnogest(texto,p,'2026-01-14')
+assert.equal(b.length,1)
+assert.match(b[0].text,/CR 0,9/)
+assert.match(b[0].text,/UR 29/)
+assert.match(b[0].text,/HIV não reagente/i)
+assert(!b[0].text.includes('Fictícia'))
+for(const patch of [{dataNascimento:'1990-03-01'},{nomeCompleto:'Pessoa Fictícia Filha'},{admissaoHospital:'2026-01-11'}])assert.equal(resumirDiagnogest(texto,{...p,...patch},'2026-01-14').length,0)
+assert(unidadeLab('Guamá','2694778'))
+assert(!unidadeLab('Guamá','2337339'))
+const l={nome:'PESSOA FICTÍCIA',nascimento:'Nascimento: 01/02/1990',unidade:'HPSM Guamá Humberto Maradei',data:'11/01/26 14:33',tipo:'TC Exemplo'}
+assert(conferirLinha(l,p,'2694778','2026-01-14'))
+assert(!conferirLinha({...l,nome:'OUTRA PESSOA'},p,'2694778','2026-01-14'))
+assert(!conferirLinha(l,p,'2337339','2026-01-14'))
+console.log('OK identificação de nome, nascimento, hospital e admissão nos dois portais.')

@@ -1,4 +1,5 @@
 'use client'
+import {laboratorioResumoPorDataP6} from '@/lib/laboratorio-resumo-por-data-p6'
 import {topicosDoSetorP6,previaNeuroEnfermariaP6,previaOxigenioEnfermariaP6} from '@/lib/avaliacao-enfermaria-p6'
 import {acompanharGravacoesP6} from '@/lib/avisos-leitos-cliente-p6'
 import {FuncoesEliminacoesP6} from './funcoes-eliminacoes-p6'
@@ -1604,13 +1605,13 @@ export function Painel({ setor }: { setor: string }) {
               <ResumoLeitosEquilibradoP6 chaveLayout={setor+':'+leitoSelecionado} fixosEsquerda={[
 <CartaoRecolhivelResumoP6 titulo="Sinais vitais" setor={setor} somenteLeitura={somenteLeitura} onEditar={()=>{if(leitoSelecionado)window.dispatchEvent(new CustomEvent('uti:editar-card-resumo',{detail:{numero:leitoSelecionado,setor,topico:'7',escala:escalaResumo,identidade:identidadeCondutas(leitoSelecionado,setor,resumo)}}))}} classeCorpo="p6-resumo-sinais-card"><div className="p6-resumo-sinais-cabecalho"><div className="mt-1 pr-10"><button type="button" disabled={somenteLeitura} aria-pressed={controlesSemAlteracoesAtivo(resumo,hoje)} onClick={()=>{if(!leitoSelecionado)return;const identidade=identidadeCondutas(leitoSelecionado,setor,resumo);setResumo(alternarControlesSemAlteracoes(resumo,hoje));window.dispatchEvent(new CustomEvent('uti:controles-sem-alteracoes',{detail:{numero:leitoSelecionado,setor,identidade}}))}} className={'min-h-9 rounded-md border px-2 py-1 text-[10px] font-bold lg:text-xs '+(controlesSemAlteracoesAtivo(resumo,hoje)?'border-emerald-700 bg-emerald-600 text-white':'border-border bg-card text-primary')}>Sem alterações?</button></div></div><SinaisVitaisResumo s={resumo} pediatria={setor==='Pediatria'} setor={setor}/>{!resumoUtiP6(setor)&&<div className="p6-resumo-eliminacoes mt-2" aria-label="Funções de eliminações"><b className="text-[11px] lg:text-sm uppercase text-primary">Funções de eliminações</b><FuncoesEliminacoesP6 s={resumo} resumo somenteLeitura={somenteLeitura} onChange={alteracao=>{if(!leitoSelecionado||somenteLeitura)return;const identidade=identidadeCondutas(leitoSelecionado,setor,resumo);setResumo(atual=>atual&&leitoSelecionadoRef.current===leitoSelecionado&&identidadeCondutas(leitoSelecionado,setor,atual)===identidade?alterarEliminacoesP6(atual,alteracao):atual);window.dispatchEvent(new CustomEvent('uti:funcoes-eliminacoes',{detail:{numero:leitoSelecionado,setor,identidade,alteracao}}))}}/></div>}<div className="p6-resumo-sinais-foto"><FotoSinaisVitaisResumo key={`${setor}-${leitoSelecionado}`} s={resumo} numero={leitoSelecionado} setor={setor}/></div></CartaoRecolhivelResumoP6>,
 <CartaoRecolhivelResumoP6 titulo="Laboratório" setor={setor} somenteLeitura={somenteLeitura} onEditar={()=>{if(leitoSelecionado)window.dispatchEvent(new CustomEvent('uti:editar-card-resumo',{detail:{numero:leitoSelecionado,setor,topico:'8',escala:escalaResumo,identidade:identidadeCondutas(leitoSelecionado,setor,resumo)}}))}} data={ultimaDataLaboratorioResumoLeitosP6(resumo)} complemento={<span className="p6-laboratorio-comparativo text-muted-foreground" title="Setas comparam cada resultado ao exame anterior disponível">↑ ↓ Comparativo com o anterior</span>}>{
- coletasResumo.filter(c=>c.date===coletasResumo[0]?.date).map((latest,indice)=>{
+ laboratorioResumoPorDataP6(coletasResumo).slice(0,1).map((latest,indice)=>{
   const {values,campos,extras}=examesResumoLeitos(latest)
   if(!campos.length&&!extras.length)return null
   return <div className="p6-resumo-labs flex flex-wrap text-[11px] lg:text-sm" key={indice}>
-   {latest.horaColeta&&<b>{latest.horaColeta}</b>}
    {campos.map(([key,label])=>{
-    const trend=labTrend(values[key]||'',coletasResumo.slice(indice+1).find(c=>c.values[key])?.values[key]||'')
+    const anterior=coletasResumo.find(c=>c.date<latest.date&&c.values[key])?.values[key]||''
+    const trend=values[key]?.includes(' · ')?null:labTrend(values[key]||'',anterior)
     return <span key={key} className="inline-flex items-center gap-0.5 border-r border-border/60 last:border-0">{key==='sorologias'?values[key]:`${label} ${values[key]}`} <b className={trend==='up'?'ml-0.5 text-xs font-semibold leading-none text-emerald-600 dark:text-emerald-400':trend==='down'?'ml-0.5 text-xs font-semibold leading-none text-red-600 dark:text-red-400':'ml-0.5 text-xs font-medium leading-none text-muted-foreground'} aria-label={trend==='up'?'Aumentou':trend==='down'?'Diminuiu':trend==='same'?'Estável':'Sem comparação'}>{trend==='up'?'▲':trend==='down'?'▼':trend==='same'?'→':''}</b></span>
    })}
    {extras.map((e,i)=><span key={i}>{e.nome} {e.valor}</span>)}

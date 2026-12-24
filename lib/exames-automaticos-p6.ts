@@ -1,0 +1,35 @@
+import {identidadePortal,textoParaAdicionar,type Estudo,type UnidadeImagem} from './portal-imagem'
+import {salvarLabGasoP6,labGasoSalvoP6,type BlocoLabGasoP6} from './laboratorio-gasometria-p6'
+import type {LeitoState} from './uti'
+
+export type TipoPortalP6='laboratorio'|'imagem'
+export type ConsultaAutomaticaP6={
+ identidade:string;unidade:UnidadeImagem;estado:'fila'|'consultando'|'atualizado'|'parcial'|'sem-exames'|'identificacao'|'pendente'|'erro';
+ solicitadoEm:number;terminadoEm?:number;tentarEm?:number;tentativas:number;retomar?:boolean;etapa?:string;aviso?:string;
+ laboratorio?:BlocoLabGasoP6[];imagens?:Estudo[];concluidos?:string[]
+}
+export type DadosExamesP6=LeitoState&{examesAutomaticosP6?:Partial<Record<TipoPortalP6,ConsultaAutomaticaP6>>}
+export const INTERVALO_EXAMES_P6=15*60*1000
+export function ultimasDuasDatasLaboratorioP6<T extends {date:string}>(blocos:T[]){
+ const datas=[...new Set(blocos.map(b=>b.date).filter(Boolean))].sort().reverse().slice(0,2)
+ return blocos.filter(b=>datas.includes(b.date)).sort((a,b)=>b.date.localeCompare(a.date))
+}
+export function importarExamesAutomaticosP6(atual:DadosExamesP6,tipo:TipoPortalP6,consulta:ConsultaAutomaticaP6):DadosExamesP6{
+ if(identidadePortal(atual)!==consulta.identidade)return atual
+ let resultado=atual
+ if(tipo==='laboratorio'){
+  const novos=ultimasDuasDatasLaboratorioP6(consulta.laboratorio||[]).filter(b=>!b.pendencias?.length&&!labGasoSalvoP6(atual,b))
+  if(novos.length)resultado=salvarLabGasoP6(atual,novos) as DadosExamesP6
+ }else{
+  const imagens=[...(atual.examesImagem||[])]
+  for(const e of consulta.imagens||[]){
+   const laudo=textoParaAdicionar(e)
+   if(!laudo||e.estado!=='liberado')continue
+   const id='mm-'+e.id
+   if(imagens.some(x=>x.id===id||x.data===e.data&&x.tipo===e.tipo&&x.laudo===laudo))continue
+   imagens.push({id,tipo:e.tipo,data:e.data,hora:e.hora,laudo})
+  }
+  resultado={...atual,examesImagem:imagens}
+ }
+ return {...resultado,examesAutomaticosP6:{...atual.examesAutomaticosP6,[tipo]:consulta}}
+}

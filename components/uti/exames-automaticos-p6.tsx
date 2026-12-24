@@ -1,0 +1,52 @@
+'use client'
+import {useEffect,useRef,useState} from 'react'
+import {identidadePortal,pacienteValido,unidadePlantao} from '@/lib/portal-imagem'
+import type {ConsultaAutomaticaP6,TipoPortalP6} from '@/lib/exames-automaticos-p6'
+import {rotaSetor} from '@/lib/setores-p6'
+import type {SectionProps} from './types'
+const rotulos:Record<ConsultaAutomaticaP6['estado'],string>={fila:'Aguardando consulta',consultando:'Consultando o portal',atualizado:'Resultados atualizados',parcial:'Consulta em andamento',identificacao:'Conferir identificação',erro:'Nova tentativa programada',pendente:'Aguardando liberação no laboratório','sem-exames':'Sem resultados disponíveis'}
+export function ExamesAutomaticosP6({s,numero,setor='UTI',hospital,tipo}:Pick<SectionProps,'s'|'numero'|'setor'|'hospital'>&{tipo:TipoPortalP6}){
+ const [consulta,setConsulta]=useState<ConsultaAutomaticaP6|null>(null),[aviso,setAviso]=useState(''),[solicitando,setSolicitando]=useState(false)
+ const identidade=identidadePortal(s),unidade=unidadePlantao(hospital||''),vivo=useRef(''),requisicao=useRef<((forcar:boolean)=>Promise<void>)|null>(null)
+ const chave=JSON.stringify([setor,numero,unidade,identidade,tipo])
+ useEffect(()=>{
+  setConsulta(null);setAviso('')
+  if(!numero||!unidade||!pacienteValido(s)){setConsulta(null);return}
+  vivo.current=chave;let ativo=true,timer:ReturnType<typeof setTimeout>|undefined
+  let atual:ConsultaAutomaticaP6|null=null
+  const aceitar=(r:any)=>{
+   if(!ativo||vivo.current!==chave)return
+   const c=r?.consulta
+   if(c&&c.identidade===identidade&&c.unidade===unidade){atual=c;setConsulta(c);setAviso('')}
+  }
+  const base=rotaSetor('/api/exames-automaticos',setor),params=new URLSearchParams({numero:String(numero),unidade,tipo})
+  const ler=async()=>{
+   try{const r=await fetch(base+(base.includes('?')?'&':'?')+params,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(12000)});if(r.ok)aceitar(await r.json())}catch{}
+   if(ativo)timer=setTimeout(ler,atual&&['fila','consultando','parcial'].includes(atual.estado)?5000:60000)
+  }
+  const pedir=async(forcar=false)=>{
+   if(!ativo)return;setSolicitando(true)
+   try{
+    const r=await fetch(base,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({numero,unidade,tipo,forcar}),signal:AbortSignal.timeout(12000)})
+    if(r.ok)aceitar(await r.json());else if(ativo)setAviso('A consulta será retomada automaticamente.')
+   }catch{if(ativo)setAviso('A consulta será retomada automaticamente.')}
+   finally{if(ativo)setSolicitando(false)}
+  }
+  requisicao.current=pedir
+  void pedir()
+  timer=setTimeout(ler,2500)
+  return()=>{ativo=false;if(timer)clearTimeout(timer);if(vivo.current===chave)requisicao.current=null}
+ },[chave])
+ if(!numero||!unidade)return null
+ const valido=pacienteValido(s),ocupado=solicitando||consulta?.estado==='consultando'
+ const horario=consulta?.terminadoEm?new Date(consulta.terminadoEm).toLocaleTimeString('pt-BR',{timeZone:'America/Belem',hour:'2-digit',minute:'2-digit'}):''
+ return <section className="space-y-2 rounded-md border border-primary/30 bg-primary/5 p-2 text-xs" aria-label={tipo==='laboratorio'?'Consulta automática do laboratório':'Consulta automática de imagem'}>
+  <div className="flex flex-wrap items-center justify-between gap-2">
+   <strong>{tipo==='laboratorio'?'Laboratório DGS · duas últimas datas':'Imagem · MobileMed'}</strong>
+   <button type="button" data-p6-acao="secundaria" disabled={!valido||ocupado} onClick={()=>void requisicao.current?.(true)}>Atualizar</button>
+  </div>
+  <p role="status">{!valido?'Informe nome completo e data de nascimento para conferir os resultados.':aviso||consulta?aviso||(consulta?rotulos[consulta.estado]:''): 'Preparando consulta automática.'}{horario?' · '+horario:''}</p>
+  {consulta?.aviso&&<p>{consulta.aviso}</p>}
+  {tipo==='laboratorio'&&!!consulta?.laboratorio?.length&&<details><summary className="cursor-pointer font-semibold">Conferir resultados recebidos</summary><div className="mt-2 space-y-2">{consulta.laboratorio.map(b=><div key={b.id} className="rounded border bg-card p-2"><b>{b.date.split('-').reverse().join('/')}{b.horaColeta?' · '+b.horaColeta:''}</b><p className="whitespace-pre-wrap">{b.text}</p>{!!b.pendencias?.length&&<p className="text-destructive">Conferir · {b.pendencias.join(' · ')}</p>}</div>)}</div></details>}
+ </section>
+}
