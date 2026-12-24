@@ -1904,12 +1904,12 @@ setorTemPrescricaoP6(setor)&&<CartaoRecolhivelResumoP6 titulo="Prescrição — 
 
           </div>
         </div>, document.body)}</AtalhoErrorBoundary>}
-        <section className="rounded-lg border border-border bg-card p-4 shadow-sm">
-          {!somenteLeitura&&<ApagarLeitosButton setor={setor} hospital={hospital} profissional={profissional} data={hoje} turno={plantao.turno}/>} 
-          <div className="p6-passagem-acoes hidden gap-2 md:grid md:grid-cols-3" aria-label="Documentos de passagem de plantão">
+        <section className="p6-passagem-rodape rounded-lg border border-border bg-card p-4 shadow-sm">
+          <div className="p6-passagem-acoes" role="group" aria-label="Passagem de plantão e ações do setor">
             <RelatorioPlantaoButton premium={premium} plantao={plantao} hoje={hoje} hospital={hospital} setor={setor}/>
             <PassagemEditavelButton premium={premium} plantao={plantao} hoje={hoje} hospital={hospital} setor={setor}/>
             {premium&&<button type="button" onClick={()=>{if(!window.open('/passagem-editavel?ultima=1&setor='+encodeURIComponent(setor),'_blank'))alert('Permita abrir nova aba para recuperar a última passagem salva.')}} className="rounded-md border border-primary/40 px-3 text-sm font-semibold text-primary" data-p6-acao="secundaria">Abrir última edição salva</button>}
+            {!somenteLeitura&&<ApagarLeitosButton setor={setor} hospital={hospital} profissional={profissional} data={hoje} turno={plantao.turno}/>}
           </div>
         </section>
       </main>

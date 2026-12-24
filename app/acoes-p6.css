@@ -40,9 +40,11 @@
   /* Cada painel usa seu próprio zoom. Converta os alvos de toque apenas no
      contêiner que recebe a escala, sem modificar o zoom do texto clínico. */
   .p6-nextpep-shell { --acao-zoom: var(--p6-interface-escala, 1); }
+  /* O cartão já recebe o zoom escolhido no resumo. O texto dos seus botões
+     acompanha a tipografia local. Só o alvo de toque tem um limite mínimo. */
   .p6-resumo-sections {
-    --acao-zoom: var(--p6-zoom-conteudo, 1);
-    --acao-altura: 34px;
+    --acao-zoom: 1;
+    --acao-altura: max(36px, calc(24px / var(--p6-zoom-conteudo, 1)));
     --acao-padding: 9px;
   }
   [data-p6-janela-clinica]:not([data-p6-editor-embutido="true"]) .p6-editor-card-painel {
@@ -334,10 +336,31 @@
     .p6-acrescimos-rodape input[type="date"] { font-size: calc(10px / var(--acao-zoom, 1)) !important; }
   }
 
-  /* Não espremer a descrição do fármaco na coluna estreita do resumo. */
+  .p6-resumo-sections :is(
+    button[data-p6-acao]:not([data-p6-engrenagem],[data-p6-x],[data-p6-acao="remover"]),
+    .p6-resumo-sinais-cabecalho button[aria-pressed],
+    [data-p6-funcoes-eliminacoes] button[aria-pressed]
+  ) {
+    font-family: inherit !important;
+    font-size: inherit !important;
+    letter-spacing: inherit !important;
+    font-weight: 700 !important;
+    line-height: 1.3 !important;
+    min-height: var(--acao-altura) !important;
+    padding: .32em .65em !important;
+    border-radius: .4em !important;
+  }
+  .p6-resumo-sections .p6-resumo-sinais-cabecalho {
+    justify-content: flex-end !important;
+  }
+  .p6-resumo-sections .p6-resumo-editar[data-p6-engrenagem] {
+    --lado: max(44px, var(--acao-altura));
+  }
+  /* Em colunas estreitas, a ação pode passar para a linha seguinte. */
   .p6-resumo-sections .p6-prescricao-item > .p6-atb-ajuste-renal[data-p6-acao] {
-    flex: 0 0 100% !important;
-    width: 100% !important;
+    flex: 0 1 auto !important;
+    width: fit-content !important;
+    margin-inline-start: auto !important;
   }
   .p6-resumo-sections .p6-prescricao-item > span.flex-1 { min-width: min(100%, 12em) !important; }
   .p6-resumo-sections .p6-card-resumo-cabecalho {
@@ -352,6 +375,50 @@
   }
   .p6-resumo-sections .p6-card-resumo-titulo { flex-wrap: wrap !important; min-width: 0; }
   .p6-resumo-sections .p6-card-resumo-cabecalho > button.p6-resumo-editar { margin: 0 !important; }
+  @media (max-width: 767px) {
+    .p6-resumo-popup .p6-cabecalho-editar-id[data-p6-engrenagem] { --lado: 32px; }
+  }
+  .p6-resumo-popup .p6-navegacao-resumos[data-area="resumo"] .p6-resumos-evolucao-largura-total {
+    --acao-zoom: 1;
+    --acao-altura: var(--p6-altura-acao, 54px);
+    --acao-fonte: 12px;
+  }
+  .p6-resumo-popup .p6-resumos-evolucao-largura-total > button[data-p6-acao="secundaria"] {
+    font-weight: 800 !important;
+    line-height: 1.3 !important;
+  }
+
+  /* A grade distribui somente as ações disponíveis para o perfil atual. */
+  .p6-passagem-rodape { container: p6-passagem / inline-size; }
+  .p6-passagem-acoes {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 8px;
+    margin-top: 0 !important;
+  }
+  .p6-passagem-acoes > button[data-p6-acao] {
+    --acao-zoom: 1;
+    --acao-fonte: 14px;
+    --acao-altura: max(46px, calc(36px / var(--p6-interface-escala, 1)));
+    --acao-padding: 8px;
+    display: flex !important;
+    align-self: stretch !important;
+    width: 100% !important;
+    margin: 0 !important;
+  }
+  .p6-passagem-acoes > button > svg { flex: none; }
+  @container p6-passagem (max-width: 720px) {
+    .p6-passagem-acoes > button > svg { display: none !important; }
+    .p6-passagem-acoes > button[data-p6-acao] { --acao-padding: 5px; }
+  }
+  @container p6-passagem (max-width: 440px) {
+    .p6-passagem-acoes:has(> button:nth-of-type(4)) {
+      grid-auto-flow: row;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-auto-rows: 1fr;
+    }
+  }
   .p6-bundle-resumo-papel { --acao-zoom: var(--p6-fechar-zoom, 1); }
   .p6-janela-acoes > button[data-p6-acao] > span { transform: none !important; }
   .p6-editor-card-painel > header .p6-janela-acoes { gap: calc(6px / var(--acao-zoom, 1)) !important; }

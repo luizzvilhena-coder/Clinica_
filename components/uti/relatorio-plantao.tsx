@@ -197,7 +197,7 @@ export function RelatorioPlantaoButton({plantao,hoje,hospital,setor,premium=fals
    downloadPlantaoColumnsPdf('passagem-plantao-'+(plantao.data||hoje)+'.pdf',tituloPassagem(plantao,hoje,hospital,setor),beds)
   }catch(error){alert(error instanceof Error?error.message:'Não foi possível montar a passagem.')}
  }
- return <button type="button" onClick={gerar} className="flex h-11 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground"><FileDown className="size-4"/>Passagem de Plantão — PDF</button>
+ return <button type="button" data-p6-acao="principal" onClick={gerar} className="flex h-11 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground"><FileDown className="size-4"/>Passagem de Plantão — PDF</button>
 }
 
 

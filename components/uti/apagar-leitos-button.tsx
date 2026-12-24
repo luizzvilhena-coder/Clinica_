@@ -3,7 +3,7 @@ import {useRef,useState} from 'react'
 export function ApagarLeitosButton({setor,hospital,profissional,data,turno}:{setor:string;hospital:string;profissional:string;data:string;turno:string}){
  const dialog=useRef<HTMLDialogElement>(null)
  const [senha,setSenha]=useState(''),[justificativa,setJustificativa]=useState(''),[confirmacao,setConfirmacao]=useState(''),[erro,setErro]=useState(''),[busy,setBusy]=useState(false)
- return <><div className="mt-3" data-p6-acoes="linha"><button type="button" className=" rounded-lg border-2 border-red-800 bg-red-600 px-4 py-3 font-extrabold text-white shadow-md hover:bg-red-700" onClick={()=>{setSenha('');setJustificativa('');setConfirmacao('');setErro('');dialog.current?.showModal()}} data-p6-acao="perigo">Apagar todos os leitos</button></div>
+ return <><button type="button" onClick={()=>{setSenha('');setJustificativa('');setConfirmacao('');setErro('');dialog.current?.showModal()}} data-p6-acao="perigo">Apagar todos os leitos</button>
  <dialog ref={dialog} onCancel={e=>{if(busy)e.preventDefault()}} className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-xl border bg-card p-5 text-foreground shadow-2xl backdrop:bg-black/60">
  <form className="space-y-3" onSubmit={async e=>{e.preventDefault();if(busy)return;setBusy(true);setErro('');try{
   window.dispatchEvent(new Event('uti:flush-condutas-resumo'));window.dispatchEvent(new Event('uti:flush-evolucao-diaria'))
