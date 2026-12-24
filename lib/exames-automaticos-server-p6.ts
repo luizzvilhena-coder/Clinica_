@@ -10,8 +10,14 @@ export type AlvoExamesP6={setor:string;numero:number;unidade:UnidadeImagem}
 const instancias=new Map<string,Promise<void>>()
 const key=(a:AlvoExamesP6,t:TipoPortalP6)=>JSON.stringify([a.setor,a.numero,a.unidade,t])
 function credencial(tipo:TipoPortalP6,unidade:UnidadeImagem){
- const local=unidade==='2694778'?'GUAMA':'PINOTTI',prefixo='ECLINIC_'+(tipo==='laboratorio'?'LAB':'IMAGEM')+'_'+local
- const usuario=process.env[prefixo+'_USUARIO'],senha=process.env[prefixo+'_SENHA']
+ const contas=tipo==='laboratorio'?{
+  '2694778':{usuario:process.env.ECLINIC_LAB_GUAMA_USUARIO,senha:process.env.ECLINIC_LAB_GUAMA_SENHA},
+  '2337339':{usuario:process.env.ECLINIC_LAB_PINOTTI_USUARIO,senha:process.env.ECLINIC_LAB_PINOTTI_SENHA}
+ }:{
+  '2694778':{usuario:process.env.ECLINIC_IMAGEM_GUAMA_USUARIO,senha:process.env.ECLINIC_IMAGEM_GUAMA_SENHA},
+  '2337339':{usuario:process.env.ECLINIC_IMAGEM_PINOTTI_USUARIO,senha:process.env.ECLINIC_IMAGEM_PINOTTI_SENHA}
+ }
+ const {usuario,senha}=contas[unidade]
  return usuario&&senha?{usuario,senha}:null
 }
 function chaveConta(tipo:TipoPortalP6,unidade:UnidadeImagem){
@@ -143,7 +149,7 @@ export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGl
  const p=executar().finally(()=>instancias.delete(k));instancias.set(k,p);return p
 }
 async function verificarConexaoP6(unidade:UnidadeImagem,tipo:TipoPortalP6){
- const a={setor:'UTI',numero:0,unidade},acesso=credencial(tipo,unidade);if(!acesso)return
+ const a={setor:'UTI',numero:0,unidade},acesso=credencial(tipo,unidade);if(!acesso){console.warn(JSON.stringify({evento:'p6-conexao-exames',portal:tipo,unidade,estado:'sem-configuracao'}));return}
  const db=bancoPortaisP6(),m=await db.from('uti_painel_metadados').select('dados').eq('id',1).maybeSingle()
  const guardado=m.data?.dados?.[CHAVE_PORTAIS]?.contas?.[chaveConta(tipo,unidade)]?.sessao
  const antes=guardado?abrirSessaoPortalP6(guardado):null
@@ -166,7 +172,7 @@ async function verificarConexaoP6(unidade:UnidadeImagem,tipo:TipoPortalP6){
 }
 export async function processarFilaExamesP6(){
  const fim=Date.now()+270000
- await Promise.all((['2694778','2337339'] as const).flatMap(unidade=>(['laboratorio','imagem']as const).map(tipo=>verificarConexaoP6(unidade,tipo).catch(()=>{}))))
+ await Promise.all((['2694778','2337339'] as const).flatMap(unidade=>(['laboratorio','imagem']as const).map(tipo=>verificarConexaoP6(unidade,tipo).catch(()=>{console.warn(JSON.stringify({evento:'p6-conexao-exames',portal:tipo,unidade,estado:'erro_preparacao'}))}))))
  const db=bancoPortaisP6(),meta=await db.from('uti_painel_metadados').select('dados').eq('id',1).maybeSingle()
  const unidade=unidadePlantao(meta.data?.dados?.hospital||'')
  const [uti,outros]=await Promise.all([db.from('uti_leitos').select('numero,dados'),db.from('p6_setor_leitos').select('numero,setor,dados')])
