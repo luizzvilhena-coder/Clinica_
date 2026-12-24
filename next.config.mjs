@@ -1,8 +1,4 @@
-const arquivosNavegador = [
- './node_modules/@sparticuz/chromium/**/*',
- './node_modules/playwright-core/**/*',
- './node_modules/modern-tar/**/*'
-]
+const arquivosNavegador = ['./node_modules/@sparticuz/chromium/bin/**']
 const nextConfig = {
  images: {unoptimized: true},
  serverExternalPackages: ['@sparticuz/chromium', 'playwright-core'],
