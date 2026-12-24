@@ -172,7 +172,7 @@ async function verificarConexaoP6(unidade:UnidadeImagem,tipo:TipoPortalP6){
 }
 export async function processarFilaExamesP6(){
  const fim=Date.now()+270000
- await Promise.all((['2694778','2337339'] as const).flatMap(unidade=>(['laboratorio','imagem']as const).map(tipo=>verificarConexaoP6(unidade,tipo).catch(()=>{console.warn(JSON.stringify({evento:'p6-conexao-exames',portal:tipo,unidade,estado:'erro_preparacao'}))}))))
+ await Promise.all((['2694778','2337339'] as const).flatMap(unidade=>(['laboratorio','imagem']as const).map(tipo=>verificarConexaoP6(unidade,tipo).catch((e:unknown)=>{const codigo=e instanceof Error&&/^(?:(?:leitura|gravar|concorrencia)_metadados(?::[A-Z0-9_]{1,12})?|configuracao_banco)$/.test(e.message)?e.message:'preparacao';console.warn(JSON.stringify({evento:'p6-conexao-exames',portal:tipo,unidade,estado:'erro_preparacao',codigo}))}))))
  const db=bancoPortaisP6(),meta=await db.from('uti_painel_metadados').select('dados').eq('id',1).maybeSingle()
  const unidade=unidadePlantao(meta.data?.dados?.hospital||'')
  const [uti,outros]=await Promise.all([db.from('uti_leitos').select('numero,dados'),db.from('p6_setor_leitos').select('numero,setor,dados')])

@@ -16,16 +16,16 @@ export function metadadosPublicosP6(dados:Record<string,unknown>|null){
 export async function mudarMetadadosP6(mudar:(dados:Record<string,any>)=>Record<string,any>,db=bancoPortaisP6()){
  for(let i=0;i<8;i++){
   const r=await db.from('uti_painel_metadados').select('dados').eq('id',1).maybeSingle()
-  if(r.error)throw Error('leitura_metadados')
+  if(r.error)throw Error('leitura_metadados:'+r.error.code)
   const anterior=r.data?.dados||{},versao=Number(anterior.__p6PortaisRevisao||0)
   const mudado=mudar(anterior)
   if(mudado===anterior)return anterior
   const novo={...mudado,__p6PortaisRevisao:versao+1}
   const u=r.data
-   ? await (versao?db.from('uti_painel_metadados').update({dados:novo}).eq('id',1).eq('dados->>__p6PortaisRevisao',String(versao)):db.from('uti_painel_metadados').update({dados:novo}).eq('id',1).is('dados->__p6PortaisRevisao',null)).select('id')
+   ? await (versao?db.from('uti_painel_metadados').update({dados:novo}).eq('id',1).eq('dados->>__p6PortaisRevisao',String(versao)):db.from('uti_painel_metadados').update({dados:novo}).eq('id',1).is('dados->>__p6PortaisRevisao',null)).select('id')
    : await db.from('uti_painel_metadados').insert({id:1,dados:novo}).select('id')
   if(!u.error&&u.data?.length)return novo
-  if(u.error&&u.error.code!=='23505')throw Error('gravar_metadados')
+  if(u.error&&u.error.code!=='23505')throw Error('gravar_metadados:'+u.error.code)
  }
  throw Error('concorrencia_metadados')
 }
