@@ -1,5 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "app/api/exames-automaticos/route.ts": {"regions": ["gru1"]},
+    "app/api/cron/exames-automaticos/route.ts": {"regions": ["gru1"]}
+  },
   "schedules": {
     "planilha-clinica": {
       "schedule": "0 6,18 * * *",
