@@ -635,3 +635,59 @@
     }
   }
 }
+
+/* Ações compactas acompanham a fonte local no celular. */
+@layer p6-acoes {
+  html[data-p6-celular] {
+    & button[data-p6-acao]:not(
+      [data-p6-x], [data-p6-engrenagem], [data-p6-acao="fechar"],
+      [data-p6-acao="remover"], [data-p6-acao="editar-icone"],
+      .p6-prescricao-confirmar
+    ),
+    & :where(
+      [id$="-topico-gasometria"] [data-p6-acoes="linha"],
+      [data-mobile-grupo="suporte"] .p6-vm-esconder-no-pc
+    ) > button[aria-expanded] {
+      --acao-altura: 30px;
+      --altura: calc(var(--acao-altura) / var(--acao-zoom, 1));
+      min-height: var(--altura) !important;
+      padding-block: calc(4px / var(--acao-zoom, 1)) !important;
+    }
+
+    /* Uma legenda longa não deve ampliar as outras linhas de ações. */
+    & :is(.p6-prescricao-acoes, .p6-prescricao-secundarias, .p6-acrescimos-documentos) {
+      grid-auto-rows: auto !important;
+    }
+
+    & .p6-data-com-limpar > button[data-p6-acao],
+    & button.p6-problema-excluir[data-p6-acao] {
+      --acao-altura: 26px;
+      align-self: center !important;
+    }
+
+    /* O resumo tem zoom próprio e mantém a densidade dos seus cartões. */
+    & .p6-resumo-sections button[data-p6-acao]:not(
+      [data-p6-x], [data-p6-engrenagem], [data-p6-acao="fechar"],
+      [data-p6-acao="remover"], [data-p6-acao="editar-icone"]
+    ) {
+      --altura: max(32px, calc(18px / var(--p6-zoom-conteudo, 1)));
+      min-height: var(--altura) !important;
+      padding-block: .22em !important;
+    }
+
+    /* A consulta pertence ao item inteiro, abaixo da dose e da via. */
+    & button.p6-atb-ajuste-renal[data-p6-acao],
+    & .p6-prescricao-item > button.p6-atb-ajuste-renal[data-p6-acao] {
+      display: flex !important;
+      flex: 0 0 100% !important;
+      grid-column: 1 / -1 !important;
+      width: 100% !important;
+      max-width: 100% !important;
+      min-width: 0 !important;
+      margin-inline: 0 !important;
+      margin-block-start: .25em !important;
+      justify-self: stretch !important;
+      text-align: center !important;
+    }
+  }
+}
