@@ -1,4 +1,5 @@
 import {manterConsultaAtivaP6,PAUSA_CONTINUACAO_P6} from './continuidade-exames-p6'
+import {VERSAO_LEITOR_LAB_P6,proximaUnidadeLaboratorioP6,rotuloUnidadeLaboratorioP6} from './unidade-consulta-laboratorio-p6'
 import {createHash,randomUUID} from 'node:crypto'
 import type {BlocoLabGasoP6} from './laboratorio-gasometria-p6'
 import {bancoPortaisP6,mudarMetadadosP6,CHAVE_PORTAIS,guardarSessaoPortalP6,abrirSessaoPortalP6} from './metadados-portais-server-p6'
@@ -28,6 +29,7 @@ function chaveConta(tipo:TipoPortalP6,unidade:UnidadeImagem){
 function contaRestaurada(consulta:ConsultaAutomaticaP6|undefined,tipo:TipoPortalP6,unidade:UnidadeImagem){
  return consulta?.estado==='erro'&&consulta.aviso==='A conta deste hospital ainda não está configurada.'&&!!credencial(tipo,unidade)
 }
+function leituraLaboratorioAntiga(consulta:ConsultaAutomaticaP6|undefined,tipo:TipoPortalP6){return tipo==='laboratorio'&&consulta?.versaoLeitor!==VERSAO_LEITOR_LAB_P6}
 async function lerLeito(a:AlvoExamesP6){
  const db=bancoPortaisP6(),q=db.from(a.setor==='UTI'?'uti_leitos':'p6_setor_leitos').select('dados,versao,numero').eq('numero',a.numero)
  const r=await(a.setor==='UTI'?q:q.eq('setor',a.setor)).maybeSingle()
@@ -64,8 +66,9 @@ export async function solicitarExamesP6(a:AlvoExamesP6,tipo:TipoPortalP6,forcar=
  const r=await lerLeito(a);if(!r)return null
  if(identidadeEsperada&&identidadePortal(r.dados)!==identidadeEsperada)return null
  const identidade=identidadePortal(r.dados),anterior=r.dados.examesAutomaticosP6?.[tipo],mesmo=anterior?.identidade===identidade&&anterior.unidade===a.unidade
- if(mesmo&&!forcar&&!contaRestaurada(anterior,tipo,a.unidade)&&(anterior.estado==='consultando'&&anterior.solicitadoEm>Date.now()-270000||anterior.estado==='fila'||anterior.tentarEm&&anterior.tentarEm>Date.now()))return anterior
- const consulta:ConsultaAutomaticaP6={identidade,unidade:a.unidade,estado:pacienteValido(r.dados)?'fila':'identificacao',solicitadoEm:Date.now(),tentativas:mesmo?anterior.tentativas:0,retomar:!!(mesmo&&['parcial','erro','consultando'].includes(anterior.estado)),...(mesmo?{laboratorio:anterior.laboratorio,imagens:anterior.imagens,concluidos:anterior.concluidos}:{})}
+ if(mesmo&&!forcar&&!contaRestaurada(anterior,tipo,a.unidade)&&!leituraLaboratorioAntiga(anterior,tipo)&&(anterior.estado==='consultando'&&anterior.solicitadoEm>Date.now()-270000||anterior.estado==='fila'||anterior.tentarEm&&anterior.tentarEm>Date.now()))return anterior
+ const retomar=!!(mesmo&&!leituraLaboratorioAntiga(anterior,tipo)&&['parcial','erro','consultando'].includes(anterior.estado))
+ const consulta:ConsultaAutomaticaP6={identidade,unidade:a.unidade,estado:pacienteValido(r.dados)?'fila':'identificacao',solicitadoEm:Date.now(),tentativas:mesmo?anterior.tentativas:0,retomar,...(tipo==='laboratorio'?{versaoLeitor:VERSAO_LEITOR_LAB_P6}:{}),...(mesmo?{laboratorio:anterior.laboratorio,imagens:anterior.imagens,concluidos:anterior.concluidos,...(tipo==='laboratorio'?{unidadeConsultada:leituraLaboratorioAntiga(anterior,tipo)?undefined:anterior.unidadeConsultada,unidadesTentadas:retomar?anterior.unidadesTentadas:[]}:{} )}:{})}
  if(consulta.estado==='identificacao')consulta.aviso='Confira nome completo e data de nascimento na identificação do paciente.'
  await gravarConsulta(a,tipo,consulta)
  return consulta
@@ -95,15 +98,16 @@ export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGl
   const inicio=await lerLeito(a),consulta=await estadoExamesP6(a,tipo)
   if(!inicio||!consulta||consulta.estado==='identificacao'||consulta.estado==='atualizado'&&(consulta.tentarEm||0)>Date.now())return
   if(!pacienteValido(inicio.dados))return
-  const acesso=credencial(tipo,a.unidade)
+  const unidadeConta=tipo==='laboratorio'?consulta.unidadeConsultada||a.unidade:a.unidade
+  const acesso=credencial(tipo,unidadeConta)
   if(!acesso){await gravarConsulta(a,tipo,{...consulta,estado:'erro',aviso:'A conta deste hospital ainda não está configurada.',tentarEm:Date.now()+INTERVALO_EXAMES_P6});return}
-  const reserva=await reservarConta(a,tipo);if(!reserva)return
+  const reserva=await reservarConta({...a,unidade:unidadeConta},tipo);if(!reserva)return
   let contaTentarEm=0,laboratorioParcial:BlocoLabGasoP6[]=[],imagensParciais:Estudo[]=[]
   let portal:Awaited<ReturnType<typeof abrirPortal>>|undefined,sessaoNova:any,etapa='inicio',watchdog:ReturnType<typeof setTimeout>|undefined
   const fingerprint=createHash('sha256').update(acesso.usuario+'\0'+acesso.senha).digest('hex')
   const salvo=reserva.estado?abrirSessaoPortalP6(reserva.estado):null
   const estado=salvo?.fingerprint===fingerprint?salvo.browser:undefined
-  const progresso={...consulta,estado:'consultando' as const,solicitadoEm:Date.now(),terminadoEm:undefined,tentarEm:undefined,aviso:'Consultando o portal.',tentativas:consulta.tentativas+1}
+  const progresso={...consulta,...(tipo==='laboratorio'?{unidadeConsultada:unidadeConta,versaoLeitor:VERSAO_LEITOR_LAB_P6}:{}),estado:'consultando' as const,solicitadoEm:Date.now(),terminadoEm:undefined,tentarEm:undefined,aviso:tipo==='laboratorio'?'Consultando o laboratório de '+rotuloUnidadeLaboratorioP6(unidadeConta)+'.':'Consultando o portal.',tentativas:consulta.tentativas+1}
   try{
    await gravarConsulta(a,tipo,progresso)
    portal=await abrirPortal(tipo==='laboratorio'?'dgs.shiftcloud.com.br':'laudos.mobilemed.com.br',e=>{etapa=e},estado)
@@ -119,14 +123,19 @@ export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGl
      ultimaPublicacao=Date.now()
      await gravarConsulta(a,tipo,{...progresso,laboratorio:laboratorioParcial,concluidos:[...(ctx.concluidos||[])]}).catch(()=>{})
     }
-    const r=await lerDiagnogest(portal.page,acesso,inicio.dados,a.unidade,e=>{etapa=e},ctx)
+    const r=await lerDiagnogest(portal.page,acesso,inicio.dados,unidadeConta,e=>{etapa=e},ctx)
     const blocos=ultimasDuasDatasLaboratorioP6([...new Map([...(ctx.conferidos||[]),...(r.blocos||[])].map(b=>[b.id,b])).values()])
     const parcial=!!ctx.falhas.size||('historicoParcial' in r&&!!r.historicoParcial)||('incompletos' in r&&!!r.incompletos)
     const errado=['nome','nascimento','cabecalho','nomeCadastro','nascimentoCadastro','duplicado','unidade'].includes(r.estado)
-    const avisoParcial=blocos.length?'Parte dos resultados foi recebida. Retomando automaticamente os itens restantes.':'O DGS ainda não entregou resultados nesta tentativa. A consulta será repetida automaticamente.'
-    final={...progresso,laboratorio:blocos,estado:errado?'identificacao':parcial?'parcial':blocos.length?'atualizado':r.estado==='sem-exames'?'sem-exames':r.estado==='pendente'?'pendente':'parcial',aviso:errado?'A identificação no portal precisa ser conferida.':parcial?avisoParcial:blocos.length?'Resultados importados.':'foraPeriodo' in r&&r.foraPeriodo?'Nenhum pedido de hoje ou ontem foi encontrado nesta lista do DGS. Os exames já salvos foram mantidos.':'Ainda não há resultados liberados confirmados.',concluidos:[...(ctx.concluidos||[])]}
-    if(parcial&&!blocos.length&&!ctx.concluidos?.size)final.tentarEm=Date.now()+60000
-    console.info(JSON.stringify({evento:'p6-historico-laboratorio',numero:a.numero,setor:a.setor,falhas:[...ctx.falhas],estado:r.estado,resultados:blocos.length}))
+    if(r.estado==='cadastro-ausente'){
+     const tentativa=proximaUnidadeLaboratorioP6(r.estado,unidadeConta,consulta.unidadesTentadas)
+     final={...progresso,laboratorio:[],concluidos:[],unidadesTentadas:tentativa.tentadas,unidadeConsultada:tentativa.proxima||unidadeConta,estado:tentativa.proxima?'parcial':'sem-exames',aviso:tentativa.proxima?'Cadastro não localizado em '+rotuloUnidadeLaboratorioP6(unidadeConta)+'. Conferindo '+rotuloUnidadeLaboratorioP6(tentativa.proxima)+'.':'O cadastro não foi localizado nas duas unidades do DGS. Confira nome completo e nascimento.'}
+    }else{
+     const avisoParcial=blocos.length?'Parte dos resultados foi recebida. Retomando automaticamente os itens restantes.':'O DGS ainda não entregou resultados nesta tentativa. A consulta será repetida automaticamente.'
+     final={...progresso,laboratorio:blocos,estado:errado?'identificacao':parcial?'parcial':blocos.length?'atualizado':r.estado==='sem-exames'?'sem-exames':r.estado==='pendente'?'pendente':'parcial',aviso:errado?'A identificação no portal precisa ser conferida.':parcial?avisoParcial:blocos.length?'Resultados importados de '+rotuloUnidadeLaboratorioP6(unidadeConta)+'.':'foraPeriodo' in r&&r.foraPeriodo?'Nenhum pedido de hoje ou ontem foi encontrado nesta lista do DGS. Os exames já salvos foram mantidos.':'Ainda não há resultados liberados confirmados.',concluidos:[...(ctx.concluidos||[])]}
+     if(parcial&&!blocos.length&&!ctx.concluidos?.size)final.tentarEm=Date.now()+60000
+    }
+    console.info(JSON.stringify({evento:'p6-historico-laboratorio',numero:a.numero,setor:a.setor,unidade:unidadeConta,falhas:[...ctx.falhas],estado:r.estado,resultados:blocos.length}))
    }else{
     const itens:Estudo[]=consulta.retomar?(consulta.imagens||[]).filter(e=>e.estado==='liberado'):[];imagensParciais=itens
     const concluidos=new Set(consulta.retomar?consulta.concluidos||[]:[])
@@ -200,7 +209,7 @@ export async function processarFilaExamesP6(){
     const importado=importarExamesAutomaticosP6(leito.dados,tipo,previa)
     if(importado.labHistory!==leito.dados.labHistory||importado.gasometriasP6!==leito.dados.gasometriasP6)await gravarConsulta({setor:leito.setor,numero:leito.numero,unidade:cnes},tipo,previa).catch(()=>{})
    }
-   if(previa?.identidade===identidadePortal(leito.dados)&&previa.unidade===cnes&&!contaRestaurada(previa,tipo,cnes)&&(previa.estado==='identificacao'||previa.tentarEm&&previa.tentarEm>Date.now()||previa.estado==='consultando'&&previa.solicitadoEm>Date.now()-270000))continue
+   if(previa?.identidade===identidadePortal(leito.dados)&&previa.unidade===cnes&&!contaRestaurada(previa,tipo,cnes)&&!leituraLaboratorioAntiga(previa,tipo)&&(previa.estado==='identificacao'||previa.tentarEm&&previa.tentarEm>Date.now()||previa.estado==='consultando'&&previa.solicitadoEm>Date.now()-270000))continue
    jobs[tipo].push({alvo:{setor:leito.setor,numero:leito.numero,unidade:cnes},estado:previa})
   }
  }

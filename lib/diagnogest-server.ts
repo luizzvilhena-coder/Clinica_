@@ -914,7 +914,7 @@ async function abrirFichaPaciente(page:Page,p:PacientePortal,cnes:UnidadeImagem,
  const linhas=tabela.locator('tr:visible').filter({has:tela.locator('td')})
  await linhas.first().or(vazio).first().waitFor({timeout:7000}).catch(()=>{})
  if(!await linhas.count()){
-  if(await vazio.isVisible()&&!await tela.locator('[aria-busy=true]:visible,.loading:visible').count())return {blocos:[],estado:'sem-exames'}
+  if(await vazio.isVisible()&&!await tela.locator('[aria-busy=true]:visible,.loading:visible').count())return {blocos:[],estado:'cadastro-ausente'}
   ctx.falhas.add('lista');return {blocos:[],estado:'conferir',historicoParcial:true}
  }
  const colunas=(await tabela.locator('th').allTextContents()).map(normalizar)
@@ -933,7 +933,7 @@ async function abrirFichaPaciente(page:Page,p:PacientePortal,cnes:UnidadeImagem,
  }
  if(exatos.length||tentativa===2){
  if(exatos.length>1)return {blocos:[],estado:'duplicado'}
- if(!exatos.length)return {blocos:[],estado:encontrouNome?'nascimentoCadastro':await vazio.isVisible()?'sem-exames':'nomeCadastro'}
+ if(!exatos.length)return {blocos:[],estado:encontrouNome?'nascimentoCadastro':await vazio.isVisible()?'cadastro-ausente':'nomeCadastro'}
  break
  }
  await tela.waitForTimeout(550)

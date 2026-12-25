@@ -1,6 +1,7 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
 import {consultaPedeRetomadaP6} from '@/lib/continuidade-exames-p6'
+import {rotuloUnidadeLaboratorioP6} from '@/lib/unidade-consulta-laboratorio-p6'
 import {identidadePortal,pacienteValido,unidadePlantao} from '@/lib/portal-imagem'
 import type {ConsultaAutomaticaP6,TipoPortalP6} from '@/lib/exames-automaticos-p6'
 import {rotaSetor} from '@/lib/setores-p6'
@@ -50,6 +51,7 @@ export function ExamesAutomaticosP6({s,numero,setor='UTI',hospital,tipo}:Pick<Se
   </div>
   <p role="status">{!valido?'Informe nome completo e data de nascimento para conferir os resultados.':aviso||consulta?aviso||(consulta?rotulos[consulta.estado]:''): 'Preparando consulta automática.'}{horario?' · '+horario:''}</p>
   {consulta?.aviso&&<p>{consulta.aviso}</p>}
+  {tipo==='laboratorio'&&consulta?.unidadeConsultada&&<p>Unidade consultada: {rotuloUnidadeLaboratorioP6(consulta.unidadeConsultada)}</p>}
   {tipo==='laboratorio'&&!!consulta?.laboratorio?.length&&<details><summary className="cursor-pointer font-semibold">Conferir resultados recebidos</summary><div className="mt-2 space-y-2">{consulta.laboratorio.map(b=><div key={b.id} className="rounded border bg-card p-2"><b>{b.date.split('-').reverse().join('/')}{b.horaColeta?' · '+b.horaColeta:''}</b><p className="whitespace-pre-wrap">{b.text}</p>{!!b.pendencias?.length&&<p className="text-destructive">Conferir · {b.pendencias.join(' · ')}</p>}</div>)}</div></details>}
  </section>
 }
