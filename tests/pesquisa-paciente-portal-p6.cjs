@@ -1,16 +1,16 @@
 const assert=require('node:assert/strict'),{test}=require('node:test')
 const {nomesPesquisaPacienteP6:nomes,pesquisarNomesPacienteP6:pesquisar}=require('../lib/pesquisa-paciente-portal-p6.ts')
-test('DGS ignora a linha Nada encontrado, repete sem acentos e confere nascimento antes de abrir',async()=>{
+test('DGS prioriza nome sem acentos e reabre a pesquisa vazia sem aceitar nascimento diferente',async()=>{
  const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),{stripTypeScriptTypes}=require('node:module')
  const src=fs.readFileSync(path.join(__dirname,'../lib/diagnogest-server.ts'),'utf8')
  const codigo=stripTypeScriptTypes(src.slice(src.indexOf('async function abrirFichaPaciente('),src.indexOf('\nexport async function entrarDiagnogestP6(')))
  const origem='https://dgs.shiftcloud.com.br',normalizar=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim().replace(/\s+/g,' ')
  const validarCabecalho=vm.runInNewContext(stripTypeScriptTypes(src.slice(src.indexOf('function identidadeLaudo('),src.indexOf('\nfunction rotuloLab(')))+';identidadeLaudo',{normalizar,normalNome:normalizar,dataBR:s=>s.split('-').reverse().join('/')})
- for(const modo of ['lista-valida','lista-nascimento-errado','ficha-direta']){
+ for(const modo of ['lista-valida','lista-nascimento-errado','ficha-direta','aviso-sobre-campo']){
   const nascimentoCorreto=modo!=='lista-nascimento-errado'
   let tempo=100000,query='',abriu=false,filtroVazio=null;const tentados=[]
   const p={nomeCompleto:'JOÃO CONCEIÇÃO',dataNascimento:'1960-01-02',admissaoHospital:'2026-12-01'}
-  const temCadastro=()=>query==='JOAO CONCEICAO'
+  let reabriu=0;const temCadastro=()=>query===(modo==='aviso-sobre-campo'?'JOÃO CONCEIÇÃO':'JOAO CONCEICAO')
   const base=()=>({first(){return this},last(){return this},filter(){return this},or(){return this},waitFor:async()=>{},isVisible:async()=>true})
   const campo={...base(),inputValue:async()=>query,press:async()=>{},getAttribute:async()=>150}
   const vazio={...base(),isVisible:async()=>!temCadastro()}
@@ -20,22 +20,23 @@ test('DGS ignora a linha Nada encontrado, repete sem acentos e confere nasciment
   const tabela={...base(),locator:s=>s==='th'?{allTextContents:async()=>['Nome','Nascimento']}:linhas}
   const tela={url:()=>origem+'/pesquisa',waitForTimeout:async ms=>{tempo+=ms},getByText:()=>vazio,locator:s=>s.includes('input[')?campo:s==='table:visible'?tabela:s==='th'?{...base(),allTextContents:async()=>['Nome','Nascimento']}:s==='body'?{innerText:async()=>temCadastro()?modo==='ficha-direta'?'Paciente: JOAO CONCEICAO\nNascimento: 02/01/1960\nOrdens de serviço':'JOAO CONCEICAO 02/01/1960':'Nada encontrado'}:s.startsWith('[aria-busy')?{count:async()=>0}:base()}
   const abrir=vm.runInNewContext(codigo+';abrirFichaPaciente',{URL,Date:{now:()=>tempo},origem,normalizar,normalNome:normalizar,identidadeLaudo:validarCabecalho,dataBR:s=>s.split('-').reverse().join('/'),pesquisarNomesPacienteP6:pesquisar,aguardarPainel:async()=>tela,conferirUnidadeInformada:async()=>{},preencherEntrada:async(c,n)=>{query=n;tentados.push(n)}})
-  const r=await abrir({},p,'2694778',()=>{},{falhas:new Set()})
-  assert.deepEqual(tentados,['JOÃO CONCEIÇÃO','JOAO CONCEICAO'])
+  const r=await abrir({},p,'2694778',()=>{},{falhas:new Set()},async()=>{reabriu++;return tela})
+  assert.deepEqual(tentados,modo==='aviso-sobre-campo'?['JOAO CONCEICAO','JOÃO CONCEIÇÃO']:['JOAO CONCEICAO'])
+  assert.equal(reabriu,modo==='aviso-sobre-campo'?1:0)
   assert.equal(abriu,nascimentoCorreto&&modo!=='ficha-direta')
   if(nascimentoCorreto)assert.equal(r.tela,tela)
   else assert.equal(r.estado,'nascimentoCadastro')
  }
 })
 test('pesquisa o nome original e a variação completa sem acentos e cedilha',()=>{
- assert.deepEqual(nomes('  JOÃO   CONCEIÇÃO DE SÁ  '),['JOÃO CONCEIÇÃO DE SÁ','JOAO CONCEICAO DE SA'])
- assert.deepEqual(nomes('JOA\u0303O CONCEIC\u0327A\u0303O'),['JOA\u0303O CONCEIC\u0327A\u0303O','JOAO CONCEICAO'])
+ assert.deepEqual(nomes('  JOÃO   CONCEIÇÃO DE SÁ  '),['JOAO CONCEICAO DE SA','JOÃO CONCEIÇÃO DE SÁ'])
+ assert.deepEqual(nomes('JOA\u0303O CONCEIC\u0327A\u0303O'),['JOAO CONCEICAO','JOA\u0303O CONCEIC\u0327A\u0303O'])
  assert.deepEqual(nomes('Jose da Silva'),['Jose da Silva'])
 })
-test('repete sem acentos só depois de ausência confirmada',async()=>{
+test('tenta a grafia original após ausência confirmada da busca sem acentos',async()=>{
  const tentados=[]
  assert.equal(await pesquisar('JOÃO CONCEIÇÃO',async nome=>{tentados.push(nome);return tentados.length===1?'vazio':'encontrado'}),'encontrado')
- assert.deepEqual(tentados,['JOÃO CONCEIÇÃO','JOAO CONCEICAO'])
+ assert.deepEqual(tentados,['JOAO CONCEICAO','JOÃO CONCEIÇÃO'])
  for(const resultado of ['encontrado','inconclusivo']){
   let n=0
   assert.equal(await pesquisar('JOÃO CONCEIÇÃO',async()=>{n++;return resultado}),resultado)

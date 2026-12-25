@@ -994,7 +994,7 @@ async function lerHistorico(tela:Frame,p:PacientePortal,hoje:string,etapa:EtapaP
  if(!blocos.length)return {...(inicial||{blocos:[],estado:'conferir'}),historicoParcial,voltarFicha}
  return {blocos,estado:'liberado',pendentes,incompletos,historicoParcial,voltarFicha}
 }
-async function abrirFichaPaciente(page:Page,p:PacientePortal,cnes:UnidadeImagem,etapa:EtapaPortal,ctx:RevisaoPortal){
+async function abrirFichaPaciente(page:Page,p:PacientePortal,cnes:UnidadeImagem,etapa:EtapaPortal,ctx:RevisaoPortal,reabrirPesquisa?:()=>Promise<Frame>){
  const pesquisa=(f:Frame)=>f.locator('input[id=input_97]:visible,input[placeholder="Nome do paciente" i]:visible,input[aria-label="Nome do paciente" i]:visible')
  const aba=(f:Frame)=>f.locator('[id=a_41]:visible').or(
   f.locator('a:visible,button:visible,[role=tab]:visible').filter({hasText:/^\s*Pacientes?\s*$/i})
@@ -1011,14 +1011,27 @@ async function abrirFichaPaciente(page:Page,p:PacientePortal,cnes:UnidadeImagem,
   if(!await pesquisa(tela).first().isVisible())await aba(tela).click()
   tela=await aguardarPainel(page,origem,pesquisa,10000)
  }
- const campo=pesquisa(tela).first()
+ let campo=pesquisa(tela).first()
  if(new URL(tela.url()).origin!==origem)throw Error('origem')
  await conferirUnidadeInformada(tela,cnes)
- const tabela=tela.locator('table:visible').filter({has:tela.locator('th').filter({hasText:/nasc|^\s*d\.?n\.?$/i})}).last()
- const vazio=tela.getByText('Nada encontrado',{exact:true}).first()
- const linhas=tabela.locator('tr:visible').filter({has:tela.locator('td')}).filter({hasNotText:/^\s*(?:Nada encontrado|Nenhum (?:registro|paciente|resultado)(?: encontrado)?)\s*[.!]?\s*$/i})
- let fichaDireta=false
+ let tabela=tela.locator('table:visible').filter({has:tela.locator('th').filter({hasText:/nasc|^\s*d\.?n\.?$/i})}).last()
+ let vazio=tela.getByText('Nada encontrado',{exact:true}).first()
+ let linhas=tabela.locator('tr:visible').filter({has:tela.locator('td')}).filter({hasNotText:/^\s*(?:Nada encontrado|Nenhum (?:registro|paciente|resultado)(?: encontrado)?)\s*[.!]?\s*$/i})
+ let fichaDireta=false,tentativaNome=0
  const pesquisaNome=await pesquisarNomesPacienteP6(p.nomeCompleto,async nome=>{
+  if(tentativaNome++&&reabrirPesquisa){
+   // A lista vazia do Shift pode continuar por cima do campo de pesquisa.
+   // Reabre a pesquisa na mesma conta, em vez de clicar sob o aviso.
+   tela=await reabrirPesquisa()
+   if(!await pesquisa(tela).first().isVisible()){
+    await aba(tela).click()
+    tela=await aguardarPainel(page,origem,pesquisa,10000)
+   }
+   campo=pesquisa(tela).first()
+   tabela=tela.locator('table:visible').filter({has:tela.locator('th').filter({hasText:/nasc|^\s*d\.?n\.?$/i})}).last()
+   vazio=tela.getByText('Nada encontrado',{exact:true}).first()
+   linhas=tabela.locator('tr:visible').filter({has:tela.locator('td')}).filter({hasNotText:/^\s*(?:Nada encontrado|Nenhum (?:registro|paciente|resultado)(?: encontrado)?)\s*[.!]?\s*$/i})
+  }
   if(new URL(tela.url()).origin!==origem)throw Error('origem')
   await conferirUnidadeInformada(tela,cnes)
   await preencherEntrada(campo,nome,'nome')
@@ -1102,7 +1115,8 @@ export async function entrarDiagnogestP6(page:Page,acesso:AcessoPortal,etapa:Eta
 export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePortal,cnes:UnidadeImagem,etapa:EtapaPortal=()=>{},ctx:RevisaoPortal={falhas:new Set()}){
  ctx.cnes=cnes
  await entrarDiagnogestP6(page,acesso,etapa,ctx.entrada)
- const cadastro=await abrirFichaPaciente(page,p,cnes,etapa,ctx)
+ const reabrirPesquisa=()=>entrarDiagnogestP6(page,acesso,etapa,ctx.entrada)
+ const cadastro=await abrirFichaPaciente(page,p,cnes,etapa,ctx,reabrirPesquisa)
  if(!cadastro.tela)return cadastro
  let tela=cadastro.tela
  const hoje=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Belem'})
@@ -1122,7 +1136,7 @@ export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePort
  if(ctx.naFicha&&!await ctx.naFicha(tela)){
   // Se o portal recriar a tela ao fechar a cultura, reabrir a ficha
   // na sessão existente e conferir de novo unidade, nome e nascimento.
-  const retorno=await abrirFichaPaciente(page,p,cnes,etapa,ctx)
+  const retorno=await abrirFichaPaciente(page,p,cnes,etapa,ctx,reabrirPesquisa)
   if(!retorno.tela){
    if(retorno.estado!=='sem-exames')return retorno
    ctx.falhas.add('lista')
