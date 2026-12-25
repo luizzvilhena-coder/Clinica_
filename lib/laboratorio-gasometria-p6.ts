@@ -5,6 +5,7 @@ import {agruparPaineisLabP6,valoresDaColetaP6,type LabSnapshot,LAB_FIELDS,ehMeto
 import {lerGasometria,separarGasometrias,textoSemGasometriasExcluidasP6,atualizarGasometrias,type GasometriaImportada} from './gasometria'
 import {type TrechoRevisaoLabP6,CAMPOS_HEMOGRAMA,campoExato,desdobrarMedidas,extrairLaudoPontilhado} from './laudo-laboratorio-pontilhado'
 import type {LeitoState} from './uti'
+import {mesmoResultadoLabP6} from './valor-resultado-lab-p6'
 export type BlocoLabGasoP6=LabImportBlock&{trechosRevisao?:TrechoRevisaoLabP6[];horaColeta?:string;rotulos?:Partial<Record<LabField,string>>;gasometrias?:GasometriaImportada[];pendencias?:string[]}
 const formatoColeta=/^\s*(\d{2})\/(\d{2})\/(\d{4})(?:\s*\(((?:[01]\d|2[0-3]):[0-5]\d)\))?\s*:\s*(.*)$/
 const resumoSemData=/^\s*(?:(?:HEMOGRAMA|BIOQU[ÍI]MICA|COAGULOGRAMA):\s+[^:]+?\s+[<>≤≥+-]?\d|OBSERVAÇÕES DO HEMOGRAMA:\s+\S)/i
@@ -227,7 +228,13 @@ export function salvarLabGasoP6(s:LeitoState,blocos:BlocoLabGasoP6[]){
  return novos.size?{...st,labHistory:salvarPaineis(st.labHistory||[],novos)}:st
 }
 export function labGasoSalvoP6(s:LeitoState,b:BlocoLabGasoP6){
+ if(b.horaColeta&&Object.keys(b.values).length&&!b.gasometrias?.length){
+  const nome=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase()
+  const repetido=(s.labHistory||[]).flatMap(paineisDe).some(p=>p.date===b.date&&p.horaColeta===b.horaColeta&&Object.entries(b.values).every(([k,v])=>k==='outrosExames'?(b.values.outrosExames||[]).every(e=>p.values.outrosExames?.some(x=>nome(x.nome)===nome(e.nome)&&mesmoResultadoLabP6('extra:'+nome(e.nome),x.valor,e.valor))):mesmoResultadoLabP6(k,p.values[k as keyof typeof p.values],v)))
+  if(repetido)return true
+ }
  const lab=s.labHistory?.find(x=>paineisDe(x).some(p=>p.id===b.id))
  const origem=lab&&paineisDe(lab).find(p=>p.id===b.id)
  return (!Object.keys(b.values).length||!!lab&&!!origem&&lab.date===b.date&&origem.date===b.date&&(origem.horaColeta||'')===(b.horaColeta||'')&&(!b.horaColeta||lab.horaColeta===b.horaColeta)&&Object.entries(b.values).every(([k,v])=>k==='outrosExames'?(b.values.outrosExames||[]).every(e=>origem.values.outrosExames?.some(x=>x.nome===e.nome&&x.valor===e.valor)):origem.values[k as keyof typeof origem.values]===v))&&(b.gasometrias||[]).every((g,i)=>s.gasometriasP6?.some(x=>x.id===(g.id||b.id+':gaso:'+i)&&x.data===b.date&&(x.horaColeta||'')===(b.horaColeta||'')&&x.tipo===g.tipo&&JSON.stringify(x.valores)===JSON.stringify(g.valores)&&JSON.stringify(x.complementares)===JSON.stringify(g.complementares)))
 }
+

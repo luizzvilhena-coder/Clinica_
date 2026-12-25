@@ -1,6 +1,6 @@
 'use client'
 import {laboratorioResumoPorDataP6} from '@/lib/laboratorio-resumo-por-data-p6'
-import {laboratoriosSelecionadosResumoP6} from '@/lib/selecao-resumo-laboratorio-p6'
+import {laboratoriosSelecionadosResumoP6,valoresPadraoResumoLabP6} from '@/lib/selecao-resumo-laboratorio-p6'
 import {topicosDoSetorP6,previaNeuroEnfermariaP6,previaOxigenioEnfermariaP6} from '@/lib/avaliacao-enfermaria-p6'
 import {acompanharGravacoesP6} from '@/lib/avisos-leitos-cliente-p6'
 import {FuncoesEliminacoesP6} from './funcoes-eliminacoes-p6'
@@ -49,7 +49,6 @@ import { createPortal } from 'react-dom'
 import {lerLocalPlantao} from '@/lib/local-plantao'
 import {plantaoAtual,CHAVE_CONFIRMACAO_PLANTAO} from '@/lib/plantao-atual'
 import {ConfirmacaoPlantaoP6} from './confirmacao-plantao-p6'
-import { CAMPOS_HEMOGRAMA, campoExato } from '@/lib/laudo-laboratorio-pontilhado'
 import { linhasHistoricoLabP6,coletasUltimoDiaP6 } from '@/lib/laboratorio-gasometria-p6'
 import { currentLab, LAB_FIELDS, labTrend, parseLabText, type LabSnapshot } from '@/lib/lab-history'
 import {dataUltimaAlteracaoResumoP6} from '@/lib/carimbos-resumo-p6'
@@ -205,19 +204,12 @@ function dataAtbP6(v?:string){
 }
 /** Datas clínicas dos registros, não o carimbo de edição do prontuário. */
 // Filtro exclusivo da exibição no Resumo dos Leitos.
-const camposResumoLeitos=LAB_FIELDS.filter(([key])=>!CAMPOS_HEMOGRAMA.has(key)||key==='hb'||key==='ht'||key==='leuco')
 function examesResumoLeitos(coleta:LabSnapshot,manual=false){
- const values=Object.keys(coleta.values||{}).length?coleta.values:parseLabText(coleta.text||'')
- const campos=(manual?LAB_FIELDS:camposResumoLeitos).filter(([key])=>values[key])
- const extras=(values.outrosExames||[]).filter(({nome})=>{
-  if(manual)return true
-  const campo=campoExato(nome)?.[0]
-  if(campo&&CAMPOS_HEMOGRAMA.has(campo))return ['hb','ht','leuco'].includes(campo)
-  const rotulo=nome.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim()
-  return !/^(?:hemograma|eritrograma|leucograma|plaquetograma|hemacias?|eritrocitos?|rbc|hm|vcm|mcv|hcm|mch|chcm|mchc|rdw|plaquet\w*|plaq|plq|plt|vpm|mpv|pdw|retic\w*|blastos?|(?:pro|meta)?mielo\w*|linf\w*|neut\w*|monocitos?|mon|mono|eos\w*|baso\w*|bast\w*|seg\w*|granulocitos?|serie (?:branca|vermelha|plaquetaria)|observacoes do hemograma)\b/i.test(rotulo)
- })
- return {values,campos,extras}
+ const lidos=Object.keys(coleta.values||{}).length?coleta.values:parseLabText(coleta.text||'')
+ const values=manual?lidos:valoresPadraoResumoLabP6(lidos)
+ return {values,campos:LAB_FIELDS.filter(([key])=>values[key]),extras:values.outrosExames||[]}
 }
+
 function dataTituloResumoLeitosP6(valor?:string):string{
  const iso=valor?.match(/^(\d{4})-(\d{2})-(\d{2})/)
  return iso?iso[3]+'/'+iso[2]+'/'+iso[1]:''
@@ -264,7 +256,7 @@ function badgesTopicoP6(s:LeitoState|undefined,id:string,setor?:string):BadgeCli
   const escolhidos=laboratoriosSelecionadosResumoP6(s.labHistory||[],s.laboratorioSelecaoResumoP6)
   const coletas=escolhidos??coletasUltimoDiaP6(s.labHistory||[])
   const linhas=coletas.length||escolhidos!==null?coletas:[{date:'',horaColeta:'',values:currentLab(s),text:''}]
-  return linhas.flatMap(c=>{
+  return laboratorioResumoPorDataP6(linhas).flatMap(c=>{
    const {values,campos,extras}=examesResumoLeitos(c,escolhidos!==null)
    const resultados=[...campos.map(([key,label])=>key==='sorologias'?values[key]:label+' '+values[key]),...extras.map(e=>e.nome+' '+e.valor)].join(' / ')
    const data=c.date?dataAtbP6(c.date):dataUltimaAlteracaoResumoP6(s.datasUltimaAlteracaoTopicosP6?.laboratorio)

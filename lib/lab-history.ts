@@ -1,6 +1,7 @@
 import {calcioSanguineoP6,calcioIonicoP6,calcioIonicoPh74P6,calcioIonicoCorrigidoP6,calcioCorrigidoP6,normalizarCalcioLaboratorioP6} from './calcio-laboratorio-p6'
 import type { LeitoState } from '@/lib/uti'
 import { separarGasometrias } from './gasometria'
+import {mesmoResultadoLabP6} from './valor-resultado-lab-p6'
 
 // Alguns PDFs quebram o nome da técnica para outra linha, sem o rótulo "Método".
 export function ehMetodoLaboratorialP6(linha:string){
@@ -130,6 +131,7 @@ export function agruparPaineisLabP6<T extends PainelLab & {gasometrias?:unknown[
     // a sobreposição se o resultado for idêntico e cada painel acrescentar
     // exames próprios. Controles repetidos e resultados discordantes ficam separados.
     if(partes.length===1){saida.push(partes);continue}
+    const mesmaHora=!!partes[0].date&&!!partes[0].horaColeta&&partes.every(p=>p.date===partes[0].date&&p.horaColeta===partes[0].horaColeta)
     const vistos=new Map<string,string>()
     const repetidos=new Set<string>()
     const campos:string[][]=[]
@@ -143,14 +145,14 @@ export function agruparPaineisLabP6<T extends PainelLab & {gasometrias?:unknown[
       for(const [k,v] of medidas){
         const chave=k.startsWith('extra:')?k.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase():k
         if(vistos.has(chave)){
-          if(vistos.get(chave)!==v||k==='gasometria'||k.startsWith('extra:')||k.startsWith('calcio')||k==='lactato')return true
+          if(!mesmoResultadoLabP6(k,vistos.get(chave),v)||k==='gasometria'||!mesmaHora&&(k.startsWith('extra:')||k.startsWith('calcio')||k==='lactato'))return true
           repetidos.add(k)
         }
         vistos.set(chave,v)
       }
       return false
     })
-    const repetido=conflito||campos.some(lista=>lista.length&&!lista.some(k=>!repetidos.has(k)))
+    const repetido=conflito||!mesmaHora&&campos.some(lista=>lista.length&&!lista.some(k=>!repetidos.has(k)))
     if(repetido)for(const b of partes)saida.push([b])
     else saida.push(partes)
   }
@@ -162,7 +164,10 @@ export function valoresDaColetaP6(partes:PainelLab[]){
   for(const b of partes){
     const {outrosExames,...campos}=b.values
     for(const [k,v] of Object.entries(campos))if(String(v??'').trim())values[k as keyof typeof campos]=v
-    if(outrosExames?.length)(values.outrosExames??=[]).push(...outrosExames)
+    for(const e of outrosExames||[]){
+      const nome=e.nome.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase()
+      if(!(values.outrosExames||[]).some(x=>x.nome.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase()===nome&&mesmoResultadoLabP6('extra:'+nome,x.valor,e.valor)))(values.outrosExames??=[]).push({...e})
+    }
   }
   return values
 }
@@ -524,3 +529,4 @@ export function labTrend(current:string,previous?:string):'up'|'down'|'same'|nul
 export function previousLab(history:LabSnapshot[],date:string,key:LabField):string|undefined {
   return [...history].filter(x=>x.date<date&&x.values[key]).sort((a,b)=>b.date.localeCompare(a.date))[0]?.values[key]
 }
+

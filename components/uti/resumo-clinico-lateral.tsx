@@ -1,6 +1,7 @@
 'use client'
 import {coletasUltimoDiaP6} from '@/lib/laboratorio-gasometria-p6'
-import {laboratoriosSelecionadosResumoP6} from '@/lib/selecao-resumo-laboratorio-p6'
+import {laboratoriosSelecionadosResumoP6,valoresPadraoResumoLabP6} from '@/lib/selecao-resumo-laboratorio-p6'
+import {laboratorioResumoPorDataP6} from '@/lib/laboratorio-resumo-por-data-p6'
 import {nomeAntibioticoCardP6} from '@/lib/antibioticos-alias-p6'
 import { ResumoGasometria, ResumoSuportes } from './cartoes-resumo-clinico'
 import { rotuloLeitoP6 } from '@/lib/setores-p6'
@@ -100,13 +101,15 @@ function CartaoResumo({titulo,conteudo,complemento,mobile=false,onAbrir,onAbrirH
 function CartaoLaboratorio({s,mobile=false}:{s:LeitoState;mobile?:boolean}){
  const escolhidos=laboratoriosSelecionadosResumoP6(s.labHistory||[],s.laboratorioSelecaoResumoP6)
  const historico=escolhidos??coletasUltimoDiaP6(s.labHistory||[])
- const registros:LabSnapshot[]=historico.length?historico.map(item=>{
+ const coletas:LabSnapshot[]=historico.length?historico.map(item=>{
   const lidos=parseLabText(textoSeguro(item.text))
   const salvos=Object.fromEntries(Object.entries(item.values||{})
    .filter(([,v])=>typeof v==='string'||typeof v==='number')
    .map(([k,v])=>[k,textoSeguro(v)]))
-  return {...item,values:{...lidos,...salvos,outrosExames:item.values?.outrosExames??lidos.outrosExames}}
- }):escolhidos!==null?[]:[{date:'',values:currentLab(s),text:''}]
+  const values={...lidos,...salvos,outrosExames:item.values?.outrosExames??lidos.outrosExames}
+  return {...item,values:escolhidos===null?valoresPadraoResumoLabP6(values):values,text:'',partesColeta:undefined}
+ }):escolhidos!==null?[]:[{date:'',values:valoresPadraoResumoLabP6(currentLab(s)),text:''}]
+ const registros=laboratorioResumoPorDataP6(coletas)
  const ordem=[...new Set([...LAB_FIELDS.map(([key])=>key),'clcr' as const])]
  const numero=(entrada?:unknown)=>{
   const valor=textoSeguro(entrada)

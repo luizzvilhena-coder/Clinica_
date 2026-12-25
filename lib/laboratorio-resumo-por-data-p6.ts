@@ -1,4 +1,5 @@
 import type {LabSnapshot,LabValues} from './lab-history'
+import {mesmoResultadoLabP6} from './valor-resultado-lab-p6'
 
 /** Agrupamento exclusivo da apresentação. Os registros de origem não são alterados. */
 export function laboratorioResumoPorDataP6(coletas:LabSnapshot[]):LabSnapshot[]{
@@ -15,13 +16,13 @@ export function laboratorioResumoPorDataP6(coletas:LabSnapshot[]):LabSnapshot[]{
    for(const [campo,raw] of Object.entries(parte.values||{})){
     if(campo==='outrosExames'||typeof raw!=='string'||!raw.trim())continue
     const lista=campos.get(campo)||[]
-    if(!lista.some(x=>x.valor.trim()===raw.trim()))lista.push({valor:raw.trim(),hora:parte.horaColeta||''})
+    if(!lista.some(x=>mesmoResultadoLabP6(campo,x.valor,raw)))lista.push({valor:raw.trim(),hora:parte.horaColeta||''})
     campos.set(campo,lista)
    }
    for(const extra of parte.values?.outrosExames||[]){
     const chave=extra.nome.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleUpperCase('pt-BR').trim()
     const lista=extras.get(chave)||[]
-    if(extra.valor.trim()&&!lista.some(x=>x.valor.trim()===extra.valor.trim()))lista.push({...extra,hora:parte.horaColeta||''})
+    if(extra.valor.trim()&&!lista.some(x=>mesmoResultadoLabP6('extra:'+chave,x.valor,extra.valor)))lista.push({...extra,hora:parte.horaColeta||''})
     extras.set(chave,lista)
    }
   }
@@ -31,4 +32,5 @@ export function laboratorioResumoPorDataP6(coletas:LabSnapshot[]):LabSnapshot[]{
   return {date,values,text:partes.map(x=>x.text).filter(Boolean).join('\n'),partesColeta:partes}
  })
 }
+
 
