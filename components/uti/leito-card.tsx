@@ -33,7 +33,7 @@ import { PesquisaDoLeito } from './pesquisa-do-leito'
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type TouchEvent as ReactTouchEvent } from 'react'
 import { JanelaClinicaP6 } from './janela-clinica-p6'
 import { EditorIdentificacaoResumoP6 } from './editor-identificacao-resumo-p6'
-import { ChevronDown, Syringe, Bug, BookOpen, Clock, RotateCcw, UserRound, ChartNoAxesColumn, ClipboardPen, Brain, HeartPulse, GitFork, Pill, ShieldPlus, ShieldCheck, Droplets, Activity, FlaskConical, ScanLine, Stethoscope, ClockAlert, ListChecks, ClipboardCheck, Flag, Target, FileText } from 'lucide-react'
+import { ChevronDown, Syringe, Bug, BookOpen, Clock, UserRound, ChartNoAxesColumn, ClipboardPen, Brain, HeartPulse, GitFork, Pill, ShieldPlus, ShieldCheck, Droplets, Activity, FlaskConical, ScanLine, Stethoscope, ClockAlert, ListChecks, ClipboardCheck, Flag, Target, FileText } from 'lucide-react'
 import {
   PROBLEMAS,
   atbsFinalizando,
@@ -1714,22 +1714,20 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
 
         </div>
 
-        <div className="mb-2 grid grid-cols-3 gap-1.5">
-          <button type="button" className="rounded-md border bg-card px-1 py-2 text-[10px] font-semibold" onClick={()=>window.scrollTo({top:0,behavior:'smooth'})}>↑ Topo da página</button>
-          <button type="button" className="rounded-md border bg-card px-1 py-2 text-[10px] font-semibold" onClick={()=>{const el=document.getElementById(`leito-${numero}-topico-2`) as HTMLDetailsElement|null;if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'nearest'})}}}>↑ Identificação</button>
-          <button type="button" className="rounded-md border bg-card px-1 py-2 text-[10px] font-semibold" onClick={()=>{toggle();window.setTimeout(()=>document.getElementById(`leito-${numero}`)?.scrollIntoView({behavior:'smooth',block:'start'}),50)}}>Retrair leito</button>
-        </div>
-        <button
+        <div data-p6-rodape-leito className="mb-2 grid grid-cols-3 gap-1.5">
+          <button type="button" data-p6-acao="secundaria" onClick={()=>window.scrollTo({top:0,behavior:'smooth'})}>↑ Topo da página</button>
+          <button
           type="button"
           disabled={limpando}
           onClick={() => {
             if (window.confirm(`Salvar paciente no histórico por 60 dias e limpar todos os dados do ${label}?`)) void confirmarSaps('limpar').then(ok=>{if(ok)void clear()})
           }}
-          className={cn("mx-auto flex h-11 w-full items-center justify-center gap-2 rounded-md border-2 border-red-600 bg-red-50 text-sm font-semibold text-red-700 transition-colors hover:bg-red-100 dark:bg-red-950/30 dark:text-red-300 dark:hover:bg-red-950/60",somenteLeitura&&"hidden")} data-p6-acao="perigo"
+          className={cn("rounded-md border border-red-600 bg-red-50 font-semibold text-red-700 dark:bg-red-950/30 dark:text-red-300",somenteLeitura&&"hidden")} data-p6-acao="perigo"
         >
-          <RotateCcw className="size-4" aria-hidden="true" />
           {limpando?'Limpando…':'Limpar leito'}
         </button>
+          <button type="button" data-p6-acao="secundaria" onClick={()=>{toggle();window.setTimeout(()=>document.getElementById(`leito-${numero}`)?.scrollIntoView({behavior:'smooth',block:'start'}),50)}}>Retrair leito</button>
+        </div>
         {limpezaAviso&&<p role="status" className="mt-2 rounded border bg-muted p-2 text-sm">{limpezaAviso}</p>}
       </fieldset>
       {editorIdentificacao&&editorIdentificacao.identidade===identidadeAtualEditor&&!somenteLeitura&&typeof document!=='undefined'&&createPortal(<EditorIdentificacaoResumoP6 base={editorIdentificacao.base} escala={editorIdentificacao.escala} numero={numero} setor={setor} hoje={hoje} onClose={()=>setEditorIdentificacao(null)} onSave={async patch=>{
@@ -1756,6 +1754,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
     </article>
   )
 }
+
 
 
 

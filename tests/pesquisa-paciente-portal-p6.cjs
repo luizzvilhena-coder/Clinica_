@@ -1,5 +1,30 @@
 const assert=require('node:assert/strict'),{test}=require('node:test')
 const {nomesPesquisaPacienteP6:nomes,pesquisarNomesPacienteP6:pesquisar}=require('../lib/pesquisa-paciente-portal-p6.ts')
+test('DGS ignora a linha Nada encontrado, repete sem acentos e confere nascimento antes de abrir',async()=>{
+ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),{stripTypeScriptTypes}=require('node:module')
+ const src=fs.readFileSync(path.join(__dirname,'../lib/diagnogest-server.ts'),'utf8')
+ const codigo=stripTypeScriptTypes(src.slice(src.indexOf('async function abrirFichaPaciente('),src.indexOf('\nexport async function entrarDiagnogestP6(')))
+ const origem='https://dgs.shiftcloud.com.br',normalizar=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim().replace(/\s+/g,' ')
+ for(const nascimentoCorreto of [true,false]){
+  let tempo=100000,query='',abriu=false,filtroVazio=null;const tentados=[]
+  const p={nomeCompleto:'JOÃO CONCEIÇÃO',dataNascimento:'1960-01-02',admissaoHospital:'2026-12-01'}
+  const temCadastro=()=>query==='JOAO CONCEICAO'
+  const base=()=>({first(){return this},last(){return this},filter(){return this},or(){return this},waitFor:async()=>{},isVisible:async()=>true})
+  const campo={...base(),inputValue:async()=>query,press:async()=>{},getAttribute:async()=>150}
+  const vazio={...base(),isVisible:async()=>!temCadastro()}
+  const celulas={evaluateAll:async()=>[['JOAO CONCEICAO','JOAO CONCEICAO',''],[nascimentoCorreto?'02/01/1960':'03/01/1960','','']],nth:()=>({click:async()=>{abriu=true}})}
+  const linha={locator:()=>celulas}
+  const linhas={...base(),filter(o){if(o.hasNotText)filtroVazio=o.hasNotText;return this},count:async()=>temCadastro()?1:filtroVazio?.test('Nada encontrado')?0:1,all:async()=>temCadastro()?[linha]:[{locator:()=>({evaluateAll:async()=>[['Nada encontrado','','']]})}]}
+  const tabela={...base(),locator:s=>s==='th'?{allTextContents:async()=>['Nome','Nascimento']}:linhas}
+  const tela={url:()=>origem+'/pesquisa',waitForTimeout:async ms=>{tempo+=ms},getByText:()=>vazio,locator:s=>s.includes('input[')?campo:s==='table:visible'?tabela:s==='th'?{...base(),allTextContents:async()=>['Nome','Nascimento']}:s==='body'?{innerText:async()=>temCadastro()?'JOAO CONCEICAO 02/01/1960':'Nada encontrado'}:s.startsWith('[aria-busy')?{count:async()=>0}:base()}
+  const abrir=vm.runInNewContext(codigo+';abrirFichaPaciente',{URL,Date:{now:()=>tempo},origem,normalizar,normalNome:normalizar,dataBR:s=>s.split('-').reverse().join('/'),pesquisarNomesPacienteP6:pesquisar,aguardarPainel:async()=>tela,conferirUnidadeInformada:async()=>{},preencherEntrada:async(c,n)=>{query=n;tentados.push(n)}})
+  const r=await abrir({},p,'2694778',()=>{},{falhas:new Set()})
+  assert.deepEqual(tentados,['JOÃO CONCEIÇÃO','JOAO CONCEICAO'])
+  assert.equal(abriu,nascimentoCorreto)
+  if(nascimentoCorreto)assert.equal(r.tela,tela)
+  else assert.equal(r.estado,'nascimentoCadastro')
+ }
+})
 test('pesquisa o nome original e a variação completa sem acentos e cedilha',()=>{
  assert.deepEqual(nomes('  JOÃO   CONCEIÇÃO DE SÁ  '),['JOÃO CONCEIÇÃO DE SÁ','JOAO CONCEICAO DE SA'])
  assert.deepEqual(nomes('JOA\u0303O CONCEIC\u0327A\u0303O'),['JOA\u0303O CONCEIC\u0327A\u0303O','JOAO CONCEICAO'])

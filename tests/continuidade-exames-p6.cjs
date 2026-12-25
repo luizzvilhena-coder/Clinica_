@@ -2,6 +2,16 @@ const assert=require('node:assert/strict')
 const {test}=require('node:test')
 const {manterConsultaAtivaP6,consultaPedeRetomadaP6,compararFilaExamesP6}=require('../lib/continuidade-exames-p6.ts')
 const estado=(extra={})=>({identidade:'PACIENTE SINTETICO',unidade:'2694778',estado:'fila',solicitadoEm:1,...extra})
+test('resultado parcial cede a vez a outro leito sem perder o que já foi recebido',async()=>{
+ let c=estado(),n=0,agora=100000
+ await manterConsultaAtivaP6({limite:400000,agora:()=>agora,ler:async()=>c,
+  executar:async()=>{n++;c={...c,estado:'parcial',solicitadoEm:++agora,concluidos:['ordem-lida'],laboratorio:[{id:'coleta-lida'}]};return c.solicitadoEm},
+  aguardar:async ms=>{agora+=ms},preparar:async()=>null})
+ assert.equal(n,1)
+ assert.equal(c.estado,'parcial')
+ assert.deepEqual(c.concluidos,['ordem-lida'])
+ assert.deepEqual(c.laboratorio,[{id:'coleta-lida'}])
+})
 test('retoma duas partes e conclui sem ação do usuário',async()=>{
  let agora=100000,c=estado(),chamadas=0,preparos=0;const pausas=[]
  await manterConsultaAtivaP6({limite:400000,agora:()=>agora,aguardar:async ms=>{pausas.push(ms);agora+=ms},ler:async()=>c,

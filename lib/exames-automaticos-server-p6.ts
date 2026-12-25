@@ -95,6 +95,22 @@ async function liberarConta(reserva:{conta:string;token:string},sessao?:unknown,
   return {...meta,[CHAVE_PORTAIS]:{...privados,contas}}
  })
 }
+async function outroLeitoAguardaContaP6(a:AlvoExamesP6,tipo:TipoPortalP6,consulta:{unidade:string;unidadeConsultada?:UnidadeImagem}){
+ const db=bancoPortaisP6(),campo='dados->examesAutomaticosP6->'+tipo+'->>estado'
+ const [uti,outros]=await Promise.all([
+  db.from('uti_leitos').select('numero,dados').eq(campo,'fila'),
+  db.from('p6_setor_leitos').select('setor,numero,dados').eq(campo,'fila')
+ ])
+ if(uti.error||outros.error)return false
+ const conta=chaveConta(tipo,tipo==='laboratorio'?consulta.unidadeConsultada||a.unidade:a.unidade)
+ return [...(uti.data||[]).map(l=>({...l,setor:'UTI'})),...(outros.data||[])].some(l=>{
+  if(l.setor===a.setor&&l.numero===a.numero||!pacienteValido(l.dados))return false
+  const c=(l.dados as DadosExamesP6).examesAutomaticosP6?.[tipo]
+  if(!c||c.identidade!==identidadePortal(l.dados)||c.tentarEm&&c.tentarEm>Date.now())return false
+  const unidade=tipo==='laboratorio'?c.unidadeConsultada||c.unidade:c.unidade
+  return chaveConta(tipo,unidade)===conta
+ })
+}
 export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGlobal=Date.now()+260000){
  const k=key(a,tipo),emCurso=instancias.get(k);if(emCurso)return emCurso
  const executar=async()=>{
@@ -175,7 +191,7 @@ export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGl
   }
   return progresso.solicitadoEm
  }
- const continuar=()=>manterConsultaAtivaP6({executar,ler:()=>estadoExamesP6(a,tipo),preparar:c=>solicitarExamesP6(a,tipo,true,c.identidade),limite:limiteGlobal})
+ const continuar=()=>manterConsultaAtivaP6({executar,ler:()=>estadoExamesP6(a,tipo),preparar:async c=>await outroLeitoAguardaContaP6(a,tipo,c)?null:solicitarExamesP6(a,tipo,true,c.identidade),limite:limiteGlobal})
  const p=continuar().finally(()=>instancias.delete(k));instancias.set(k,p);return p
 }
 async function verificarConexaoP6(unidade:UnidadeImagem,tipo:TipoPortalP6){

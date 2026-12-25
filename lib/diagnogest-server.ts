@@ -1016,7 +1016,7 @@ async function abrirFichaPaciente(page:Page,p:PacientePortal,cnes:UnidadeImagem,
  await conferirUnidadeInformada(tela,cnes)
  const tabela=tela.locator('table:visible').filter({has:tela.locator('th').filter({hasText:/nasc|^\s*d\.?n\.?$/i})}).last()
  const vazio=tela.getByText('Nada encontrado',{exact:true}).first()
- const linhas=tabela.locator('tr:visible').filter({has:tela.locator('td')})
+ const linhas=tabela.locator('tr:visible').filter({has:tela.locator('td')}).filter({hasNotText:/^\s*(?:Nada encontrado|Nenhum (?:registro|paciente|resultado)(?: encontrado)?)\s*[.!]?\s*$/i})
  const pesquisaNome=await pesquisarNomesPacienteP6(p.nomeCompleto,async nome=>{
   if(new URL(tela.url()).origin!==origem)throw Error('origem')
   await conferirUnidadeInformada(tela,cnes)
