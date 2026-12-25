@@ -1,3 +1,4 @@
+import {manterConsultaAtivaP6,PAUSA_CONTINUACAO_P6} from './continuidade-exames-p6'
 import {createHash,randomUUID} from 'node:crypto'
 import type {BlocoLabGasoP6} from './laboratorio-gasometria-p6'
 import {bancoPortaisP6,mudarMetadadosP6,CHAVE_PORTAIS,guardarSessaoPortalP6,abrirSessaoPortalP6} from './metadados-portais-server-p6'
@@ -59,8 +60,9 @@ export async function estadoExamesP6(a:AlvoExamesP6,tipo:TipoPortalP6){
  const atual=r.dados.examesAutomaticosP6?.[tipo]
  return atual?.identidade===identidadePortal(r.dados)&&atual.unidade===a.unidade?atual:null
 }
-export async function solicitarExamesP6(a:AlvoExamesP6,tipo:TipoPortalP6,forcar=false){
+export async function solicitarExamesP6(a:AlvoExamesP6,tipo:TipoPortalP6,forcar=false,identidadeEsperada?:string){
  const r=await lerLeito(a);if(!r)return null
+ if(identidadeEsperada&&identidadePortal(r.dados)!==identidadeEsperada)return null
  const identidade=identidadePortal(r.dados),anterior=r.dados.examesAutomaticosP6?.[tipo],mesmo=anterior?.identidade===identidade&&anterior.unidade===a.unidade
  if(mesmo&&!forcar&&!contaRestaurada(anterior,tipo,a.unidade)&&(anterior.estado==='consultando'&&anterior.solicitadoEm>Date.now()-270000||anterior.estado==='fila'||anterior.tentarEm&&anterior.tentarEm>Date.now()))return anterior
  const consulta:ConsultaAutomaticaP6={identidade,unidade:a.unidade,estado:pacienteValido(r.dados)?'fila':'identificacao',solicitadoEm:Date.now(),tentativas:mesmo?anterior.tentativas:0,retomar:!!(mesmo&&['parcial','erro'].includes(anterior.estado)),...(mesmo?{laboratorio:anterior.laboratorio,imagens:anterior.imagens,concluidos:anterior.concluidos}:{})}
@@ -101,7 +103,7 @@ export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGl
   const fingerprint=createHash('sha256').update(acesso.usuario+'\0'+acesso.senha).digest('hex')
   const salvo=reserva.estado?abrirSessaoPortalP6(reserva.estado):null
   const estado=salvo?.fingerprint===fingerprint?salvo.browser:undefined
-  const progresso={...consulta,estado:'consultando' as const,solicitadoEm:Date.now(),tentativas:consulta.tentativas+1}
+  const progresso={...consulta,estado:'consultando' as const,solicitadoEm:Date.now(),terminadoEm:undefined,tentarEm:undefined,aviso:'Consultando o portal.',tentativas:consulta.tentativas+1}
   try{
    await gravarConsulta(a,tipo,progresso)
    portal=await abrirPortal(tipo==='laboratorio'?'dgs.shiftcloud.com.br':'laudos.mobilemed.com.br',e=>{etapa=e},estado)
@@ -109,7 +111,7 @@ export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGl
    const fim=Math.min(Date.now()+210000,limiteGlobal-10000)
    let final:ConsultaAutomaticaP6
    if(tipo==='laboratorio'){
-    const ctx:RevisaoPortal={falhas:new Set(),conferidos:consulta.retomar?(consulta.laboratorio||[]).map(b=>({...b,horaColeta:b.horaColeta,rotulos:b.rotulos,pendencias:b.pendencias,gasometrias:b.gasometrias?.map((g,i)=>({...g,id:g.id||b.id+':g:'+i}))})):[],anteriores:new Set(consulta.retomar?consulta.concluidos||[]:[]),concluidos:new Set(),limite:fim,entrada:estado?.entrada}
+    const ctx:RevisaoPortal={falhas:new Set(),conferidos:consulta.retomar?(consulta.laboratorio||[]).map(b=>({...b,horaColeta:b.horaColeta,rotulos:b.rotulos,pendencias:b.pendencias,gasometrias:b.gasometrias?.map((g,i)=>({...g,id:g.id||b.id+':g:'+i}))})):[],anteriores:new Set(consulta.retomar?consulta.concluidos||[]:[]),concluidos:new Set(consulta.retomar?consulta.concluidos||[]:[]),limite:fim,entrada:estado?.entrada}
     let ultimaPublicacao=0
     ctx.publicar=async()=>{
      laboratorioParcial=ultimasDuasDatasLaboratorioP6(ctx.conferidos||[])
@@ -121,14 +123,15 @@ export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGl
     const blocos=ultimasDuasDatasLaboratorioP6([...new Map([...(ctx.conferidos||[]),...(r.blocos||[])].map(b=>[b.id,b])).values()])
     const parcial=!!ctx.falhas.size||('historicoParcial' in r&&!!r.historicoParcial)||('incompletos' in r&&!!r.incompletos)
     const errado=['nome','nascimento','cabecalho','nomeCadastro','nascimentoCadastro','duplicado','unidade'].includes(r.estado)
-    final={...progresso,laboratorio:blocos,estado:errado?'identificacao':parcial?'parcial':blocos.length?'atualizado':r.estado==='sem-exames'?'sem-exames':r.estado==='pendente'?'pendente':'parcial',aviso:errado?'A identificação no portal precisa ser conferida.':parcial?'Parte dos resultados foi recebida. A consulta será retomada.':blocos.length?'Resultados importados.':'Ainda não há resultados liberados confirmados.',concluidos:[...(ctx.concluidos||[])]}
+    final={...progresso,laboratorio:blocos,estado:errado?'identificacao':parcial?'parcial':blocos.length?'atualizado':r.estado==='sem-exames'?'sem-exames':r.estado==='pendente'?'pendente':'parcial',aviso:errado?'A identificação no portal precisa ser conferida.':parcial?'Parte dos resultados foi recebida. Retomando automaticamente os itens restantes.':blocos.length?'Resultados importados.':'Ainda não há resultados liberados confirmados.',concluidos:[...(ctx.concluidos||[])]}
    }else{
-    const itens:Estudo[]=[];imagensParciais=itens
-    const r=await lerMobilemed(portal.page,acesso,inicio.dados,a.unidade,e=>{etapa=e},itens,new Set(),fim,estado?.entrada)
+    const itens:Estudo[]=consulta.retomar?(consulta.imagens||[]).filter(e=>e.estado==='liberado'):[];imagensParciais=itens
+    const concluidos=new Set(consulta.retomar?consulta.concluidos||[]:[])
+    const r=await lerMobilemed(portal.page,acesso,inicio.dados,a.unidade,e=>{etapa=e},itens,concluidos,fim,estado?.entrada)
     const identificacao=!!r.homonimo||!r.validouUnidade&&!r.listaIncompleta
-    final={...progresso,imagens:itens,estado:identificacao?'identificacao':r.parcial?'parcial':itens.length?'atualizado':'sem-exames',aviso:identificacao?'A identificação e o hospital no portal precisam ser conferidos.':r.parcial?'Alguns laudos ainda precisam de leitura. A consulta será retomada.':'Consulta de imagem concluída.'}
+    final={...progresso,imagens:[...new Map(itens.map(e=>[e.id,e])).values()],concluidos:[...new Set([...concluidos,...r.concluidos])],estado:identificacao?'identificacao':r.parcial?'parcial':itens.length?'atualizado':'sem-exames',aviso:identificacao?'A identificação e o hospital no portal precisam ser conferidos.':r.parcial?'Retomando automaticamente os laudos ainda não lidos.':'Consulta de imagem concluída.'}
    }
-   final.terminadoEm=Date.now();final.etapa=etapa;final.tentarEm=Date.now()+(final.estado==='parcial'?60000:INTERVALO_EXAMES_P6)
+   final.terminadoEm=Date.now();final.etapa=etapa;final.tentarEm=Date.now()+(final.estado==='parcial'?PAUSA_CONTINUACAO_P6:INTERVALO_EXAMES_P6)
    await gravarConsulta(a,tipo,final)
    const storage=await portal.page.context().storageState({indexedDB:true}),session:Record<string,Record<string,string>>={}
    for(const frame of portal.page.frames()){
@@ -147,8 +150,10 @@ export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGl
    await portal?.fechar()
    await liberarConta(reserva,sessaoNova,contaTentarEm).catch(()=>{})
   }
+  return progresso.solicitadoEm
  }
- const p=executar().finally(()=>instancias.delete(k));instancias.set(k,p);return p
+ const continuar=()=>manterConsultaAtivaP6({executar,ler:()=>estadoExamesP6(a,tipo),preparar:c=>solicitarExamesP6(a,tipo,true,c.identidade),limite:limiteGlobal})
+ const p=continuar().finally(()=>instancias.delete(k));instancias.set(k,p);return p
 }
 async function verificarConexaoP6(unidade:UnidadeImagem,tipo:TipoPortalP6){
  const a={setor:'UTI',numero:0,unidade},acesso=credencial(tipo,unidade);if(!acesso){console.warn(JSON.stringify({evento:'p6-conexao-exames',portal:tipo,unidade,estado:'sem-configuracao'}));return}

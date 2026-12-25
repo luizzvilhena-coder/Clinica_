@@ -1,10 +1,11 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
+import {consultaPedeRetomadaP6} from '@/lib/continuidade-exames-p6'
 import {identidadePortal,pacienteValido,unidadePlantao} from '@/lib/portal-imagem'
 import type {ConsultaAutomaticaP6,TipoPortalP6} from '@/lib/exames-automaticos-p6'
 import {rotaSetor} from '@/lib/setores-p6'
 import type {SectionProps} from './types'
-const rotulos:Record<ConsultaAutomaticaP6['estado'],string>={fila:'Aguardando consulta',consultando:'Consultando o portal',atualizado:'Resultados atualizados',parcial:'Consulta em andamento',identificacao:'Conferir identificação',erro:'Nova tentativa programada',pendente:'Aguardando liberação no laboratório','sem-exames':'Sem resultados disponíveis'}
+const rotulos:Record<ConsultaAutomaticaP6['estado'],string>={fila:'Aguardando consulta',consultando:'Consultando o portal',atualizado:'Resultados atualizados',parcial:'Retomando consulta automaticamente',identificacao:'Conferir identificação',erro:'Nova tentativa programada',pendente:'Aguardando liberação no laboratório','sem-exames':'Sem resultados disponíveis'}
 export function ExamesAutomaticosP6({s,numero,setor='UTI',hospital,tipo}:Pick<SectionProps,'s'|'numero'|'setor'|'hospital'>&{tipo:TipoPortalP6}){
  const [consulta,setConsulta]=useState<ConsultaAutomaticaP6|null>(null),[aviso,setAviso]=useState(''),[solicitando,setSolicitando]=useState(false)
  const identidade=identidadePortal(s),unidade=unidadePlantao(hospital||''),vivo=useRef(''),requisicao=useRef<((forcar:boolean)=>Promise<void>)|null>(null)
@@ -12,7 +13,7 @@ export function ExamesAutomaticosP6({s,numero,setor='UTI',hospital,tipo}:Pick<Se
  useEffect(()=>{
   setConsulta(null);setAviso('')
   if(!numero||!unidade||!pacienteValido(s)){setConsulta(null);return}
-  vivo.current=chave;let ativo=true,timer:ReturnType<typeof setTimeout>|undefined
+  vivo.current=chave;let ativo=true,emCurso=false,ultimaRetomada=0,timer:ReturnType<typeof setTimeout>|undefined
   let atual:ConsultaAutomaticaP6|null=null
   const aceitar=(r:any)=>{
    if(!ativo||vivo.current!==chave)return
@@ -22,15 +23,16 @@ export function ExamesAutomaticosP6({s,numero,setor='UTI',hospital,tipo}:Pick<Se
   const base=rotaSetor('/api/exames-automaticos',setor),params=new URLSearchParams({numero:String(numero),unidade,tipo})
   const ler=async()=>{
    try{const r=await fetch(base+(base.includes('?')?'&':'?')+params,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(12000)});if(r.ok)aceitar(await r.json())}catch{}
-   if(ativo)timer=setTimeout(ler,atual&&['fila','consultando','parcial'].includes(atual.estado)?5000:60000)
+   if(ativo&&(!atual||consultaPedeRetomadaP6(atual))&&Date.now()-ultimaRetomada>=10000){ultimaRetomada=Date.now();void pedir()}
+   if(ativo)timer=setTimeout(ler,atual&&['fila','consultando','parcial','erro'].includes(atual.estado)?5000:60000)
   }
   const pedir=async(forcar=false)=>{
-   if(!ativo)return;setSolicitando(true)
+   if(!ativo||emCurso)return;emCurso=true;setSolicitando(true)
    try{
     const r=await fetch(base,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({numero,unidade,tipo,forcar}),signal:AbortSignal.timeout(12000)})
     if(r.ok)aceitar(await r.json());else if(ativo)setAviso('A consulta será retomada automaticamente.')
    }catch{if(ativo)setAviso('A consulta será retomada automaticamente.')}
-   finally{if(ativo)setSolicitando(false)}
+   finally{emCurso=false;if(ativo)setSolicitando(false)}
   }
   requisicao.current=pedir
   void pedir()
@@ -39,7 +41,8 @@ export function ExamesAutomaticosP6({s,numero,setor='UTI',hospital,tipo}:Pick<Se
  },[chave])
  if(!numero||!unidade)return null
  const valido=pacienteValido(s),ocupado=solicitando||consulta?.estado==='consultando'
- const horario=consulta?.terminadoEm?new Date(consulta.terminadoEm).toLocaleTimeString('pt-BR',{timeZone:'America/Belem',hour:'2-digit',minute:'2-digit'}):''
+ const instante=consulta?.estado==='consultando'?consulta.solicitadoEm:consulta?.terminadoEm
+ const horario=instante?new Date(instante).toLocaleTimeString('pt-BR',{timeZone:'America/Belem',hour:'2-digit',minute:'2-digit'}):''
  return <section className="space-y-2 rounded-md border border-primary/30 bg-primary/5 p-2 text-xs" aria-label={tipo==='laboratorio'?'Consulta automática do laboratório':'Consulta automática de imagem'}>
   <div className="flex flex-wrap items-center justify-between gap-2">
    <strong>{tipo==='laboratorio'?'Laboratório DGS · duas últimas datas':'Imagem · MobileMed'}</strong>
