@@ -33,7 +33,9 @@ export async function diagnosticoNavegacaoDgsP6(page:Page){
     id:t.id,linhas:t.querySelectorAll('tr,[role=row]').length,cabecalhos:Array.from(t.querySelectorAll('th,[role=columnheader]'),el=>limpar(el.textContent||'')).filter(s=>s.length<45&&/^(?:data|hora|exame|procedimento|material|amostra|status|situa[cç][aã]o|resultado|coleta|libera[cç][aã]o|pedido|ordem|o\.?s\.?|nascimento|nome|paciente|sexo|selecionar)\b/i.test(s))
    })).slice(0,12)
    const seletores=Array.from(document.querySelectorAll<HTMLSelectElement>('select')).filter(visivel).map(el=>({id:el.id,opcoes:Array.from(el.options).map(o=>({data:o.text.match(/\d\d[./-]\d\d[./-]\d{4}/)?.[0]||'',selecionada:o.selected,desabilitada:o.disabled}))}))
-   return {pagina:location.pathname,botoes,tabelas,seletores,laudos:document.querySelectorAll('.scrollHzProcedimento').length,linhasLaudo:document.querySelectorAll('.scrollHzProcedimento .estiloLinha').length,ordensMarcadas:document.querySelectorAll('[data-eclinic-os]').length,checkboxes:Array.from(document.querySelectorAll<HTMLInputElement>('input[type=checkbox]')).filter(visivel).map(el=>({id:el.id,marcado:el.checked,desabilitado:el.disabled}))}
+   const forma=(texto:string)=>limpar(texto).replace(/[a-zÀ-ÿ]/gi,'a').replace(/\d/g,'0').slice(0,110)
+   const ordens=Array.from(document.querySelectorAll<HTMLElement>('a[id^="campo_"]')).filter(visivel).slice(0,10).map(el=>({selecionada:el.matches('.osMarcada'),forma:forma(el.innerText),pai:forma((el.parentElement?.innerText||'').slice(0,400)),datas:(el.parentElement?.innerText||el.innerText).match(/\d\d[./-]\d\d[./-](?:\d{4}|\d{2})(?!\d)/g)?.slice(0,3)}))
+   return {pagina:location.pathname,laudos:document.querySelectorAll('.scrollHzProcedimento').length,linhasLaudo:document.querySelectorAll('.scrollHzProcedimento .estiloLinha').length,ordensMarcadas:document.querySelectorAll('[data-eclinic-os]').length,ordens,tabelas,seletores,botoes:botoes.slice(0,14),checkboxes:Array.from(document.querySelectorAll<HTMLInputElement>('input[type=checkbox]')).filter(visivel).map(el=>({id:el.id,marcado:el.checked,desabilitado:el.disabled}))}
   }))}catch{}
  }
  return quadros
@@ -327,12 +329,40 @@ async function ordensShift(tela:Frame,culturas=false,apenasAtiva=false){
  if(!tela.url().startsWith(origem+'/'))throw Error('origem')
  const dados=await tela.evaluate(({culturas,apenasAtiva})=>{
   const corpo=document.body.innerText
+  const numero=/(?:\bO\.?\s*S\.?\s*[:#-]?\s*(\d+(?:[./-]\d+){0,4})\b|\b(\d{1,8}-\d{3,10}-\d{1,9})\b)/i
+  // O e-Lis também mostra as OS em links campo_*, com a atual em osMarcada,
+  // sem os títulos usados pelo outro layout. A data pode ficar no pai do link.
+  const linksOS=Array.from(document.querySelectorAll<HTMLElement>('a[id^="campo_"]')).filter(el=>el.getClientRects().length&&!el.closest('.scrollHzProcedimento,[hidden]'))
+  const marcados=linksOS.filter(el=>el.matches('.osMarcada'))
+  if(marcados.length===1){
+   const cartoes=new Map<string,{el:HTMLElement;data:string}>()
+   let ativa=''
+   for(const el of linksOS){
+    if(!el.getClientRects().length||el.closest('.scrollHzProcedimento,[hidden]'))continue
+    let alvo:HTMLElement|null=el
+    for(let nivel=0;alvo&&nivel<3;nivel++,alvo=alvo.parentElement){
+     if(alvo===document.body||(alvo.textContent?.length||0)>500)break
+     const texto=(alvo.innerText||alvo.textContent||'').replace(/\s+/g,' ').trim()
+     const m=texto.match(numero)
+     if(!m)continue
+     const codigo=m[1]||m[2],resto=texto.slice(0,m.index)+' '+texto.slice((m.index||0)+m[0].length)
+     if(numero.test(resto))continue
+     if(el===marcados[0])ativa=codigo
+     const data=resto.match(/\b\d\d[./-]\d\d[./-](?:\d{4}|\d{2})(?!\d)(?:\s*(?:às|[-–])?\s*\d\d:\d\d)?/i)?.[0]
+     if(data){cartoes.set(codigo,{el,data});break}
+    }
+   }
+   if(ativa&&cartoes.size){
+    for(const antigo of document.querySelectorAll('[data-eclinic-os]'))antigo.removeAttribute('data-eclinic-os')
+    for(const [codigo,{el}] of cartoes)el.setAttribute('data-eclinic-os',codigo)
+    return {ativa,itens:apenasAtiva?[]:[...cartoes].map(([codigo,{data}])=>({codigo,data}))}
+   }
+  }
   const titulo=/informa[cç][oõ]es\s+da\s+ordem\s+de\s+servi[cç]o/i
   const indice=corpo.search(titulo)
   const itens:{codigo:string;data:string}[]=[]
   const lista=/ordens\s+de\s+servi[cç]o/i.test(indice<0?corpo:corpo.slice(0,indice))
   if(!culturas&&(indice<0||!lista))return {ativa:'',itens}
-  const numero=/(?:\bO\.?\s*S\.?\s*[:#-]?\s*(\d+(?:[./-]\d+){0,4})\b|\b(\d{1,8}-\d{3,10}-\d{1,9})\b)/i
   const selecionada=indice>=0?corpo.slice(indice,indice+(culturas?550:230)).match(numero):null
   const ativa=selecionada?.[1]||selecionada?.[2]||''
   if(apenasAtiva)return {ativa,itens}

@@ -1,0 +1,41 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm')
+const {test}=require('node:test'),{stripTypeScriptTypes}=require('node:module')
+const source=fs.readFileSync(path.join(__dirname,'../lib/diagnogest-server.ts'),'utf8'),inicio=source.indexOf('async function ordensShift('),fim=source.indexOf('\ntype PainelShift',inicio)
+assert.ok(inicio>0&&fim>inicio)
+const codigo=stripTypeScriptTypes(source.slice(inicio,fim))
+const origem='https://dgs.shiftcloud.com.br'
+const ordemPedido=t=>{const m=t.match(/(\d\d)[/.-](\d\d)[/.-](\d{4}|\d{2})(?:\s*(?:às|[-–])?\s*(\d\d:\d\d))?/);return m?(m[3].length===2?'20':'')+m[3]+'-'+m[2]+'-'+m[1]+' '+(m[4]||''):''}
+const ordensShift=vm.runInNewContext(codigo+';ordensShift',{origem,ordemPedido})
+class Elemento{
+ constructor(texto,selecionada=false,visivel=true){this.innerText=this.textContent=texto;this.selecionada=selecionada;this.visivel=visivel;this.attrs={};this.childNodes=[];this.parentElement=null}
+ matches(s){return s==='.osMarcada'&&this.selecionada}
+ getClientRects(){return this.visivel?[{}]:[]}
+ closest(){return null}
+ setAttribute(k,v){this.attrs[k]=v}
+ removeAttribute(k){delete this.attrs[k]}
+}
+function tela(links){
+ const document={body:new Elemento('Resultados do paciente — sem títulos de ordens de serviço'),querySelectorAll:s=>s==='a[id^="campo_"]'?links:s==='[data-eclinic-os]'?links.filter(l=>l.attrs['data-eclinic-os']):[]}
+ return {url:()=>origem+'/shift/lis/diagnogest/elis/s01.iu.interface.web.consulta.Resultado.cls',evaluate:async(fn,input)=>vm.runInNewContext('('+fn.toString()+')(input)',{document,input,HTMLElement:Elemento})}
+}
+test('lê links de OS sem o título antigo, incluindo a data em dois dígitos',async()=>{
+ const atual=new Elemento('O.S. 111-00000-002\n24/12/26 21:50',true),anterior=new Elemento('111-00000-001')
+ anterior.parentElement=new Elemento('111-00000-001\n23/12/2026 - 19:48')
+ const r=await ordensShift(tela([anterior,atual]))
+ assert.equal(r.ativa,'111-00000-002')
+ assert.deepEqual(Array.from(r.itens,x=>[x.codigo,x.ordem]),[['111-00000-002','2026-12-24 21:50'],['111-00000-001','2026-12-23 19:48']])
+ assert.equal(anterior.attrs['data-eclinic-os'],'111-00000-001')
+})
+test('consulta da OS ativa usa osMarcada e ignora links ocultos',async()=>{
+ const atual=new Elemento('111-00000-002\n24/12/2026',true),oculta=new Elemento('111-00000-001\n23/12/2026',true,false)
+ const r=await ordensShift(tela([oculta,atual]),false,true)
+ assert.equal(r.ativa,'111-00000-002');assert.equal(r.itens.length,0)
+})
+test('duas ordens marcadas não são interpretadas como uma seleção única',async()=>{
+ const r=await ordensShift(tela([new Elemento('111-00000-002\n24/12/2026',true),new Elemento('111-00000-001\n23/12/2026',true)]))
+ assert.equal(r.ativa,'');assert.equal(r.itens.length,0)
+})
+test('não interpreta uma tela de outra origem',async()=>{
+ const f=tela([]);f.url=()=> 'https://exemplo.invalid/'
+ await assert.rejects(()=>ordensShift(f),/origem/)
+})
