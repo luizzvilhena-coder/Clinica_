@@ -1,5 +1,6 @@
 import {manterConsultaAtivaP6,PAUSA_CONTINUACAO_P6,compararFilaExamesP6} from './continuidade-exames-p6'
 import {estadoFinalLaboratorioP6} from './situacao-historico-laboratorio-p6'
+import {resultadosDisponiveisLaboratorioP6} from './datas-disponiveis-laboratorio-p6'
 import {VERSAO_LEITOR_LAB_P6,proximaUnidadeLaboratorioP6,rotuloUnidadeLaboratorioP6} from './unidade-consulta-laboratorio-p6'
 import {createHash,randomUUID} from 'node:crypto'
 import type {BlocoLabGasoP6} from './laboratorio-gasometria-p6'
@@ -7,7 +8,7 @@ import {bancoPortaisP6,mudarMetadadosP6,CHAVE_PORTAIS,guardarSessaoPortalP6,abri
 import {abrirPortal,lerMobilemed,entrarMobilemedP6,falhaPortal} from './mobilemed-server'
 import {lerDiagnogest,entrarDiagnogestP6,diagnosticoNavegacaoDgsP6,type RevisaoPortal} from './diagnogest-server'
 import {identidadePortal,pacienteValido,unidadePlantao,type UnidadeImagem,type Estudo} from './portal-imagem'
-import {importarExamesAutomaticosP6,ultimasDuasDatasLaboratorioP6,INTERVALO_EXAMES_P6,type TipoPortalP6,type DadosExamesP6,type ConsultaAutomaticaP6} from './exames-automaticos-p6'
+import {importarExamesAutomaticosP6,INTERVALO_EXAMES_P6,type TipoPortalP6,type DadosExamesP6,type ConsultaAutomaticaP6} from './exames-automaticos-p6'
 
 export type AlvoExamesP6={setor:string;numero:number;unidade:UnidadeImagem}
 const instancias=new Map<string,Promise<void>>()
@@ -120,13 +121,13 @@ export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGl
     const ctx:RevisaoPortal={falhas:new Set(),conferidos:consulta.retomar?(consulta.laboratorio||[]).map(b=>({...b,horaColeta:b.horaColeta,rotulos:b.rotulos,pendencias:b.pendencias,gasometrias:b.gasometrias?.map((g,i)=>({...g,id:g.id||b.id+':g:'+i}))})):[],anteriores:new Set(consulta.retomar?consulta.concluidos||[]:[]),concluidos:new Set(consulta.retomar?consulta.concluidos||[]:[]),limite:fim,entrada:estado?.entrada}
     let ultimaPublicacao=0
     ctx.publicar=async()=>{
-     laboratorioParcial=ultimasDuasDatasLaboratorioP6(ctx.conferidos||[])
+     laboratorioParcial=resultadosDisponiveisLaboratorioP6(ctx.conferidos||[])
      if(!laboratorioParcial.length||Date.now()-ultimaPublicacao<4000)return
      ultimaPublicacao=Date.now()
      await gravarConsulta(a,tipo,{...progresso,laboratorio:laboratorioParcial,concluidos:[...(ctx.concluidos||[])]}).catch(()=>{})
     }
     const r=await lerDiagnogest(portal.page,acesso,inicio.dados,unidadeConta,e=>{etapa=e},ctx)
-    const blocos=ultimasDuasDatasLaboratorioP6([...new Map([...(ctx.conferidos||[]),...(r.blocos||[])].map(b=>[b.id,b])).values()])
+    const blocos=resultadosDisponiveisLaboratorioP6([...new Map([...(ctx.conferidos||[]),...(r.blocos||[])].map(b=>[b.id,b])).values()])
     const parcial=!!ctx.falhas.size||('historicoParcial' in r&&!!r.historicoParcial)||('incompletos' in r&&!!r.incompletos)
     const errado=['nome','nascimento','cabecalho','nomeCadastro','nascimentoCadastro','duplicado','unidade'].includes(r.estado)
     if(r.estado==='cadastro-ausente'){
@@ -135,7 +136,7 @@ export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGl
     }else{
      const pendentes='pendentes' in r?Number(r.pendentes)||0:0
      const avisoParcial=blocos.length?'Parte dos resultados foi recebida. Retomando automaticamente os itens restantes.':'O DGS ainda não entregou resultados nesta tentativa. A consulta será repetida automaticamente.'
-     final={...progresso,laboratorio:blocos,estado:estadoFinalLaboratorioP6({identificacao:errado,parcial,resultados:blocos.length,pendentes,estado:r.estado}),aviso:errado?'A identificação no portal precisa ser conferida.':parcial?avisoParcial:blocos.length?'Resultados importados de '+rotuloUnidadeLaboratorioP6(unidadeConta)+'.'+(pendentes?' Ainda há exames aguardando liberação no DGS.':''):'foraPeriodo' in r&&r.foraPeriodo?'Nenhum pedido de hoje ou ontem foi encontrado nesta lista do DGS. Os exames já salvos foram mantidos.':pendentes?'Os exames consultados ainda aguardam liberação no DGS.':'Nenhum resultado liberado de hoje ou ontem foi encontrado. Os exames já salvos foram mantidos.',concluidos:[...(ctx.concluidos||[])]}
+     final={...progresso,laboratorio:blocos,estado:estadoFinalLaboratorioP6({identificacao:errado,parcial,resultados:blocos.length,pendentes,estado:r.estado}),aviso:errado?'A identificação no portal precisa ser conferida.':parcial?avisoParcial:blocos.length?'Resultados importados de '+rotuloUnidadeLaboratorioP6(unidadeConta)+'. Última coleta: '+blocos[0].date.split('-').reverse().join('/')+'.'+(pendentes?' Ainda há exames aguardando liberação no DGS.':''):'foraPeriodo' in r&&r.foraPeriodo?'Nenhum resultado liberado foi encontrado nesta lista do DGS. Consulte a data do último resultado salvo abaixo.':pendentes?'Os exames consultados ainda aguardam liberação no DGS.':'Nenhum novo resultado liberado foi encontrado. Consulte a data do último resultado salvo abaixo.',concluidos:[...(ctx.concluidos||[])]}
      if(parcial&&!blocos.length&&!ctx.concluidos?.size)final.tentarEm=Date.now()+60000
     }
     console.info(JSON.stringify({evento:'p6-historico-laboratorio',numero:a.numero,setor:a.setor,unidade:unidadeConta,falhas:[...ctx.falhas],estado:r.estado,resultados:blocos.length}))

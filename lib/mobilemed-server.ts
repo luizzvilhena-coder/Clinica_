@@ -1,4 +1,5 @@
 import {descreverImagem} from './modalidade-imagem'
+import {nomesPesquisaPacienteP6} from './pesquisa-paciente-portal-p6'
 import {createHash} from 'node:crypto'
 import binario from '@sparticuz/chromium'
 import {chromium} from 'playwright-core'
@@ -257,10 +258,17 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
  if(await tela.locator('label[for="30d"]').isVisible())await tela.locator('label[for="30d"]').click()
  else if(await periodo.isVisible())await periodo.check()
  const dias=await periodo.isChecked().catch(()=>false)?30:await tela.locator('input[id="7d"]').isChecked().catch(()=>false)?7:0
- await preencherEntrada(campo,p.nomeCompleto.trim(),'nome')
+ const nomesPesquisa=nomesPesquisaPacienteP6(p.nomeCompleto)
+ let nomeTentado=0,pesquisadoEm=0
  const buscar=tela.locator('button:visible:has(i.fa-search)')
- if(await buscar.count()===1)await buscar.click()
- else await campo.press('Enter')
+ const pesquisar=async()=>{
+  if(new URL(tela.url()).origin!==origem)throw Error('origem')
+  await preencherEntrada(campo,nomesPesquisa[nomeTentado],'nome')
+  if(await buscar.count()===1)await buscar.click()
+  else await campo.press('Enter')
+  pesquisadoEm=Date.now()
+ }
+ await pesquisar()
  etapa('lista')
  const linhas=tela.locator('table tbody tr:visible:has(td.td-acoes)')
  const vazia=tela.getByText(/listagem vazia|nenhum (?:exame|registro|resultado)|n[aã]o (?:foram )?encontrad[oa]s? (?:exames|registros)/i).first()
@@ -404,7 +412,10 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
    }
    break
   }
-  if(!dados.length&&await vazia.isVisible()&&Date.now()>limite-7400){listaConfirmada=true;break}
+  if(!dados.length&&await vazia.isVisible()&&Date.now()-pesquisadoEm>=2100){
+   if(nomeTentado+1<nomesPesquisa.length){nomeTentado++;await pesquisar();continue}
+   listaConfirmada=true;break
+  }
   await tela.waitForTimeout(300)
  }while(Date.now()<limite)
  if(!listaConfirmada)parcial=true
@@ -414,3 +425,4 @@ export async function lerMobilemed(page:Page,acesso:AcessoPortal,p:PacientePorta
 
 // Uma nova busca da mesma aba pode interromper a anterior mesmo quando o
 // proxy não retransmite o cancelamento. Uma aba diferente aguarda sua vez.
+

@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState} from 'react'
 import {consultaPedeRetomadaP6} from '@/lib/continuidade-exames-p6'
 import {rotuloUnidadeLaboratorioP6} from '@/lib/unidade-consulta-laboratorio-p6'
+import {ultimaDataResultadoLaboratorioP6} from '@/lib/datas-disponiveis-laboratorio-p6'
 import {identidadePortal,pacienteValido,unidadePlantao} from '@/lib/portal-imagem'
 import type {ConsultaAutomaticaP6,TipoPortalP6} from '@/lib/exames-automaticos-p6'
 import {rotaSetor} from '@/lib/setores-p6'
@@ -42,14 +43,17 @@ export function ExamesAutomaticosP6({s,numero,setor='UTI',hospital,tipo}:Pick<Se
  },[chave])
  if(!numero||!unidade)return null
  const valido=pacienteValido(s),ocupado=solicitando||consulta?.estado==='consultando'
+ const ultimaColeta=tipo==='laboratorio'?ultimaDataResultadoLaboratorioP6((s.labHistory||[]).filter(b=>Object.values(b.values||{}).some(v=>String(v??'').trim()))):''
+ const rotulo=consulta?.estado==='sem-exames'&&ultimaColeta?'Sem novos resultados':consulta?rotulos[consulta.estado]:''
  const instante=consulta?.estado==='consultando'?consulta.solicitadoEm:consulta?.terminadoEm
  const horario=instante?new Date(instante).toLocaleTimeString('pt-BR',{timeZone:'America/Belem',hour:'2-digit',minute:'2-digit'}):''
  return <section className="space-y-2 rounded-md border border-primary/30 bg-primary/5 p-2 text-xs" aria-label={tipo==='laboratorio'?'Consulta automática do laboratório':'Consulta automática de imagem'}>
   <div className="flex flex-wrap items-center justify-between gap-2">
-   <strong>{tipo==='laboratorio'?'Laboratório DGS · duas últimas datas':'Imagem · MobileMed'}</strong>
+   <strong>{tipo==='laboratorio'?'Laboratório DGS · resultados por coleta':'Imagem · MobileMed'}</strong>
    <button type="button" data-p6-acao="secundaria" disabled={!valido||ocupado} onClick={()=>void requisicao.current?.(true)}>Atualizar</button>
   </div>
-  <p role="status">{!valido?'Informe nome completo e data de nascimento para conferir os resultados.':aviso||consulta?aviso||(consulta?rotulos[consulta.estado]:''): 'Preparando consulta automática.'}{horario?' · '+horario:''}</p>
+  <p role="status">{!valido?'Informe nome completo e data de nascimento para conferir os resultados.':aviso||consulta?aviso||rotulo: 'Preparando consulta automática.'}{horario?' · '+horario:''}</p>
+  {ultimaColeta&&<p>Último resultado salvo · coleta de {ultimaColeta.split('-').reverse().join('/')}</p>}
   {consulta?.aviso&&<p>{consulta.aviso}</p>}
   {tipo==='laboratorio'&&consulta?.unidadeConsultada&&<p>Unidade consultada: {rotuloUnidadeLaboratorioP6(consulta.unidadeConsultada)}</p>}
   {tipo==='laboratorio'&&!!consulta?.laboratorio?.length&&<details><summary className="cursor-pointer font-semibold">Conferir resultados recebidos</summary><div className="mt-2 space-y-2">{consulta.laboratorio.map(b=><div key={b.id} className="rounded border bg-card p-2"><b>{b.date.split('-').reverse().join('/')}{b.horaColeta?' · '+b.horaColeta:''}</b><p className="whitespace-pre-wrap">{b.text}</p>{!!b.pendencias?.length&&<p className="text-destructive">Conferir · {b.pendencias.join(' · ')}</p>}</div>)}</div></details>}

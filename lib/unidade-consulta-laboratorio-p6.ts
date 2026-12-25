@@ -1,6 +1,6 @@
 import type {UnidadeImagem} from './portal-imagem'
 
-export const VERSAO_LEITOR_LAB_P6=3
+export const VERSAO_LEITOR_LAB_P6=4
 export function rotuloUnidadeLaboratorioP6(unidade:UnidadeImagem){return unidade==='2694778'?'PSM Guamá':'HPSM Mário Pinotti'}
 /** Outra conta só pode ser tentada quando a busca confirmou cadastro ausente.
  * Divergência de nome, nascimento ou hospital nunca autoriza importar o laudo. */

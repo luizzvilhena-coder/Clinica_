@@ -1,6 +1,7 @@
 import {identidadePortal,textoParaAdicionar,type Estudo,type UnidadeImagem} from './portal-imagem'
 import {salvarLabGasoP6,labGasoSalvoP6,type BlocoLabGasoP6} from './laboratorio-gasometria-p6'
 import type {LeitoState} from './uti'
+import {resultadosDisponiveisLaboratorioP6} from './datas-disponiveis-laboratorio-p6'
 
 export type TipoPortalP6='laboratorio'|'imagem'
 export type ConsultaAutomaticaP6={
@@ -21,7 +22,7 @@ export function importarExamesAutomaticosP6(atual:DadosExamesP6,tipo:TipoPortalP
  if(identidadePortal(atual)!==consulta.identidade)return atual
  let resultado=atual
  if(tipo==='laboratorio'){
-  const novos=ultimasDuasDatasLaboratorioP6(consulta.laboratorio||[]).filter(b=>!b.pendencias?.some(p=>!p.endsWith(' (contagem absoluta)'))&&!labGasoSalvoP6(atual,b))
+  const novos=resultadosDisponiveisLaboratorioP6(consulta.laboratorio||[]).filter(b=>!b.pendencias?.some(p=>!p.endsWith(' (contagem absoluta)'))&&!labGasoSalvoP6(atual,b))
   if(novos.length)resultado=salvarLabGasoP6(atual,novos) as DadosExamesP6
  }else{
   const imagens=[...(atual.examesImagem||[])]

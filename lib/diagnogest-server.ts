@@ -1,4 +1,5 @@
-import {ultimasDuasDatasLaboratorioP6} from './exames-automaticos-p6'
+import {resultadosDisponiveisLaboratorioP6,consultarDataLaboratorioP6} from './datas-disponiveis-laboratorio-p6'
+import {pesquisarNomesPacienteP6} from './pesquisa-paciente-portal-p6'
 import {historicoLaboratorioForaPeriodoP6,gradeProcedimentosLaboratorioP6,cabecalhoProcedimentosLaboratorioP6} from './situacao-historico-laboratorio-p6'
 import {paginasCulturasDgs,gruposPdfCulturas} from './culturas-pdf-dgs'
 import {procedimentoCultura,culturasFaltantes,type BuscaCulturas} from './culturas-diagnogest'
@@ -12,7 +13,6 @@ import {textoResumoLabGasoP6,temResultadosLabGasoP6} from './laboratorio-gasomet
 export const urlDiagnogest='https://dgs.shiftcloud.com.br/shift/lis/diagnogest/elis/s01.iu.web.Login.cls'
 const origem=new URL(urlDiagnogest).origin
 const dataBR=(s:string)=>s.split('-').reverse().join('/')
-const inicioJanelaLaboratorio=(hoje:string)=>new Date(Date.parse(hoje+'T12:00:00Z')-86400000).toISOString().slice(0,10)
 const normalNome=(n:string)=>normalizar(n).replace(/[\u200B-\u200D\uFEFF]/g,'').replace(/['’.-]/g,' ').replace(/\s+/g,' ').trim()
 type Andamento={id:string;date:string;horaColeta:string;pedido:boolean;situacaoPortal:'pendente'|'incompleto';exame:string}
 const naoPronto=/\b(?:n[aã]o pront[oa]s?|ainda n[aã]o (?:dispon[ií]vel|liberad[oa])|n[aã]o liberad[oa]|pendentes?|aguardando|em (?:processamento|andamento|an[aá]lise|incuba[cç][aã]o)|a liberar|a coletar|n[aã]o coletad[ao])\b/i
@@ -165,7 +165,7 @@ type ColetaPortal=ReturnType<typeof resumirDiagnogest>[number]&{leitura?:string}
 const horario=(b:ColetaPortal)=>b.date+' '+(b.horaColeta||'')
 function recentes(blocos:ColetaPortal[]){
  const unicos=[...new Map(blocos.map(b=>[b.id,b])).values()].sort((a,b)=>horario(b).localeCompare(horario(a)))
- return ultimasDuasDatasLaboratorioP6(unicos)
+ return resultadosDisponiveisLaboratorioP6(unicos)
 }
 
 // Na ficha do paciente, "Último resultado" pode mostrar só um pedido.
@@ -464,7 +464,7 @@ async function lerOrdensShift(tela:Frame,p:PacientePortal,hoje:string,etapa:Etap
     const dia=os.ordem.slice(0,10)
     if(dia>hoje)continue
     if(p.admissaoHospital&&dia<p.admissaoHospital)continue
-    if(!busca&&dia<inicioJanelaLaboratorio(hoje))continue
+    if(!busca&&!consultarDataLaboratorioP6(dia,hoje,[...(ctx.conferidos||[]),...blocos]))continue
     yield os
    }
    if(tela.isDetached()||await proxima.count()!==1||!await proxima.isEnabled()||
@@ -700,7 +700,7 @@ async function lerPedidosDaFicha(tela:Frame,p:PacientePortal,hoje:string,etapa:E
   const linhas=await pedidosDaFicha(tela,p,hoje)
   for(const item of linhas){
    const momento=item.momentoColeta||item.momentoPedido
-   if(!momento||momento.slice(0,10)<inicioJanelaLaboratorio(hoje))continue
+   if(!momento||momento.slice(0,10)>hoje||p.admissaoHospital&&momento.slice(0,10)<p.admissaoHospital)continue
    if(ctx.anteriores?.has(chavePedido(item.id))){
     visitados.add(item.id)
     diasRetomados.add(momento.slice(0,10))
@@ -738,7 +738,7 @@ async function lerPedidosDaFicha(tela:Frame,p:PacientePortal,hoje:string,etapa:E
     errosLista++
     if(await restaurar())continue
    }
-   const elegiveis=lista.filter(x=>!ignorar.has(x.id)&&(busca?!x.pendencia&&busca.filtrados.has(x.id):pedidosIniciais.has(x.id)))
+   const elegiveis=lista.filter(x=>!ignorar.has(x.id)&&(busca?!x.pendencia&&busca.filtrados.has(x.id):pedidosIniciais.has(x.id)&&consultarDataLaboratorioP6((x.momentoColeta||x.momentoPedido).slice(0,10),hoje,[...(ctx.conferidos||[]),...blocos])))
    const faltam=elegiveis.filter(x=>!visitados.has(x.id))
    const pedido=faltam[0]||elegiveis.find(x=>falharam.has(x.id)&&!tentados.has(x.id))
    if(!pedido){
@@ -942,7 +942,7 @@ async function lerHistorico(tela:Frame,p:PacientePortal,hoje:string,etapa:EtapaP
    const seletores=tela.locator('select:visible').filter({has:tela.locator('option').filter({hasText:/\d\d[./-]\d\d[./-]\d{2}/})})
    const opcoes=await seletores.count()===1?await seletores.evaluate((el:HTMLSelectElement)=>Array.from(el.options).map(o=>({i:o.index,t:o.text,atual:o.selected,desativada:o.disabled}))):[]
    for(const o of opcoes)if(o.atual)usados.add(o.i+'|'+o.t)
-   const proxima=opcoes.map(o=>({...o,ordem:ordemPedido(o.t)})).filter(o=>!o.desativada&&!usados.has(o.i+'|'+o.t)&&o.ordem&&o.ordem.slice(0,10)>=inicioJanelaLaboratorio(hoje)&&o.ordem.slice(0,10)<=hoje&&o.ordem.slice(0,10)!==p.dataNascimento).sort((a,b)=>b.ordem.localeCompare(a.ordem))[0]
+   const proxima=opcoes.map(o=>({...o,ordem:ordemPedido(o.t)})).filter(o=>!o.desativada&&!usados.has(o.i+'|'+o.t)&&o.ordem&&consultarDataLaboratorioP6(o.ordem.slice(0,10),hoje,[...(ctx.conferidos||[]),...resultados])&&(!p.admissaoHospital||o.ordem.slice(0,10)>=p.admissaoHospital)&&o.ordem.slice(0,10)!==p.dataNascimento).sort((a,b)=>b.ordem.localeCompare(a.ordem))[0]
    const dias=[...new Set([...resultados.map(b=>b.date),...Array.from(ctx.andamentos?.values()||[]).filter(a=>a.situacaoPortal==='pendente').map(a=>a.date)])].sort().reverse()
    if(opcoes.length>1&&!proxima)break
    if(proxima){
@@ -1013,18 +1013,27 @@ async function abrirFichaPaciente(page:Page,p:PacientePortal,cnes:UnidadeImagem,
  const campo=pesquisa(tela).first()
  if(new URL(tela.url()).origin!==origem)throw Error('origem')
  await conferirUnidadeInformada(tela,cnes)
- await preencherEntrada(campo,p.nomeCompleto.trim(),'nome')
- await campo.press('Enter')
- etapa('lista')
  const tabela=tela.locator('table:visible').filter({has:tela.locator('th').filter({hasText:/nasc|^\s*d\.?n\.?$/i})}).last()
  const vazio=tela.getByText('Nada encontrado',{exact:true}).first()
- await tabela.or(vazio).first().waitFor({timeout:8000}).catch(()=>{})
  const linhas=tabela.locator('tr:visible').filter({has:tela.locator('td')})
- await linhas.first().or(vazio).first().waitFor({timeout:7000}).catch(()=>{})
- if(!await linhas.count()){
-  if(await vazio.isVisible()&&!await tela.locator('[aria-busy=true]:visible,.loading:visible').count())return {blocos:[],estado:'cadastro-ausente'}
-  ctx.falhas.add('lista');return {blocos:[],estado:'conferir',historicoParcial:true}
- }
+ const pesquisaNome=await pesquisarNomesPacienteP6(p.nomeCompleto,async nome=>{
+  if(new URL(tela.url()).origin!==origem)throw Error('origem')
+  await conferirUnidadeInformada(tela,cnes)
+  await preencherEntrada(campo,nome,'nome')
+  await campo.press('Enter')
+  etapa('lista')
+  await tabela.or(vazio).first().waitFor({timeout:8000}).catch(()=>{})
+  await linhas.first().or(vazio).first().waitFor({timeout:7000}).catch(()=>{})
+  // O aviso vazio da busca anterior pode continuar visível durante a atualização.
+  const ate=Date.now()+2200
+  do{
+   if(!await tela.locator('[aria-busy=true]:visible,.loading:visible').count()&&await linhas.count())return 'encontrado'
+   await tela.waitForTimeout(200)
+  }while(Date.now()<ate)
+  return await vazio.isVisible()&&!await tela.locator('[aria-busy=true]:visible,.loading:visible').count()?'vazio':'inconclusivo'
+ })
+ if(pesquisaNome==='vazio')return {blocos:[],estado:'cadastro-ausente'}
+ if(pesquisaNome!=='encontrado'){ctx.falhas.add('lista');return {blocos:[],estado:'conferir',historicoParcial:true}}
  const colunas=(await tabela.locator('th').allTextContents()).map(normalizar)
  const colunaNasc=colunas.findIndex(t=>/NASC|^D\.?N\.?$/.test(t))
  const exatos:import('playwright-core').Locator[]=[]
