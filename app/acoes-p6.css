@@ -692,7 +692,7 @@
   }
 }
 
-/* No celular, as ações do laboratório acompanham o conteúdo, sem ampliar
+/* No celular, as ações do laboratório e culturas acompanham o conteúdo, sem ampliar
    letras e alturas para compensar o zoom do editor ou do resumo dos leitos. */
 @layer p6-acoes {
   html[data-p6-celular] body .p6-section-body [data-p6-lab-compacto] {
@@ -725,9 +725,10 @@
     margin: 0 !important;
   }
   html[data-p6-celular] body .p6-section-body [data-p6-lab-compacto]
-  button.p6-acao-excluir[data-p6-acao="perigo"] {
+  :is(button.p6-acao-excluir[data-p6-acao="perigo"], .p6-acoes-registro > button[data-p6-acao]) {
     min-height: 26px !important;
     padding: 2px 6px !important;
     white-space: nowrap !important;
   }
 }
+
