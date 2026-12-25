@@ -72,3 +72,10 @@ test('retorno à grade espera Visualizar resultados e não o desaparecimento da 
  await voltarProcedimentosShift({isVisible:async()=>true,click:async()=>eventos.push('voltar')},{waitFor:async o=>{assert.equal(o.state,'visible');eventos.push('grade')}},{waitFor:async o=>{assert.equal(o.state,'hidden');eventos.push('carregamento')}})
  assert.deepEqual(eventos,['voltar','grade','carregamento'])
 })
+test('grade de uma coleta pendente basta para navegar sem botão de laudo disponível',async()=>{
+ let gradePronta=false
+ const grade={first(){return this},waitFor:async o=>{assert.equal(o.state,'visible');gradePronta=true}}
+ const visualizar={or:outro=>{assert.equal(outro,grade);return outro}}
+ await voltarProcedimentosShift({isVisible:async()=>false},visualizar,{waitFor:async()=>{}},grade)
+ assert.equal(gradePronta,true)
+})

@@ -26,8 +26,8 @@ export async function diagnosticoNavegacaoDgsP6(page:Page){
    const limpar=(v:string)=>v.replace(/\s+/g,' ').trim()
    const comando=/^(?:(?:visualizar|ver|abrir|consultar|imprimir|exibir|mostrar|ocultar|selecionar|listar|gerar)\b|[úu]ltim[oa]s?\b|pr[oó]xim[oa]s?\b|anteriores?\b|voltar\b|fechar\b|hist[oó]rico\b|resultados?\b|procedimentos?\b|ordens? de servi[cç]o\b|pedidos?\b)/i
    const botoes=Array.from(document.querySelectorAll<HTMLElement>('button,a,[role=button],input[type=button],input[type=submit]')).filter(visivel).map(el=>{
-    const texto=limpar(el.innerText||el.getAttribute('value')||el.title||el.getAttribute('aria-label')||'')
-    return {id:el.id,tag:el.tagName,classe:el.className,texto:comando.test(texto)&&texto.length<90?texto:'',desabilitado:el.matches(':disabled,[aria-disabled=true]')}
+    const texto=limpar(el.innerText?.trim()||(el instanceof HTMLInputElement?el.value:el.getAttribute('value'))||el.title||el.getAttribute('aria-label')||'')
+    return {id:el.id,tag:el.tagName,classe:el.className,texto:(comando.test(texto)||/^control_\d+$/.test(el.id))&&texto.length<90?texto:'',desabilitado:el.matches(':disabled,[aria-disabled=true]')}
    }).filter(el=>el.texto||el.id).slice(0,45)
    const tabelas=Array.from(document.querySelectorAll('table,[role=table],[role=grid]')).filter(visivel).map(t=>({
     id:t.id,linhas:t.querySelectorAll('tr,[role=row]').length,cabecalhos:Array.from(t.querySelectorAll('th,[role=columnheader]'),el=>limpar(el.textContent||'')).filter(s=>s.length<45&&/^(?:data|hora|exame|procedimento|material|amostra|status|situa[cç][aã]o|resultado|coleta|libera[cç][aã]o|pedido|ordem|o\.?s\.?|nascimento|nome|paciente|sexo|selecionar)\b/i.test(s))
@@ -413,11 +413,12 @@ async function aguardarOrdensShift(tela:Frame,limite:number){
  if(await links.count())painel=await ordensShift(tela)
  return painel
 }
-async function voltarProcedimentosShift(procedimentos:Locator,visualizar:Locator,carregando:Locator){
+async function voltarProcedimentosShift(procedimentos:Locator,visualizar:Locator,carregando:Locator,grade?:Locator){
  if(await procedimentos.isVisible())await procedimentos.click({timeout:1800})
  // A grade e o laudo reutilizam scrollHzProcedimento; esperar o comando da
  // grade, pois a presença da classe não indica qual visualização está aberta.
- await visualizar.waitFor({state:'visible',timeout:3000})
+ const pronta=grade?visualizar.or(grade).first():visualizar
+ await pronta.waitFor({state:'visible',timeout:3000})
  await carregando.waitFor({state:'hidden',timeout:2000})
 }
 type PainelShift=Awaited<ReturnType<typeof ordensShift>>
@@ -437,8 +438,11 @@ async function lerOrdensShift(tela:Frame,p:PacientePortal,hoje:string,etapa:Etap
  const procedimentos=tela.getByText(/^\s*visualizar procedimentos?\s*$/i).filter({visible:true})
   .or(tela.locator('input[value^="Visualizar procedimento" i]:visible,[title^="Visualizar procedimento" i]:visible')).first()
  const visualizar=verResultado(tela).or(tela.getByText(rotuloVer).filter({visible:true})).first()
+ const grade=tela.locator('table:visible,[role=table]:visible,[role=grid]:visible')
+  .filter({has:tela.locator('th,td,[role=columnheader]').filter({hasText:/^\s*Procedimentos?\s*$/i})})
+  .filter({has:tela.locator('th,td,[role=columnheader]').filter({hasText:/^\s*(?:Status|Situação)\s*$/i})}).last()
  async function voltar(){
-  await voltarProcedimentosShift(procedimentos,visualizar,carregando)
+  await voltarProcedimentosShift(procedimentos,visualizar,carregando,grade)
  }
  // Há versões que só montam os próximos cartões depois de avançar a seta.
  // A paginação de CULT não herda o corte de cinco dias do laboratório.

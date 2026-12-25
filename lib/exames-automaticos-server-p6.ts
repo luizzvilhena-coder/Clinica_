@@ -139,7 +139,11 @@ export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGl
      if(parcial&&!blocos.length&&!ctx.concluidos?.size)final.tentarEm=Date.now()+60000
     }
     console.info(JSON.stringify({evento:'p6-historico-laboratorio',numero:a.numero,setor:a.setor,unidade:unidadeConta,falhas:[...ctx.falhas],estado:r.estado,resultados:blocos.length}))
-    if(!blocos.length&&ctx.falhas.size)console.info(JSON.stringify({evento:'p6-dgs-navegacao',numero:a.numero,quadros:await diagnosticoNavegacaoDgsP6(portal.page)}))
+    if(!blocos.length&&ctx.falhas.size){
+     const quadros=await diagnosticoNavegacaoDgsP6(portal.page)
+     console.info(JSON.stringify({evento:'p6-dgs-navegacao',numero:a.numero,quadros}))
+     console.info(JSON.stringify({evento:'p6-dgs-controles',numero:a.numero,quadros:quadros.map(q=>({pagina:q.pagina,botoes:q.botoes,tabelas:q.tabelas,checkboxes:q.checkboxes}))}))
+    }
    }else{
     const itens:Estudo[]=consulta.retomar?(consulta.imagens||[]).filter(e=>e.estado==='liberado'):[];imagensParciais=itens
     const concluidos=new Set(consulta.retomar?consulta.concluidos||[]:[])
