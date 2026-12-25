@@ -1,5 +1,5 @@
 import {ultimasDuasDatasLaboratorioP6} from './exames-automaticos-p6'
-import {historicoLaboratorioForaPeriodoP6,gradeProcedimentosLaboratorioP6} from './situacao-historico-laboratorio-p6'
+import {historicoLaboratorioForaPeriodoP6,gradeProcedimentosLaboratorioP6,cabecalhoProcedimentosLaboratorioP6} from './situacao-historico-laboratorio-p6'
 import {paginasCulturasDgs,gruposPdfCulturas} from './culturas-pdf-dgs'
 import {procedimentoCultura,culturasFaltantes,type BuscaCulturas} from './culturas-diagnogest'
 import {createHash} from 'node:crypto'
@@ -260,12 +260,12 @@ async function pedidosDaFicha(tela:Frame,p:PacientePortal,hoje:string,culturas=f
    /^(?:visualizar|ver|abrir|consultar)\s+(?:os?\s+)?(?:resultados?|laudos?)\s*$/i.test(b.innerText?.trim()||'')||
    [b.title,b.getAttribute('aria-label'),b.getAttribute('value')].some(t=>/^visualizar (?:resultado|laudo)/i.test(t||''))))
   // Sem :scope o próprio tr satisfaz "tr td", descartando toda linha comum.
-  return {i,titulos,excluir,campos,dicas,coluna,direto,laudo:!!el.closest('.scrollHzProcedimento'),aninhada:!!el.querySelector(':scope tr td,:scope [role=row] [role=gridcell]'),texto:(el as HTMLElement).innerText.trim()}
+  return {i,titulos,excluir,campos,dicas,coluna,direto,cabecalho:!!el.querySelector('input[id=ckTodosOSProc]'),caixaDesabilitada:!!el.querySelector<HTMLInputElement>('input[type=checkbox]')?.disabled,laudo:!!el.closest('.scrollHzProcedimento'),aninhada:!!el.querySelector(':scope tr td,:scope [role=row] [role=gridcell]'),texto:(el as HTMLElement).innerText.trim()}
  }),daOrdem)
  const opcoes=[]
  const ocorrencias=new Map<string,number>()
  for(const m of metadados){
-  if(m.aninhada||!m.campos.length)continue
+  if(m.aninhada||!m.campos.length||m.cabecalho||cabecalhoProcedimentosLaboratorioP6(m.campos))continue
   const procedimentoDaOrdem=gradeProcedimentosLaboratorioP6(m.titulos)
   if(m.laudo&&!procedimentoDaOrdem)continue
   const nasc=m.titulos.findIndex(t=>/nasc/i.test(t))
@@ -303,6 +303,7 @@ async function pedidosDaFicha(tela:Frame,p:PacientePortal,hoje:string,culturas=f
   const referencia=m.titulos.findIndex(t=>/^(?:(?:n[º°o.]?|c[oó]digo)\s*(?:do\s+)?)?(?:pedido|atendimento|protocolo|o\.?s\.?|requisição)$/i.test(t.trim()))
   const solicitada=m.titulos.findIndex((t,i)=>!m.excluir[i]&&/solicitaç|data (?:do )?pedido|data (?:de )?entrada/i.test(t))
   const status=[...m.campos,...m.dicas].flatMap(c=>c.split(/\r?\n/)).filter(c=>(naoPronto.test(c)||/aguarda coleta/i.test(c))&&!/\b(?:sem pendências?|não pendente|nenhuma pendência)\b/i.test(c))
+  if(daOrdem&&m.caixaDesabilitada&&!status.length)status.push('Resultado ainda não disponível')
   const amostraPendente=status.some(t=>/amostra\s*(?:[:–-]\s*)?pendente|coleta\s*pendente|aguard(?:a|ando)\s+(?:a\s+)?(?:coleta|amostra)|a coletar|não coletad[ao]/i.test(t))||/^(?:pendente|aguardando)$/i.test(m.campos[amostra]||'')
   const detalheStatus=[...new Set(status)].join(' · ')
   const pendencia=procedimento&&status.length?
@@ -361,7 +362,7 @@ async function ordensShift(tela:Frame,culturas=false,apenasAtiva=false){
    if(cartoes.size){
     for(const antigo of document.querySelectorAll('[data-eclinic-os]'))antigo.removeAttribute('data-eclinic-os')
     for(const [codigo,{el}] of cartoes)el.setAttribute('data-eclinic-os',codigo)
-    return {ativa,itens:apenasAtiva?[]:[...cartoes].map(([codigo,{data}])=>({codigo,data}))}
+    return {ativa,itens:apenasAtiva?[]:[...cartoes].map(([codigo,{data}])=>({codigo,data})),modal:true}
    }
   }
   const titulo=/informa[cç][oõ]es\s+da\s+ordem\s+de\s+servi[cç]o/i
@@ -400,7 +401,7 @@ async function ordensShift(tela:Frame,culturas=false,apenasAtiva=false){
   }
   return {ativa,itens}
  },{culturas,apenasAtiva})
- return {ativa:dados.ativa,itens:dados.itens.map(c=>({codigo:c.codigo,ordem:ordemPedido(c.data)})).filter(c=>c.ordem).sort((a,b)=>b.ordem.localeCompare(a.ordem))}
+ return {ativa:dados.ativa,modal:'modal' in dados&&dados.modal===true,itens:dados.itens.map(c=>({codigo:c.codigo,ordem:ordemPedido(c.data)})).filter(c=>c.ordem).sort((a,b)=>b.ordem.localeCompare(a.ordem))}
 }
 async function aguardarOrdensShift(tela:Frame,limite:number){
  let painel=await ordensShift(tela)
@@ -420,6 +421,11 @@ async function voltarProcedimentosShift(procedimentos:Locator,visualizar:Locator
  const pronta=grade?visualizar.or(grade).first():visualizar
  await pronta.waitFor({state:'visible',timeout:3000})
  await carregando.waitFor({state:'hidden',timeout:2000})
+}
+async function fecharModalProcedimentosShift(fechar:Locator){
+ if(!await fechar.isVisible())return
+ await fechar.click({timeout:2000})
+ await fechar.waitFor({state:'hidden',timeout:2000})
 }
 type PainelShift=Awaited<ReturnType<typeof ordensShift>>
 // O leitor continua na próxima requisição somente se já avançou na lista.
@@ -493,10 +499,18 @@ async function lerOrdensShift(tela:Frame,p:PacientePortal,hoje:string,etapa:Etap
   let nova:Page|undefined
   try{
    if(ctx.cnes)await conferirUnidadeInformada(tela,ctx.cnes)
-   if(await procedimentos.isVisible()||await laudo.isVisible())await voltar()
-   const atual=await ordensShift(tela,!!busca)
+   let atual=await ordensShift(tela,!!busca)
+   const modal=painel.modal||atual.modal
+   if(modal){
+    passo='fechar-modal-anterior'
+    await fecharModalProcedimentosShift(tela.locator('input[id=control_71]:visible').first())
+    atual=await ordensShift(tela,!!busca)
+   }else if(await procedimentos.isVisible()||await laudo.isVisible()){
+    await voltar()
+    atual=await ordensShift(tela,!!busca)
+   }
    passo='selecionar-ordem'
-   if(atual.ativa!==os.codigo){
+   if(modal||atual.ativa!==os.codigo){
     const alvo=tela.locator('[data-eclinic-os="'+os.codigo+'"]')
     if(await alvo.count()!==1)throw Error('troca')
     await alvo.click({timeout:2000})

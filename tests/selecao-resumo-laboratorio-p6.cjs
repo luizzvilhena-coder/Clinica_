@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict')
 const {test}=require('node:test')
 const {iniciarSelecaoResumoLabP6:iniciar,alterarSelecaoResumoLabP6:alterar,estadoSelecaoResumoLabP6:estado,laboratoriosSelecionadosResumoP6:ler,chaveExtraResumoLabP6:extra,mesmaSelecaoResumoLabP6:mesma}=require('../lib/selecao-resumo-laboratorio-p6.ts')
-const {historicoLaboratorioForaPeriodoP6:foraPeriodo,estadoFinalLaboratorioP6:estadoFinal,gradeProcedimentosLaboratorioP6:grade}=require('../lib/situacao-historico-laboratorio-p6.ts')
+const {historicoLaboratorioForaPeriodoP6:foraPeriodo,estadoFinalLaboratorioP6:estadoFinal,gradeProcedimentosLaboratorioP6:grade,cabecalhoProcedimentosLaboratorioP6:cabecalho}=require('../lib/situacao-historico-laboratorio-p6.ts')
 const coleta=(id,date,values,horaColeta='')=>({id,date,horaColeta,values,text:'Texto original com todos os resultados'})
 const rotina=coleta('rotina','2026-12-24',{hb:'8,5',creat:'1,1'})
 const trop=coleta('troponina','2026-12-24',{troponina:'0,02'})
@@ -72,4 +72,8 @@ test('grade de procedimentos é reconhecida pelos cabeçalhos, mesmo com a class
  assert.equal(grade(['','Procedimento','Data/hora entrega','Status','Material']),true)
  assert.equal(grade(['Exame','Situação']),true)
  assert.equal(grade(['Resultado','Valor de referência']),false)
+})
+test('cabeçalho com selecionar todos não é um procedimento pronto',()=>{
+ assert.equal(cabecalho(['','Procedimento','Data/hora entrega','Status','Material']),true)
+ assert.equal(cabecalho(['','Hemograma completo','24/12/2026','Não pronto','Sangue']),false)
 })

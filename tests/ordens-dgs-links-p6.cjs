@@ -5,7 +5,7 @@ assert.ok(inicio>0&&fim>inicio)
 const codigo=stripTypeScriptTypes(source.slice(inicio,fim))
 const origem='https://dgs.shiftcloud.com.br'
 const ordemPedido=t=>{const m=t.match(/(\d\d)[/.-](\d\d)[/.-](\d{4}|\d{2})(?:\s*(?:às|[-–])?\s*(\d\d:\d\d))?/);return m?(m[3].length===2?'20':'')+m[3]+'-'+m[2]+'-'+m[1]+' '+(m[4]||''):''}
-const {ordensShift,aguardarOrdensShift,voltarProcedimentosShift}=vm.runInNewContext(codigo+';({ordensShift,aguardarOrdensShift,voltarProcedimentosShift})',{origem,ordemPedido})
+const {ordensShift,aguardarOrdensShift,voltarProcedimentosShift,fecharModalProcedimentosShift}=vm.runInNewContext(codigo+';({ordensShift,aguardarOrdensShift,voltarProcedimentosShift,fecharModalProcedimentosShift})',{origem,ordemPedido})
 class Elemento{
  constructor(texto,selecionada=false,visivel=true){this.innerText=this.textContent=texto;this.selecionada=selecionada;this.visivel=visivel;this.attrs={};this.childNodes=[];this.parentElement=null}
  matches(s){return s==='.osMarcada'&&this.selecionada}
@@ -23,6 +23,7 @@ test('lê links de OS sem o título antigo, incluindo a data em dois dígitos',a
  anterior.parentElement=new Elemento('111-00000-001\n23/12/2026 - 19:48')
  const r=await ordensShift(tela([anterior,atual]))
  assert.equal(r.ativa,'111-00000-002')
+ assert.equal(r.modal,true)
  assert.deepEqual(Array.from(r.itens,x=>[x.codigo,x.ordem]),[['111-00000-002','2026-12-24 21:50'],['111-00000-001','2026-12-23 19:48']])
  assert.equal(anterior.attrs['data-eclinic-os'],'111-00000-001')
 })
@@ -78,4 +79,10 @@ test('grade de uma coleta pendente basta para navegar sem botão de laudo dispon
  const visualizar={or:outro=>{assert.equal(outro,grade);return outro}}
  await voltarProcedimentosShift({isVisible:async()=>false},visualizar,{waitFor:async()=>{}},grade)
  assert.equal(gradePronta,true)
+})
+test('fecha o modal da coleta pendente antes de permitir clicar na ordem anterior',async()=>{
+ const eventos=[]
+ await fecharModalProcedimentosShift({isVisible:async()=>true,click:async()=>eventos.push('fechar'),waitFor:async o=>{assert.equal(o.state,'hidden');eventos.push('fechado')}})
+ assert.deepEqual(eventos,['fechar','fechado'])
+ await fecharModalProcedimentosShift({isVisible:async()=>false,click:async()=>assert.fail('não há modal')})
 })

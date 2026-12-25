@@ -12,3 +12,6 @@ export function estadoFinalLaboratorioP6(o:{identificacao:boolean;parcial:boolea
 export function gradeProcedimentosLaboratorioP6(titulos:string[]){
  return titulos.some(t=>/procedimento|exame/i.test(t))&&titulos.some(t=>/entrega|status|situaç/i.test(t))
 }
+export function cabecalhoProcedimentosLaboratorioP6(campos:string[]){
+ return campos.some(t=>/^\s*(?:Procedimentos?|Exames?)\s*$/i.test(t))&&campos.some(t=>/^\s*(?:Status|Situação|Data\s*\/\s*hora\s+entrega)\s*$/i.test(t))
+}
