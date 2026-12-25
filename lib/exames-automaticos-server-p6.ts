@@ -139,6 +139,7 @@ export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGl
      final={...progresso,laboratorio:blocos,estado:estadoFinalLaboratorioP6({identificacao:errado,parcial,resultados:blocos.length,pendentes,estado:r.estado}),aviso:errado?'A identificação no portal precisa ser conferida.':parcial?avisoParcial:blocos.length?'Resultados importados de '+rotuloUnidadeLaboratorioP6(unidadeConta)+'. Última coleta: '+blocos[0].date.split('-').reverse().join('/')+'.'+(pendentes?' Ainda há exames aguardando liberação no DGS.':''):'foraPeriodo' in r&&r.foraPeriodo?'Nenhum resultado liberado foi encontrado nesta lista do DGS. Consulte a data do último resultado salvo abaixo.':pendentes?'Os exames consultados ainda aguardam liberação no DGS.':'Nenhum novo resultado liberado foi encontrado. Consulte a data do último resultado salvo abaixo.',concluidos:[...(ctx.concluidos||[])]}
      if(parcial&&!blocos.length&&!ctx.concluidos?.size)final.tentarEm=Date.now()+60000
     }
+    if(ctx.pesquisas?.length)console.info(JSON.stringify({evento:'p6-busca-paciente',numero:a.numero,setor:a.setor,unidade:unidadeConta,pesquisas:ctx.pesquisas}))
     console.info(JSON.stringify({evento:'p6-historico-laboratorio',numero:a.numero,setor:a.setor,unidade:unidadeConta,falhas:[...ctx.falhas],estado:r.estado,resultados:blocos.length}))
     if(!blocos.length&&ctx.falhas.size){
      const quadros=await diagnosticoNavegacaoDgsP6(portal.page)

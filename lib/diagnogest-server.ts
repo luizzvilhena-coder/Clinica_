@@ -15,8 +15,9 @@ const origem=new URL(urlDiagnogest).origin
 const dataBR=(s:string)=>s.split('-').reverse().join('/')
 const normalNome=(n:string)=>normalizar(n).replace(/[\u200B-\u200D\uFEFF]/g,'').replace(/['’.-]/g,' ').replace(/\s+/g,' ').trim()
 type Andamento={id:string;date:string;horaColeta:string;pedido:boolean;situacaoPortal:'pendente'|'incompleto';exame:string}
+type DiagnosticoBuscaP6={normalizada:boolean;campoConfere:boolean;linhas:number;vazio:boolean;ocupado:boolean;fichaNome:boolean;fichaNascimento:boolean;maximo:number}
 const naoPronto=/\b(?:n[aã]o pront[oa]s?|ainda n[aã]o (?:dispon[ií]vel|liberad[oa])|n[aã]o liberad[oa]|pendentes?|aguardando|em (?:processamento|andamento|an[aá]lise|incuba[cç][aã]o)|a liberar|a coletar|n[aã]o coletad[ao])\b/i
-export type RevisaoPortal={entrada?:string;limite?:number;continuarCulturas?:boolean;naFicha?:(tela:Frame)=>Promise<boolean>;filtroAtivo?:Frame;publicar?:()=>Promise<void>;anteriores?:Set<string>;concluidos?:Set<string>;retomados?:number;andamentos?:Map<string,Andamento>;culturas?:BuscaCulturas;falhas:Set<string>;conferidos?:ColetaPortal[];cnes?:UnidadeImagem;errosNavegacao?:{etapa:string;erro:string;data:string}[]}
+export type RevisaoPortal={pesquisas?:DiagnosticoBuscaP6[];entrada?:string;limite?:number;continuarCulturas?:boolean;naFicha?:(tela:Frame)=>Promise<boolean>;filtroAtivo?:Frame;publicar?:()=>Promise<void>;anteriores?:Set<string>;concluidos?:Set<string>;retomados?:number;andamentos?:Map<string,Andamento>;culturas?:BuscaCulturas;falhas:Set<string>;conferidos?:ColetaPortal[];cnes?:UnidadeImagem;errosNavegacao?:{etapa:string;erro:string;data:string}[]}
 export async function diagnosticoNavegacaoDgsP6(page:Page){
  const quadros=[]
  for(const frame of page.frames()){
@@ -1020,6 +1021,8 @@ async function abrirFichaPaciente(page:Page,p:PacientePortal,cnes:UnidadeImagem,
   if(new URL(tela.url()).origin!==origem)throw Error('origem')
   await conferirUnidadeInformada(tela,cnes)
   await preencherEntrada(campo,nome,'nome')
+  const campoConfere=await campo.inputValue({timeout:1200})===nome
+  if(!campoConfere){ctx.falhas.add('campo');return 'inconclusivo'}
   await campo.press('Enter')
   etapa('lista')
   await tabela.or(vazio).first().waitFor({timeout:8000}).catch(()=>{})
@@ -1030,7 +1033,10 @@ async function abrirFichaPaciente(page:Page,p:PacientePortal,cnes:UnidadeImagem,
    if(!await tela.locator('[aria-busy=true]:visible,.loading:visible').count()&&await linhas.count())return 'encontrado'
    await tela.waitForTimeout(200)
   }while(Date.now()<ate)
-  return await vazio.isVisible()&&!await tela.locator('[aria-busy=true]:visible,.loading:visible').count()?'vazio':'inconclusivo'
+  const corpo=normalizar(await tela.locator('body').innerText({timeout:1800}))
+  const dadosBusca:DiagnosticoBuscaP6={normalizada:nome!==p.nomeCompleto.trim(),campoConfere,linhas:await linhas.count(),vazio:await vazio.isVisible(),ocupado:!!await tela.locator('[aria-busy=true]:visible,.loading:visible').count(),fichaNome:corpo.includes(normalizar(p.nomeCompleto)),fichaNascimento:corpo.includes(dataBR(p.dataNascimento)),maximo:Number(await campo.getAttribute('maxlength'))||0}
+  ;(ctx.pesquisas??=[]).push(dadosBusca)
+  return dadosBusca.vazio&&!dadosBusca.ocupado?'vazio':'inconclusivo'
  })
  if(pesquisaNome==='vazio')return {blocos:[],estado:'cadastro-ausente'}
  if(pesquisaNome!=='encontrado'){ctx.falhas.add('lista');return {blocos:[],estado:'conferir',historicoParcial:true}}
