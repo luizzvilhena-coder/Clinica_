@@ -10,9 +10,11 @@ export type ConsultaAutomaticaP6={
 }
 export type DadosExamesP6=LeitoState&{examesAutomaticosP6?:Partial<Record<TipoPortalP6,ConsultaAutomaticaP6>>}
 export const INTERVALO_EXAMES_P6=15*60*1000
-export function ultimasDuasDatasLaboratorioP6<T extends {date:string}>(blocos:T[]){
- const datas=[...new Set(blocos.map(b=>b.date).filter(Boolean))].sort().reverse().slice(0,2)
- return blocos.filter(b=>datas.includes(b.date)).sort((a,b)=>b.date.localeCompare(a.date))
+export function ultimasDuasDatasLaboratorioP6<T extends {date:string}>(blocos:T[],hoje=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Belem'}).format(new Date())){
+ const anterior=new Date(hoje+'T12:00:00Z')
+ anterior.setUTCDate(anterior.getUTCDate()-1)
+ const ontem=anterior.toISOString().slice(0,10)
+ return blocos.filter(b=>b.date===hoje||b.date===ontem).sort((a,b)=>b.date.localeCompare(a.date))
 }
 export function importarExamesAutomaticosP6(atual:DadosExamesP6,tipo:TipoPortalP6,consulta:ConsultaAutomaticaP6):DadosExamesP6{
  if(identidadePortal(atual)!==consulta.identidade)return atual

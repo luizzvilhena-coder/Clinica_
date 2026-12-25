@@ -1,3 +1,4 @@
+import {ultimasDuasDatasLaboratorioP6} from './exames-automaticos-p6'
 import {paginasCulturasDgs,gruposPdfCulturas} from './culturas-pdf-dgs'
 import {procedimentoCultura,culturasFaltantes,type BuscaCulturas} from './culturas-diagnogest'
 import {createHash} from 'node:crypto'
@@ -10,6 +11,7 @@ import {textoResumoLabGasoP6,temResultadosLabGasoP6} from './laboratorio-gasomet
 export const urlDiagnogest='https://dgs.shiftcloud.com.br/shift/lis/diagnogest/elis/s01.iu.web.Login.cls'
 const origem=new URL(urlDiagnogest).origin
 const dataBR=(s:string)=>s.split('-').reverse().join('/')
+const inicioJanelaLaboratorio=(hoje:string)=>new Date(Date.parse(hoje+'T12:00:00Z')-86400000).toISOString().slice(0,10)
 const normalNome=(n:string)=>normalizar(n).replace(/[\u200B-\u200D\uFEFF]/g,'').replace(/['’.-]/g,' ').replace(/\s+/g,' ').trim()
 type Andamento={id:string;date:string;horaColeta:string;pedido:boolean;situacaoPortal:'pendente'|'incompleto';exame:string}
 const naoPronto=/\b(?:n[aã]o pront[oa]s?|ainda n[aã]o (?:dispon[ií]vel|liberad[oa])|n[aã]o liberad[oa]|pendentes?|aguardando|em (?:processamento|andamento|an[aá]lise|incuba[cç][aã]o)|a liberar|a coletar|n[aã]o coletad[ao])\b/i
@@ -139,8 +141,7 @@ type ColetaPortal=ReturnType<typeof resumirDiagnogest>[number]&{leitura?:string}
 const horario=(b:ColetaPortal)=>b.date+' '+(b.horaColeta||'')
 function recentes(blocos:ColetaPortal[]){
  const unicos=[...new Map(blocos.map(b=>[b.id,b])).values()].sort((a,b)=>horario(b).localeCompare(horario(a)))
- const datas=new Set([...new Set(unicos.map(b=>b.date))].slice(0,2))
- return unicos.filter(b=>datas.has(b.date))
+ return ultimasDuasDatasLaboratorioP6(unicos)
 }
 
 // Na ficha do paciente, "Último resultado" pode mostrar só um pedido.
@@ -375,9 +376,8 @@ async function lerOrdensShift(tela:Frame,p:PacientePortal,hoje:string,etapa:Etap
     vistos.add(os.codigo)
     const dia=os.ordem.slice(0,10)
     if(dia>hoje)continue
-    if(p.admissaoHospital&&dia<p.admissaoHospital)return
-    dias.add(dia)
-    if(!busca&&dias.size>2)return
+    if(p.admissaoHospital&&dia<p.admissaoHospital)continue
+    if(!busca&&dia<inicioJanelaLaboratorio(hoje))continue
     yield os
    }
    if(tela.isDetached()||await proxima.count()!==1||!await proxima.isEnabled()||
@@ -590,7 +590,7 @@ async function lerPedidosDaFicha(tela:Frame,p:PacientePortal,hoje:string,etapa:E
   const linhas=await pedidosDaFicha(tela,p,hoje)
   for(const item of linhas){
    const momento=item.momentoColeta||item.momentoPedido
-   if(!momento)continue
+   if(!momento||momento.slice(0,10)<inicioJanelaLaboratorio(hoje))continue
    if(ctx.anteriores?.has(chavePedido(item.id))){
     visitados.add(item.id)
     diasRetomados.add(momento.slice(0,10))
@@ -640,13 +640,6 @@ async function lerPedidosDaFicha(tela:Frame,p:PacientePortal,hoje:string,etapa:E
    if(continuarEmOutroLote(ctx,limite))break
    restantes=Math.max(0,faltam.length-1)
    const dias=[...new Set([...diasRetomados,...(ctx.conferidos||[]).map(b=>b.date),...blocos.map(b=>b.date),...Array.from(ctx.andamentos?.values()||[]).filter(a=>a.situacaoPortal==='pendente').map(a=>a.date)])].sort().reverse()
-   if(!busca&&dias.length>=2&&pedido.ordem.slice(0,10)<dias[1]&&!falharam.has(pedido.id)){
-    if(!falharam.size){restantes=0;break}
-    // Só restam pedidos mais antigos e a segunda tentativa dos que falharam.
-    for(const outro of faltam)visitados.add(outro.id)
-    restantes=0
-    continue
-   }
    etapa('historico')
    alvo=pedido.id
    if(visitados.has(alvo))tentados.add(alvo)
@@ -834,9 +827,8 @@ async function lerHistorico(tela:Frame,p:PacientePortal,hoje:string,etapa:EtapaP
    const seletores=tela.locator('select:visible').filter({has:tela.locator('option').filter({hasText:/\d\d[./-]\d\d[./-]\d{2}/})})
    const opcoes=await seletores.count()===1?await seletores.evaluate((el:HTMLSelectElement)=>Array.from(el.options).map(o=>({i:o.index,t:o.text,atual:o.selected,desativada:o.disabled}))):[]
    for(const o of opcoes)if(o.atual)usados.add(o.i+'|'+o.t)
-   const proxima=opcoes.map(o=>({...o,ordem:ordemPedido(o.t)})).filter(o=>!o.desativada&&!usados.has(o.i+'|'+o.t)&&o.ordem&&o.ordem.slice(0,10)<=hoje&&o.ordem.slice(0,10)!==p.dataNascimento).sort((a,b)=>b.ordem.localeCompare(a.ordem))[0]
+   const proxima=opcoes.map(o=>({...o,ordem:ordemPedido(o.t)})).filter(o=>!o.desativada&&!usados.has(o.i+'|'+o.t)&&o.ordem&&o.ordem.slice(0,10)>=inicioJanelaLaboratorio(hoje)&&o.ordem.slice(0,10)<=hoje&&o.ordem.slice(0,10)!==p.dataNascimento).sort((a,b)=>b.ordem.localeCompare(a.ordem))[0]
    const dias=[...new Set([...resultados.map(b=>b.date),...Array.from(ctx.andamentos?.values()||[]).filter(a=>a.situacaoPortal==='pendente').map(a=>a.date)])].sort().reverse()
-   if(dias.length>2||dias.length===2&&proxima&&proxima.ordem.slice(0,10)<dias[1])break
    if(opcoes.length>1&&!proxima)break
    if(proxima){
     usados.add(proxima.i+'|'+proxima.t)
