@@ -5,7 +5,7 @@ assert.ok(inicio>0&&fim>inicio)
 const codigo=stripTypeScriptTypes(source.slice(inicio,fim))
 const origem='https://dgs.shiftcloud.com.br'
 const ordemPedido=t=>{const m=t.match(/(\d\d)[/.-](\d\d)[/.-](\d{4}|\d{2})(?:\s*(?:às|[-–])?\s*(\d\d:\d\d))?/);return m?(m[3].length===2?'20':'')+m[3]+'-'+m[2]+'-'+m[1]+' '+(m[4]||''):''}
-const ordensShift=vm.runInNewContext(codigo+';ordensShift',{origem,ordemPedido})
+const {ordensShift,aguardarOrdensShift}=vm.runInNewContext(codigo+';({ordensShift,aguardarOrdensShift})',{origem,ordemPedido})
 class Elemento{
  constructor(texto,selecionada=false,visivel=true){this.innerText=this.textContent=texto;this.selecionada=selecionada;this.visivel=visivel;this.attrs={};this.childNodes=[];this.parentElement=null}
  matches(s){return s==='.osMarcada'&&this.selecionada}
@@ -54,4 +54,16 @@ test('não descarta a lista sem seleção inicial; ignora marcador invisível po
 test('repetição da mesma OS no próprio cartão não invalida a linha',async()=>{
  const r=await ordensShift(tela([new Elemento('111-00000-001 23/12/2026 - 19:48 OS 111-00000-001',true)]))
  assert.equal(r.ativa,'111-00000-001');assert.equal(r.itens.length,1)
+})
+test('aguarda os links que chegam depois do botão de último resultado',async()=>{
+ const links=[],f=tela(links);let esperou=false
+ const locator={first(){return this},count:async()=>links.length,waitFor:async o=>{assert.ok(o.timeout>0&&o.timeout<=6000);esperou=true;links.push(new Elemento('111-00000-001 23/12/2026 - 19:48',true))}}
+ f.locator=()=>locator
+ const r=await aguardarOrdensShift(f,Date.now()+10000)
+ assert.equal(esperou,true);assert.equal(r.itens.length,1);assert.equal(r.ativa,'111-00000-001')
+})
+test('não espera quando a lista de ordens já está carregada',async()=>{
+ const f=tela([new Elemento('111-00000-001 23/12/2026',true)])
+ f.locator=()=>assert.fail('lista já disponível')
+ assert.equal((await aguardarOrdensShift(f,Date.now()+10000)).itens.length,1)
 })

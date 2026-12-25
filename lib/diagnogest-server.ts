@@ -401,6 +401,17 @@ async function ordensShift(tela:Frame,culturas=false,apenasAtiva=false){
  },{culturas,apenasAtiva})
  return {ativa:dados.ativa,itens:dados.itens.map(c=>({codigo:c.codigo,ordem:ordemPedido(c.data)})).filter(c=>c.ordem).sort((a,b)=>b.ordem.localeCompare(a.ordem))}
 }
+async function aguardarOrdensShift(tela:Frame,limite:number){
+ let painel=await ordensShift(tela)
+ if(painel.itens.length)return painel
+ // Os botões chegam antes dos links de OS na resposta assíncrona do e-Lis.
+ // Não abrir "Último resultado" enquanto a lista do paciente ainda está montando.
+ const links=tela.locator('a[id^="campo_"]:visible')
+ const timeout=Math.min(6000,Math.max(0,limite-Date.now()-1000))
+ if(timeout)await links.first().waitFor({state:'visible',timeout}).catch(()=>{})
+ if(await links.count())painel=await ordensShift(tela)
+ return painel
+}
 type PainelShift=Awaited<ReturnType<typeof ordensShift>>
 // O leitor continua na próxima requisição somente se já avançou na lista.
 function continuarEmOutroLote(ctx:RevisaoPortal,limite:number){
@@ -888,6 +899,11 @@ async function lerHistorico(tela:Frame,p:PacientePortal,hoje:string,etapa:EtapaP
    }
    if(ctx.culturas)break
    etapa('historico')
+   const ordensDisponiveis=await ordensShift(tela)
+   if(ordensDisponiveis.itens.length){
+    const ficha=await lerOrdensShift(tela,p,hoje,etapa,limite,ctx,ordensDisponiveis)
+    return {...ficha,blocos:recentes([...resultados,...ficha.blocos])}
+   }
    const seletores=tela.locator('select:visible').filter({has:tela.locator('option').filter({hasText:/\d\d[./-]\d\d[./-]\d{2}/})})
    const opcoes=await seletores.count()===1?await seletores.evaluate((el:HTMLSelectElement)=>Array.from(el.options).map(o=>({i:o.index,t:o.text,atual:o.selected,desativada:o.disabled}))):[]
    for(const o of opcoes)if(o.atual)usados.add(o.i+'|'+o.t)
@@ -1058,7 +1074,7 @@ export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePort
  const {ultimo,ver,pendente,historico}=controles(tela)
  const pedido=tela.getByText(/^(?:pedido|atendimento|amostra)\s*[:#-]?\s*\d{3,}/i)
  const datas=tela.locator('tr:visible,[role=row]:visible').filter({hasText:/\d\d[./-]\d\d[./-]\d{2}/})
- const painelOS=await ordensShift(tela)
+ const painelOS=await aguardarOrdensShift(tela,limite)
  if(painelOS.itens.length)return lerOrdensShift(tela,p,hoje,etapa,limite,ctx,painelOS)
  let pedidosPendentes=0
  // O atalho já fornece a última coleta. Entregá-la antes de percorrer
