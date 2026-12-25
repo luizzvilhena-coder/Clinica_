@@ -3,6 +3,9 @@ export type EstadoContinuacaoP6={
  concluidos?:string[];laboratorio?:{id:string}[];imagens?:{id:string;estado:string}[]
 }
 export const PAUSA_CONTINUACAO_P6=2000
+export function compararFilaExamesP6(a:{estado?:{prioridade?:boolean;estado:string;terminadoEm?:number}},b:{estado?:{prioridade?:boolean;estado:string;terminadoEm?:number}}){
+ return Number(!!b.estado?.prioridade)-Number(!!a.estado?.prioridade)||(a.estado?.estado==='fila'?0:1)-(b.estado?.estado==='fila'?0:1)||(a.estado?.terminadoEm||0)-(b.estado?.terminadoEm||0)
+}
 export function consultaPedeRetomadaP6(c:EstadoContinuacaoP6|null|undefined,agora=Date.now()){
  if(!c)return false
  if(c.estado==='consultando')return c.solicitadoEm<=agora-270000

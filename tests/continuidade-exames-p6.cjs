@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict')
 const {test}=require('node:test')
-const {manterConsultaAtivaP6,consultaPedeRetomadaP6}=require('../lib/continuidade-exames-p6.ts')
+const {manterConsultaAtivaP6,consultaPedeRetomadaP6,compararFilaExamesP6}=require('../lib/continuidade-exames-p6.ts')
 const estado=(extra={})=>({identidade:'PACIENTE SINTETICO',unidade:'2694778',estado:'fila',solicitadoEm:1,...extra})
 test('retoma duas partes e conclui sem ação do usuário',async()=>{
  let agora=100000,c=estado(),chamadas=0,preparos=0;const pausas=[]
@@ -57,4 +57,8 @@ test('resultado parcial com falha respeita o intervalo antes de nova tentativa',
  executar:async()=>{chamadas++;c={...c,estado:'parcial',solicitadoEm:2,tentarEm:160000};return 2},
  aguardar:async()=>assert.fail('deve aguardar o horário programado'),preparar:async()=>assert.fail('não deve ignorar o intervalo')})
  assert.equal(chamadas,1);assert.equal(c.tentarEm,160000)
+})
+test('atualização manual tem prioridade sobre a rotina da fila',()=>{
+ const manual={id:4,estado:{estado:'fila',prioridade:true,terminadoEm:100}},rotina={id:1,estado:{estado:'fila',terminadoEm:1}},antigo={id:2,estado:{estado:'parcial',terminadoEm:0}}
+ assert.deepEqual([antigo,rotina,manual].sort(compararFilaExamesP6).map(x=>x.id),[4,1,2])
 })

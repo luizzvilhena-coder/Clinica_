@@ -1,4 +1,5 @@
-import {manterConsultaAtivaP6,PAUSA_CONTINUACAO_P6} from './continuidade-exames-p6'
+import {manterConsultaAtivaP6,PAUSA_CONTINUACAO_P6,compararFilaExamesP6} from './continuidade-exames-p6'
+import {estadoFinalLaboratorioP6} from './situacao-historico-laboratorio-p6'
 import {VERSAO_LEITOR_LAB_P6,proximaUnidadeLaboratorioP6,rotuloUnidadeLaboratorioP6} from './unidade-consulta-laboratorio-p6'
 import {createHash,randomUUID} from 'node:crypto'
 import type {BlocoLabGasoP6} from './laboratorio-gasometria-p6'
@@ -69,6 +70,7 @@ export async function solicitarExamesP6(a:AlvoExamesP6,tipo:TipoPortalP6,forcar=
  if(mesmo&&!forcar&&!contaRestaurada(anterior,tipo,a.unidade)&&!leituraLaboratorioAntiga(anterior,tipo)&&(anterior.estado==='consultando'&&anterior.solicitadoEm>Date.now()-270000||anterior.estado==='fila'||anterior.tentarEm&&anterior.tentarEm>Date.now()))return anterior
  const retomar=!!(mesmo&&!leituraLaboratorioAntiga(anterior,tipo)&&['parcial','erro','consultando'].includes(anterior.estado))
  const consulta:ConsultaAutomaticaP6={identidade,unidade:a.unidade,estado:pacienteValido(r.dados)?'fila':'identificacao',solicitadoEm:Date.now(),tentativas:mesmo?anterior.tentativas:0,retomar,...(tipo==='laboratorio'?{versaoLeitor:VERSAO_LEITOR_LAB_P6}:{}),...(mesmo?{laboratorio:anterior.laboratorio,imagens:anterior.imagens,concluidos:anterior.concluidos,...(tipo==='laboratorio'?{unidadeConsultada:leituraLaboratorioAntiga(anterior,tipo)?undefined:anterior.unidadeConsultada,unidadesTentadas:retomar?anterior.unidadesTentadas:[]}:{} )}:{})}
+ consulta.prioridade=!!(forcar&&!identidadeEsperada||retomar&&anterior?.prioridade)
  if(consulta.estado==='identificacao')consulta.aviso='Confira nome completo e data de nascimento na identificação do paciente.'
  await gravarConsulta(a,tipo,consulta)
  return consulta
@@ -133,7 +135,7 @@ export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGl
     }else{
      const pendentes='pendentes' in r?Number(r.pendentes)||0:0
      const avisoParcial=blocos.length?'Parte dos resultados foi recebida. Retomando automaticamente os itens restantes.':'O DGS ainda não entregou resultados nesta tentativa. A consulta será repetida automaticamente.'
-     final={...progresso,laboratorio:blocos,estado:errado?'identificacao':parcial?'parcial':blocos.length?'atualizado':r.estado==='sem-exames'?'sem-exames':r.estado==='pendente'?'pendente':'parcial',aviso:errado?'A identificação no portal precisa ser conferida.':parcial?avisoParcial:blocos.length?'Resultados importados de '+rotuloUnidadeLaboratorioP6(unidadeConta)+'.'+(pendentes?' Ainda há exames aguardando liberação no DGS.':''):'foraPeriodo' in r&&r.foraPeriodo?'Nenhum pedido de hoje ou ontem foi encontrado nesta lista do DGS. Os exames já salvos foram mantidos.':'Ainda não há resultados liberados confirmados.',concluidos:[...(ctx.concluidos||[])]}
+     final={...progresso,laboratorio:blocos,estado:estadoFinalLaboratorioP6({identificacao:errado,parcial,resultados:blocos.length,pendentes,estado:r.estado}),aviso:errado?'A identificação no portal precisa ser conferida.':parcial?avisoParcial:blocos.length?'Resultados importados de '+rotuloUnidadeLaboratorioP6(unidadeConta)+'.'+(pendentes?' Ainda há exames aguardando liberação no DGS.':''):'foraPeriodo' in r&&r.foraPeriodo?'Nenhum pedido de hoje ou ontem foi encontrado nesta lista do DGS. Os exames já salvos foram mantidos.':pendentes?'Os exames consultados ainda aguardam liberação no DGS.':'Nenhum resultado liberado de hoje ou ontem foi encontrado. Os exames já salvos foram mantidos.',concluidos:[...(ctx.concluidos||[])]}
      if(parcial&&!blocos.length&&!ctx.concluidos?.size)final.tentarEm=Date.now()+60000
     }
     console.info(JSON.stringify({evento:'p6-historico-laboratorio',numero:a.numero,setor:a.setor,unidade:unidadeConta,falhas:[...ctx.falhas],estado:r.estado,resultados:blocos.length}))
@@ -215,7 +217,7 @@ export async function processarFilaExamesP6(){
    jobs[tipo].push({alvo:{setor:leito.setor,numero:leito.numero,unidade:cnes},estado:previa})
   }
  }
- for(const tipo of ['laboratorio','imagem'] as const)jobs[tipo].sort((a,b)=>(a.estado?.estado==='fila'?0:1)-(b.estado?.estado==='fila'?0:1)||(a.estado?.terminadoEm||0)-(b.estado?.terminadoEm||0))
+ for(const tipo of ['laboratorio','imagem'] as const)jobs[tipo].sort(compararFilaExamesP6)
  await Promise.all((['laboratorio','imagem']as const).map(async tipo=>{
   for(const job of jobs[tipo]){
    if(Date.now()>fim-65000)break

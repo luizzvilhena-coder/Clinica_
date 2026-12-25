@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict')
 const {test}=require('node:test')
 const {iniciarSelecaoResumoLabP6:iniciar,alterarSelecaoResumoLabP6:alterar,estadoSelecaoResumoLabP6:estado,laboratoriosSelecionadosResumoP6:ler,chaveExtraResumoLabP6:extra,mesmaSelecaoResumoLabP6:mesma}=require('../lib/selecao-resumo-laboratorio-p6.ts')
-const {historicoLaboratorioForaPeriodoP6:foraPeriodo}=require('../lib/situacao-historico-laboratorio-p6.ts')
+const {historicoLaboratorioForaPeriodoP6:foraPeriodo,estadoFinalLaboratorioP6:estadoFinal}=require('../lib/situacao-historico-laboratorio-p6.ts')
 const coleta=(id,date,values,horaColeta='')=>({id,date,horaColeta,values,text:'Texto original com todos os resultados'})
 const rotina=coleta('rotina','2026-12-24',{hb:'8,5',creat:'1,1'})
 const trop=coleta('troponina','2026-12-24',{troponina:'0,02'})
@@ -58,4 +58,13 @@ test('confirmação aceita a ordenação de chaves do JSONB sem confundir vazio 
  assert.equal(mesma({itens:{b:['campo:hb','campo:creat'],a:['campo:hb']}},{itens:{a:['campo:hb'],b:['campo:creat','campo:hb']}}),true)
  assert.equal(mesma({itens:{}},null),false)
  assert.equal(mesma(undefined,null),true)
+})
+test('histórico concluído sem resultado recente termina sem repetir; falha real continua pendente',()=>{
+ const c={identificacao:false,parcial:false,resultados:0,pendentes:0,estado:'liberado'}
+ assert.equal(estadoFinal(c),'sem-exames')
+ assert.equal(estadoFinal({...c,pendentes:1}),'pendente')
+ assert.equal(estadoFinal({...c,resultados:1,pendentes:1}),'atualizado')
+ assert.equal(estadoFinal({...c,parcial:true}),'parcial')
+ assert.equal(estadoFinal({...c,estado:'conferir'}),'parcial')
+ assert.equal(estadoFinal({...c,identificacao:true}),'identificacao')
 })

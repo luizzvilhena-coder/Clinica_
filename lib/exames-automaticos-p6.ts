@@ -7,7 +7,7 @@ export type ConsultaAutomaticaP6={
  identidade:string;unidade:UnidadeImagem;estado:'fila'|'consultando'|'atualizado'|'parcial'|'sem-exames'|'identificacao'|'pendente'|'erro';
  solicitadoEm:number;terminadoEm?:number;tentarEm?:number;tentativas:number;retomar?:boolean;etapa?:string;aviso?:string;
  laboratorio?:BlocoLabGasoP6[];imagens?:Estudo[];concluidos?:string[];
- unidadeConsultada?:UnidadeImagem;unidadesTentadas?:UnidadeImagem[];versaoLeitor?:number
+ unidadeConsultada?:UnidadeImagem;unidadesTentadas?:UnidadeImagem[];versaoLeitor?:number;prioridade?:boolean
 }
 export type DadosExamesP6=LeitoState&{examesAutomaticosP6?:Partial<Record<TipoPortalP6,ConsultaAutomaticaP6>>}
 export const INTERVALO_EXAMES_P6=15*60*1000

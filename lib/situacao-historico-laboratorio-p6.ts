@@ -1,3 +1,11 @@
 export function historicoLaboratorioForaPeriodoP6(o:{ordensListadas:number;ordensNoPeriodo:number;falhas:number;pendentes:number;resultados:number}){
  return o.ordensListadas>0&&o.ordensNoPeriodo===0&&o.falhas===0&&o.pendentes===0&&o.resultados===0
 }
+export function estadoFinalLaboratorioP6(o:{identificacao:boolean;parcial:boolean;resultados:number;pendentes:number;estado:string}){
+ if(o.identificacao)return 'identificacao'
+ if(o.parcial)return 'parcial'
+ if(o.resultados)return 'atualizado'
+ if(o.pendentes||o.estado==='pendente')return 'pendente'
+ if(o.estado==='liberado'||o.estado==='sem-exames')return 'sem-exames'
+ return 'parcial'
+}
