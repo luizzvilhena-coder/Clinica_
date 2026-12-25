@@ -1,4 +1,5 @@
 import {ultimasDuasDatasLaboratorioP6} from './exames-automaticos-p6'
+import {historicoLaboratorioForaPeriodoP6} from './situacao-historico-laboratorio-p6'
 import {paginasCulturasDgs,gruposPdfCulturas} from './culturas-pdf-dgs'
 import {procedimentoCultura,culturasFaltantes,type BuscaCulturas} from './culturas-diagnogest'
 import {createHash} from 'node:crypto'
@@ -352,6 +353,8 @@ function continuarEmOutroLote(ctx:RevisaoPortal,limite:number){
 }
 async function lerOrdensShift(tela:Frame,p:PacientePortal,hoje:string,etapa:EtapaPortal,limite:number,ctx:RevisaoPortal,painel:PainelShift){
  const busca=ctx.culturas
+ const ordensListadas=painel.itens.length
+ let ordensNoPeriodo=0
  const blocos:ColetaPortal[]=[]
  const laudo=tela.locator('.scrollHzProcedimento:visible .estiloLinha').first()
  const carregando=tela.locator('[aria-busy=true]:visible,.loading:visible').first()
@@ -401,6 +404,7 @@ async function lerOrdensShift(tela:Frame,p:PacientePortal,hoje:string,etapa:Etap
  }
  let incompletos=0,pendentes=0
  ordensDaFicha:for await(const os of ordens()){
+  ordensNoPeriodo++
   const chave=marcadorPedido(ctx,p,'OS|'+os.codigo)
   if(ctx.anteriores?.has(chave)){ctx.retomados=(ctx.retomados||0)+1;continue}
   if(continuarEmOutroLote(ctx,limite))break
@@ -550,6 +554,9 @@ async function lerOrdensShift(tela:Frame,p:PacientePortal,hoje:string,etapa:Etap
   busca.listaVisivel=!!(busca.filtrados.size||busca.amostras.size||ctx.retomados)
  }
  const lidos=busca?busca.amostras.size:blocos.length
+ if(!busca&&historicoLaboratorioForaPeriodoP6({ordensListadas,ordensNoPeriodo,falhas:ctx.falhas.size,pendentes,resultados:lidos})){
+  return {blocos:[],pendentes,incompletos,estado:'sem-exames',historicoParcial:false,foraPeriodo:true}
+ }
  if(!lidos&&!ctx.retomados&&!pendentes)ctx.falhas.add('lista')
  return {blocos:recentes(blocos),pendentes,incompletos,estado:lidos||ctx.retomados?'liberado':pendentes&&!ctx.falhas.size?'pendente':'conferir',
   historicoParcial:!!(ctx.continuarCulturas||incompletos||ctx.falhas.size||busca?.parcial)}
@@ -1359,4 +1366,5 @@ export async function limparFiltroCulturas(ctx:RevisaoPortal){
  await tela.locator('[aria-busy=true]:visible,.loading:visible').first().waitFor({state:'hidden',timeout:2500})
  return true
 }
+
 

@@ -65,7 +65,7 @@ export async function solicitarExamesP6(a:AlvoExamesP6,tipo:TipoPortalP6,forcar=
  if(identidadeEsperada&&identidadePortal(r.dados)!==identidadeEsperada)return null
  const identidade=identidadePortal(r.dados),anterior=r.dados.examesAutomaticosP6?.[tipo],mesmo=anterior?.identidade===identidade&&anterior.unidade===a.unidade
  if(mesmo&&!forcar&&!contaRestaurada(anterior,tipo,a.unidade)&&(anterior.estado==='consultando'&&anterior.solicitadoEm>Date.now()-270000||anterior.estado==='fila'||anterior.tentarEm&&anterior.tentarEm>Date.now()))return anterior
- const consulta:ConsultaAutomaticaP6={identidade,unidade:a.unidade,estado:pacienteValido(r.dados)?'fila':'identificacao',solicitadoEm:Date.now(),tentativas:mesmo?anterior.tentativas:0,retomar:!!(mesmo&&['parcial','erro'].includes(anterior.estado)),...(mesmo?{laboratorio:anterior.laboratorio,imagens:anterior.imagens,concluidos:anterior.concluidos}:{})}
+ const consulta:ConsultaAutomaticaP6={identidade,unidade:a.unidade,estado:pacienteValido(r.dados)?'fila':'identificacao',solicitadoEm:Date.now(),tentativas:mesmo?anterior.tentativas:0,retomar:!!(mesmo&&['parcial','erro','consultando'].includes(anterior.estado)),...(mesmo?{laboratorio:anterior.laboratorio,imagens:anterior.imagens,concluidos:anterior.concluidos}:{})}
  if(consulta.estado==='identificacao')consulta.aviso='Confira nome completo e data de nascimento na identificação do paciente.'
  await gravarConsulta(a,tipo,consulta)
  return consulta
@@ -123,7 +123,10 @@ export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGl
     const blocos=ultimasDuasDatasLaboratorioP6([...new Map([...(ctx.conferidos||[]),...(r.blocos||[])].map(b=>[b.id,b])).values()])
     const parcial=!!ctx.falhas.size||('historicoParcial' in r&&!!r.historicoParcial)||('incompletos' in r&&!!r.incompletos)
     const errado=['nome','nascimento','cabecalho','nomeCadastro','nascimentoCadastro','duplicado','unidade'].includes(r.estado)
-    final={...progresso,laboratorio:blocos,estado:errado?'identificacao':parcial?'parcial':blocos.length?'atualizado':r.estado==='sem-exames'?'sem-exames':r.estado==='pendente'?'pendente':'parcial',aviso:errado?'A identificação no portal precisa ser conferida.':parcial?'Parte dos resultados foi recebida. Retomando automaticamente os itens restantes.':blocos.length?'Resultados importados.':'Ainda não há resultados liberados confirmados.',concluidos:[...(ctx.concluidos||[])]}
+    const avisoParcial=blocos.length?'Parte dos resultados foi recebida. Retomando automaticamente os itens restantes.':'O DGS ainda não entregou resultados nesta tentativa. A consulta será repetida automaticamente.'
+    final={...progresso,laboratorio:blocos,estado:errado?'identificacao':parcial?'parcial':blocos.length?'atualizado':r.estado==='sem-exames'?'sem-exames':r.estado==='pendente'?'pendente':'parcial',aviso:errado?'A identificação no portal precisa ser conferida.':parcial?avisoParcial:blocos.length?'Resultados importados.':'foraPeriodo' in r&&r.foraPeriodo?'Nenhum pedido de hoje ou ontem foi encontrado nesta lista do DGS. Os exames já salvos foram mantidos.':'Ainda não há resultados liberados confirmados.',concluidos:[...(ctx.concluidos||[])]}
+    if(parcial&&!blocos.length&&!ctx.concluidos?.size)final.tentarEm=Date.now()+60000
+    console.info(JSON.stringify({evento:'p6-historico-laboratorio',numero:a.numero,setor:a.setor,falhas:[...ctx.falhas],estado:r.estado,resultados:blocos.length}))
    }else{
     const itens:Estudo[]=consulta.retomar?(consulta.imagens||[]).filter(e=>e.estado==='liberado'):[];imagensParciais=itens
     const concluidos=new Set(consulta.retomar?consulta.concluidos||[]:[])
@@ -131,7 +134,7 @@ export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGl
     const identificacao=!!r.homonimo||!r.validouUnidade&&!r.listaIncompleta
     final={...progresso,imagens:[...new Map(itens.map(e=>[e.id,e])).values()],concluidos:[...new Set([...concluidos,...r.concluidos])],estado:identificacao?'identificacao':r.parcial?'parcial':itens.length?'atualizado':'sem-exames',aviso:identificacao?'A identificação e o hospital no portal precisam ser conferidos.':r.parcial?'Retomando automaticamente os laudos ainda não lidos.':'Consulta de imagem concluída.'}
    }
-   final.terminadoEm=Date.now();final.etapa=etapa;final.tentarEm=Date.now()+(final.estado==='parcial'?PAUSA_CONTINUACAO_P6:INTERVALO_EXAMES_P6)
+   final.terminadoEm=Date.now();final.etapa=etapa;final.tentarEm=final.tentarEm??Date.now()+(final.estado==='parcial'?PAUSA_CONTINUACAO_P6:INTERVALO_EXAMES_P6)
    await gravarConsulta(a,tipo,final)
    const storage=await portal.page.context().storageState({indexedDB:true}),session:Record<string,Record<string,string>>={}
    for(const frame of portal.page.frames()){

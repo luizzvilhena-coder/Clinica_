@@ -1,5 +1,6 @@
 'use client'
 import {coletasUltimoDiaP6} from '@/lib/laboratorio-gasometria-p6'
+import {laboratoriosSelecionadosResumoP6} from '@/lib/selecao-resumo-laboratorio-p6'
 import {nomeAntibioticoCardP6} from '@/lib/antibioticos-alias-p6'
 import { ResumoGasometria, ResumoSuportes } from './cartoes-resumo-clinico'
 import { rotuloLeitoP6 } from '@/lib/setores-p6'
@@ -97,14 +98,15 @@ function CartaoResumo({titulo,conteudo,complemento,mobile=false,onAbrir,onAbrirH
  </section>
 }
 function CartaoLaboratorio({s,mobile=false}:{s:LeitoState;mobile?:boolean}){
- const historico=coletasUltimoDiaP6(s.labHistory||[])
+ const escolhidos=laboratoriosSelecionadosResumoP6(s.labHistory||[],s.laboratorioSelecaoResumoP6)
+ const historico=escolhidos??coletasUltimoDiaP6(s.labHistory||[])
  const registros:LabSnapshot[]=historico.length?historico.map(item=>{
   const lidos=parseLabText(textoSeguro(item.text))
   const salvos=Object.fromEntries(Object.entries(item.values||{})
    .filter(([,v])=>typeof v==='string'||typeof v==='number')
    .map(([k,v])=>[k,textoSeguro(v)]))
   return {...item,values:{...lidos,...salvos,outrosExames:item.values?.outrosExames??lidos.outrosExames}}
- }):[{date:'',values:currentLab(s),text:''}]
+ }):escolhidos!==null?[]:[{date:'',values:currentLab(s),text:''}]
  const ordem=[...new Set([...LAB_FIELDS.map(([key])=>key),'clcr' as const])]
  const numero=(entrada?:unknown)=>{
   const valor=textoSeguro(entrada)
@@ -133,7 +135,7 @@ function CartaoLaboratorio({s,mobile=false}:{s:LeitoState;mobile?:boolean}){
   return valor
  }
  return <section className={"p6-lab-summary flex min-h-0 "+(mobile?'flex-none':'flex-1')+" flex-col rounded-md border bg-background p-2"}>
-  <div className="mb-0.5 flex shrink-0 items-center justify-between gap-1"><h3 className="text-[17.28px] font-extrabold">Laboratório · última data</h3><span className="text-[14.4px] text-muted-foreground">Demais exames →</span></div>
+  <div className="mb-0.5 flex shrink-0 items-center justify-between gap-1"><h3 className="text-[17.28px] font-extrabold">Laboratório · {escolhidos!==null?'seleção manual':'última data'}</h3><span className="text-[14.4px] text-muted-foreground">Demais exames →</span></div>
   {(campos.length||temExtras)?<div className="min-w-0 overflow-auto pb-0.5" role="region" aria-label="Coletas da última data" tabIndex={0}>
    <div className="min-w-max space-y-1.5 text-[12.96px] leading-[1] tabular-nums sm:text-[14.4px]">
     {registros.map((item,indice)=><div key={item.id||item.date+'-'+indice} className="flex items-start gap-1.5 rounded border border-border/70 bg-card/30 p-1">
@@ -239,5 +241,6 @@ export function ResumoClinicoLateral({numero,setor='UTI',dados,dataSalvamento,to
   </>}
  </aside></>
 }
+
 
 

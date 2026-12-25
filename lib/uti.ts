@@ -408,6 +408,7 @@ export type LeitoState = {
   plaquetas: string
   magnesio: string
   labHistory?: LabSnapshot[]
+  laboratorioSelecaoResumoP6?: import('./selecao-resumo-laboratorio-p6').SelecaoResumoLabP6|null
   outrosLaboratorios: string
   tp: string
   ttpa: string
@@ -1271,6 +1272,7 @@ export function extrairInfusoesPrescricao(itens:string[]):{dva:Record<string,Inf
  }
  return {dva,sedo}
 }
+
 
 
 
