@@ -691,3 +691,43 @@
     }
   }
 }
+
+/* No celular, as ações do laboratório acompanham o conteúdo, sem ampliar
+   letras e alturas para compensar o zoom do editor ou do resumo dos leitos. */
+@layer p6-acoes {
+  html[data-p6-celular] body .p6-section-body [data-p6-lab-compacto] {
+    --acao-zoom: 1;
+    --acao-intervalo: 4px;
+    --acao-padding: 6px;
+  }
+  html[data-p6-celular] body .p6-section-body [data-p6-lab-compacto]
+  button[data-p6-acao]:not([data-p6-x],[data-p6-engrenagem]) {
+    --acao-altura: 30px;
+    min-height: 30px !important;
+    height: auto !important;
+    padding: 4px 6px !important;
+    border-radius: 5px !important;
+    font-size: inherit !important;
+    line-height: 1.2 !important;
+    letter-spacing: normal !important;
+    overflow-wrap: normal !important;
+    word-break: normal !important;
+  }
+  html[data-p6-celular] body .p6-section-body [data-p6-lab-compacto] .p6-laboratorio-acoes {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 4px !important;
+    align-items: stretch !important;
+  }
+  html[data-p6-celular] body .p6-section-body [data-p6-lab-compacto]
+  .p6-laboratorio-acoes > button[data-p6-acao] {
+    grid-column: auto !important;
+    min-height: 32px !important;
+    margin: 0 !important;
+  }
+  html[data-p6-celular] body .p6-section-body [data-p6-lab-compacto]
+  button.p6-acao-excluir[data-p6-acao="perigo"] {
+    min-height: 26px !important;
+    padding: 2px 6px !important;
+    white-space: nowrap !important;
+  }
+}

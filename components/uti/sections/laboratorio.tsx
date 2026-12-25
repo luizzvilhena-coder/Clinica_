@@ -223,7 +223,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
         </div>
       </PainelCulturas>
       {parte!=='culturas'&&<>
-      <div className="order-0 rounded-lg border p-3 space-y-3" aria-label="Importar laboratório">
+      <div data-p6-lab-compacto className="order-0 rounded-lg border p-3 space-y-3" aria-label="Importar laboratório">
         <Field label="Laboratório corrido — digite apenas uma vez">
           <textarea value={textoImportacao} rows={3} readOnly={salvando} onChange={e=>{
             requisicao.current++;leitura.current?.abort();setLendo(false);setBlocosImportados([]);setAviso('');set({outrosLaboratorios:e.target.value})
@@ -273,7 +273,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
 
 
 
-      <div className="order-1 rounded-lg border border-primary/30 p-2 space-y-2" aria-label="Laboratórios recentes">
+      <div data-p6-lab-compacto className="order-1 rounded-lg border border-primary/30 p-2 space-y-2" aria-label="Laboratórios recentes">
         <div data-p6-frame="none" className="p6-laboratorio-historico-topo flex items-center justify-between gap-2">
           <strong className="min-w-0 text-sm text-primary">Laboratórios recentes</strong>
           <button type="button" className={'rounded-md border px-3 py-2 text-sm font-bold '+(mostrarHistorico?'border-red-600 bg-red-600 text-white':'border-emerald-600 bg-emerald-600 text-white')} onClick={()=>setMostrarHistorico(v=>!v)} aria-expanded={mostrarHistorico} data-p6-acao="secundaria"><Clock aria-hidden="true" className="p6-historico-icone"/>{mostrarHistorico?'Fechar histórico':'Abrir histórico'}</button>
