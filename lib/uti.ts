@@ -224,6 +224,7 @@ export type LeitoState = {
  fotosSinaisVitais?: Array<{id:string;data:string;criadoEm:number;caminho:string;formato:string}>
  metasHistoricoP6?: MetaP6[]
  examesImagem?:Array<{id:string;tipo:string;data:string;hora?:string;laudo:string;solicitado?:boolean}>;
+ examesImagemExcluidosP6?:import('./imagens-planilha-p6').ExclusaoImagemPlanilhaP6[];
  rassProfundoNecessario?:boolean;
  camIcu?:Array<{id:string;data:string;turno:string;rass:string;f1:boolean;f2:boolean;f3:boolean;f4?:boolean;resultado:string}>;
   p6Problemas?:Array<{id:string;nome:string;detalhe:string;status:string}>;

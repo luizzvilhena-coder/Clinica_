@@ -4,6 +4,7 @@ import {somenteNomeAntibioticoP6,antibioticoNoInicioP6} from './antibioticos-ali
 import {lerBlocoLabGasoP6,textoResumoLabGasoP6} from './laboratorio-gasometria-p6'
 import {numeroClinicoP6} from './numero-clinico-p6'
 import {espelharTopicosPlanilha,classificarItensPrescricaoPlanilha,itensHistoricoPrescricaoPlanilha} from './planilha-clinica-prescricao'
+import {mesmaImagemPlanilhaP6,imagemExcluidaPlanilhaP6} from './imagens-planilha-p6'
 
 export const PLANILHA_CLINICA_ID=process.env.ECLINIC_PLANILHA_ID||''
 export const PLANILHA_CLINICA_GID=process.env.ECLINIC_PLANILHA_ABA_ID||''
@@ -121,6 +122,15 @@ export function complementarPacientePlanilha(base:LeitoState,p:PacienteFonte,ago
   if(novos.length){next[key]=[...anteriores,...novos];adicionados.push(rotulo)}
  }
  const registroId=(grupo:string,valor:unknown)=>'planilha-'+digest([grupo,valor]).slice(0,32)
+ // A última cópia importada permite respeitar também exclusões anteriores
+ // a esta versão, mesmo quando outra célula muda e o hash da planilha muda.
+ const idsAnteriores=new Set(base.planilhaClinicaP6?.atuais||[])
+ const celulasAnteriores=new Map((base.planilhaClinicaP6?.registros||[]).filter(r=>idsAnteriores.has(r.id)).map(r=>[r.celula.replace(/\d+$/,''),r.valor]))
+ const imagensAnteriores:Array<{id:string;tipo:string;data:string}>=[]
+ if((base.planilhaClinicaP6?.versaoMapeamento||0)>=5)for(let i=150;i<168;i+=3){
+  const tipo=celulasAnteriores.get(coluna(i))||'',data=dataPlanilha(celulasAnteriores.get(coluna(i+1))||'',true),texto=celulasAnteriores.get(coluna(i+2))||''
+  if(tipo&&texto)imagensAnteriores.push({id:registroId('imagem',[tipo,data,texto]),tipo,data})
+ }
  const textual=(s:unknown)=>normalPlanilha(s).replace(/[\s.,;:]+/g,' ').trim()
  const registroDated=(key:string,item:any,identificar:(x:any)=>string,rotulo:string)=>{
   const antigos=Array.isArray(next[key])?next[key]:[]
@@ -178,7 +188,15 @@ export function complementarPacientePlanilha(base:LeitoState,p:PacienteFonte,ago
  for(let i=150;i<168;i+=3)if(c[i]&&c[i+2]){
   const tipo=c[i],data=dataPlanilha(c[i+1],true),texto=c[i+2]
   if(/^(?:RX|TC|RM|USG|US|ECG|ECO|TOMO|RESSON|ULTRASS|DOPPLER|ANGIO|EDA|COLONOSCOPIA|ENDOSCOPIA)/i.test(tipo)){
-   registroDated('examesImagem',{id:registroId('imagem',[tipo,data,texto]),tipo,data,laudo:texto,solicitado:false},x=>normalPlanilha(x.tipo)+'|'+x.data+(x.hora||'')+(x.data?'':'|'+textual(x.laudo)),'Exames de imagem')
+   const item={id:registroId('imagem',[tipo,data,texto]),tipo,data,laudo:texto,solicitado:false}
+   if(imagemExcluidaPlanilhaP6(next.examesImagemExcluidosP6,item))continue
+   const existente=next.examesImagem?.find(x=>mesmaImagemPlanilhaP6(x,item))
+   if(existente){
+    if(!existente.id.startsWith('mm-')&&textual(existente.laudo)!==textual(texto))divergencias.add('Exames de imagem')
+    continue
+   }
+   if(imagensAnteriores.some(x=>mesmaImagemPlanilhaP6(x,item)))continue
+   registroDated('examesImagem',item,x=>normalPlanilha(x.tipo)+'|'+x.data+(x.hora||'')+(x.data?'':'|'+textual(x.laudo)),'Exames de imagem')
   }else if(/cultura|baciloscopia|baar|\btrm\b/i.test(tipo)){
    const item={texto:tipo+'\n'+texto,data}
    const existentes=(next.outrasCulturas||[]).filter((x:any)=>x.data===data&&normalPlanilha(x.texto).startsWith(normalPlanilha(tipo)))
@@ -313,3 +331,4 @@ export function planejarSincronizacaoPlanilha(pacientes:PacienteFonte[],atuais:L
  }
  return {operacoes,detalhes}
 }
+

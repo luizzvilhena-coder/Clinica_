@@ -1,5 +1,6 @@
 import {ExamesAutomaticosP6} from '../exames-automaticos-p6'
 import {compactarLaudo,normalizar,identidadePortal} from '@/lib/portal-imagem'
+import {lembrarExclusaoImagemPlanilhaP6} from '@/lib/imagens-planilha-p6'
 import {useEffect,useRef,useState} from 'react'
 import {InclusaoRegistroP6} from '../inclusao-registro-p6'
 import {imagensPorDataP6,FaixaPreviasP6,PreviaRegistroP6} from '../previas-registros-p6'
@@ -102,8 +103,14 @@ export function ExamesImagem({s,update,confirmarSalvamento,hoje,hospital,numero,
  const exames=imagensPorDataP6(s).filter(x=>!!x.laudo?.trim())
  const excluir=()=>{
   if(!editId||!window.confirm('Excluir este exame de imagem?'))return
-  update(st=>({...st,examesImagem:(st.examesImagem||[]).filter(a=>a.id!==editId),
-   p6Pendencias:(st.p6Pendencias||[]).filter(p=>p.id!=='imagem:'+editId)}))
+  update(st=>{
+   if(identidadePortal(st)!==identidade)return st
+   const item=st.examesImagem?.find(a=>a.id===editId)
+   if(!item)return st
+   return {...st,examesImagem:(st.examesImagem||[]).filter(a=>a.id!==editId),
+    examesImagemExcluidosP6:lembrarExclusaoImagemPlanilhaP6(st.examesImagemExcluidosP6,item),
+    p6Pendencias:(st.p6Pendencias||[]).filter(p=>p.id!=='imagem:'+editId)}
+  })
   limpar()
  }
  const adicionar=()=>{
@@ -140,3 +147,4 @@ export function ExamesImagem({s,update,confirmarSalvamento,hoje,hospital,numero,
   {!exames.length&&<p className="text-sm text-muted-foreground">Nenhum exame com laudo salvo.</p>}
  </div>
 }
+
