@@ -17,6 +17,27 @@ const normalNome=(n:string)=>normalizar(n).replace(/[\u200B-\u200D\uFEFF]/g,'').
 type Andamento={id:string;date:string;horaColeta:string;pedido:boolean;situacaoPortal:'pendente'|'incompleto';exame:string}
 const naoPronto=/\b(?:n[aã]o pront[oa]s?|ainda n[aã]o (?:dispon[ií]vel|liberad[oa])|n[aã]o liberad[oa]|pendentes?|aguardando|em (?:processamento|andamento|an[aá]lise|incuba[cç][aã]o)|a liberar|a coletar|n[aã]o coletad[ao])\b/i
 export type RevisaoPortal={entrada?:string;limite?:number;continuarCulturas?:boolean;naFicha?:(tela:Frame)=>Promise<boolean>;filtroAtivo?:Frame;publicar?:()=>Promise<void>;anteriores?:Set<string>;concluidos?:Set<string>;retomados?:number;andamentos?:Map<string,Andamento>;culturas?:BuscaCulturas;falhas:Set<string>;conferidos?:ColetaPortal[];cnes?:UnidadeImagem}
+export async function diagnosticoNavegacaoDgsP6(page:Page){
+ const quadros=[]
+ for(const frame of page.frames()){
+  if(frame.isDetached()||!frame.url().startsWith(origem+'/'))continue
+  try{quadros.push(await frame.evaluate(()=>{
+   const visivel=(el:Element)=>!!el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden'
+   const limpar=(v:string)=>v.replace(/\s+/g,' ').trim()
+   const comando=/^(?:(?:visualizar|ver|abrir|consultar|imprimir|exibir|mostrar|ocultar|selecionar|listar|gerar)\b|[úu]ltim[oa]s?\b|pr[oó]xim[oa]s?\b|anteriores?\b|voltar\b|fechar\b|hist[oó]rico\b|resultados?\b|procedimentos?\b|ordens? de servi[cç]o\b|pedidos?\b)/i
+   const botoes=Array.from(document.querySelectorAll<HTMLElement>('button,a,[role=button],input[type=button],input[type=submit]')).filter(visivel).map(el=>{
+    const texto=limpar(el.innerText||el.getAttribute('value')||el.title||el.getAttribute('aria-label')||'')
+    return {id:el.id,tag:el.tagName,classe:el.className,texto:comando.test(texto)&&texto.length<90?texto:'',desabilitado:el.matches(':disabled,[aria-disabled=true]')}
+   }).filter(el=>el.texto||el.id).slice(0,45)
+   const tabelas=Array.from(document.querySelectorAll('table,[role=table],[role=grid]')).filter(visivel).map(t=>({
+    id:t.id,linhas:t.querySelectorAll('tr,[role=row]').length,cabecalhos:Array.from(t.querySelectorAll('th,[role=columnheader]'),el=>limpar(el.textContent||'')).filter(s=>s.length<45&&/^(?:data|hora|exame|procedimento|material|amostra|status|situa[cç][aã]o|resultado|coleta|libera[cç][aã]o|pedido|ordem|o\.?s\.?|nascimento|nome|paciente|sexo|selecionar)\b/i.test(s))
+   })).slice(0,12)
+   const seletores=Array.from(document.querySelectorAll<HTMLSelectElement>('select')).filter(visivel).map(el=>({id:el.id,opcoes:Array.from(el.options).map(o=>({data:o.text.match(/\d\d[./-]\d\d[./-]\d{4}/)?.[0]||'',selecionada:o.selected,desabilitada:o.disabled}))}))
+   return {pagina:location.pathname,botoes,tabelas,seletores,laudos:document.querySelectorAll('.scrollHzProcedimento').length,linhasLaudo:document.querySelectorAll('.scrollHzProcedimento .estiloLinha').length,ordensMarcadas:document.querySelectorAll('[data-eclinic-os]').length,checkboxes:Array.from(document.querySelectorAll<HTMLInputElement>('input[type=checkbox]')).filter(visivel).map(el=>({id:el.id,marcado:el.checked,desabilitado:el.disabled}))}
+  }))}catch{}
+ }
+ return quadros
+}
 type ReferenciaPedido={material?:string;codigoPedido:string;codigoAmostra:string;procedimento:string;solicitacao:string}
 
 function identidadeLaudo(cabecalho:string,p:PacientePortal){

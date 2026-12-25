@@ -4,7 +4,7 @@ import {createHash,randomUUID} from 'node:crypto'
 import type {BlocoLabGasoP6} from './laboratorio-gasometria-p6'
 import {bancoPortaisP6,mudarMetadadosP6,CHAVE_PORTAIS,guardarSessaoPortalP6,abrirSessaoPortalP6} from './metadados-portais-server-p6'
 import {abrirPortal,lerMobilemed,entrarMobilemedP6,falhaPortal} from './mobilemed-server'
-import {lerDiagnogest,entrarDiagnogestP6,type RevisaoPortal} from './diagnogest-server'
+import {lerDiagnogest,entrarDiagnogestP6,diagnosticoNavegacaoDgsP6,type RevisaoPortal} from './diagnogest-server'
 import {identidadePortal,pacienteValido,unidadePlantao,type UnidadeImagem,type Estudo} from './portal-imagem'
 import {importarExamesAutomaticosP6,ultimasDuasDatasLaboratorioP6,INTERVALO_EXAMES_P6,type TipoPortalP6,type DadosExamesP6,type ConsultaAutomaticaP6} from './exames-automaticos-p6'
 
@@ -136,6 +136,7 @@ export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGl
      if(parcial&&!blocos.length&&!ctx.concluidos?.size)final.tentarEm=Date.now()+60000
     }
     console.info(JSON.stringify({evento:'p6-historico-laboratorio',numero:a.numero,setor:a.setor,unidade:unidadeConta,falhas:[...ctx.falhas],estado:r.estado,resultados:blocos.length}))
+    if(!blocos.length&&ctx.falhas.has('lista'))console.info(JSON.stringify({evento:'p6-dgs-navegacao',numero:a.numero,quadros:await diagnosticoNavegacaoDgsP6(portal.page)}))
    }else{
     const itens:Estudo[]=consulta.retomar?(consulta.imagens||[]).filter(e=>e.estado==='liberado'):[];imagensParciais=itens
     const concluidos=new Set(consulta.retomar?consulta.concluidos||[]:[])
