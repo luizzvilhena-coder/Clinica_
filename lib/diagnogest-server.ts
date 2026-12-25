@@ -16,7 +16,7 @@ const inicioJanelaLaboratorio=(hoje:string)=>new Date(Date.parse(hoje+'T12:00:00
 const normalNome=(n:string)=>normalizar(n).replace(/[\u200B-\u200D\uFEFF]/g,'').replace(/['’.-]/g,' ').replace(/\s+/g,' ').trim()
 type Andamento={id:string;date:string;horaColeta:string;pedido:boolean;situacaoPortal:'pendente'|'incompleto';exame:string}
 const naoPronto=/\b(?:n[aã]o pront[oa]s?|ainda n[aã]o (?:dispon[ií]vel|liberad[oa])|n[aã]o liberad[oa]|pendentes?|aguardando|em (?:processamento|andamento|an[aá]lise|incuba[cç][aã]o)|a liberar|a coletar|n[aã]o coletad[ao])\b/i
-export type RevisaoPortal={entrada?:string;limite?:number;continuarCulturas?:boolean;naFicha?:(tela:Frame)=>Promise<boolean>;filtroAtivo?:Frame;publicar?:()=>Promise<void>;anteriores?:Set<string>;concluidos?:Set<string>;retomados?:number;andamentos?:Map<string,Andamento>;culturas?:BuscaCulturas;falhas:Set<string>;conferidos?:ColetaPortal[];cnes?:UnidadeImagem}
+export type RevisaoPortal={entrada?:string;limite?:number;continuarCulturas?:boolean;naFicha?:(tela:Frame)=>Promise<boolean>;filtroAtivo?:Frame;publicar?:()=>Promise<void>;anteriores?:Set<string>;concluidos?:Set<string>;retomados?:number;andamentos?:Map<string,Andamento>;culturas?:BuscaCulturas;falhas:Set<string>;conferidos?:ColetaPortal[];cnes?:UnidadeImagem;errosNavegacao?:{etapa:string;erro:string;data:string}[]}
 export async function diagnosticoNavegacaoDgsP6(page:Page){
  const quadros=[]
  for(const frame of page.frames()){
@@ -35,7 +35,7 @@ export async function diagnosticoNavegacaoDgsP6(page:Page){
    const seletores=Array.from(document.querySelectorAll<HTMLSelectElement>('select')).filter(visivel).map(el=>({id:el.id,opcoes:Array.from(el.options).map(o=>({data:o.text.match(/\d\d[./-]\d\d[./-]\d{4}/)?.[0]||'',selecionada:o.selected,desabilitada:o.disabled}))}))
    const forma=(texto:string)=>limpar(texto).replace(/[a-zÀ-ÿ]/gi,'a').replace(/\d/g,'0').slice(0,110)
    const ordens=Array.from(document.querySelectorAll<HTMLElement>('a[id^="campo_"]')).filter(visivel).slice(0,10).map(el=>({selecionada:el.matches('.osMarcada'),forma:forma(el.innerText),pai:forma((el.parentElement?.innerText||'').slice(0,400)),datas:(el.parentElement?.innerText||el.innerText).match(/\d\d[./-]\d\d[./-](?:\d{4}|\d{2})(?!\d)/g)?.slice(0,3)}))
-   return {pagina:location.pathname,osDiagnostico:document.body.getAttribute('data-eclinic-os-diagnostico'),laudos:document.querySelectorAll('.scrollHzProcedimento').length,linhasLaudo:document.querySelectorAll('.scrollHzProcedimento .estiloLinha').length,ordensMarcadas:document.querySelectorAll('[data-eclinic-os]').length,ordens,tabelas,seletores,botoes:botoes.slice(0,14),checkboxes:Array.from(document.querySelectorAll<HTMLInputElement>('input[type=checkbox]')).filter(visivel).map(el=>({id:el.id,marcado:el.checked,desabilitado:el.disabled}))}
+   return {pagina:location.pathname,osDiagnostico:document.body.getAttribute('data-eclinic-os-diagnostico'),laudos:document.querySelectorAll('.scrollHzProcedimento').length,linhasLaudo:document.querySelectorAll('.scrollHzProcedimento .estiloLinha').length,ordensMarcadas:document.querySelectorAll('[data-eclinic-os]').length,ordens,tabelas,seletores,botoes:botoes.filter(b=>b.id.startsWith('control_')||b.texto).slice(0,20),checkboxes:Array.from(document.querySelectorAll<HTMLInputElement>('input[type=checkbox]')).filter(visivel).map(el=>({id:el.id,marcado:el.checked,desabilitado:el.disabled}))}
   }))}catch{}
  }
  return quadros
@@ -489,17 +489,20 @@ async function lerOrdensShift(tela:Frame,p:PacientePortal,hoje:string,etapa:Etap
   if(Date.now()>=limite){ctx.falhas.add('tempo');break}
   etapa('historico')
   let falha='troca'
+  let passo='voltar-procedimentos'
   let nova:Page|undefined
   try{
    if(ctx.cnes)await conferirUnidadeInformada(tela,ctx.cnes)
    if(await procedimentos.isVisible()||await laudo.isVisible())await voltar()
    const atual=await ordensShift(tela,!!busca)
+   passo='selecionar-ordem'
    if(atual.ativa!==os.codigo){
     const alvo=tela.locator('[data-eclinic-os="'+os.codigo+'"]')
     if(await alvo.count()!==1)throw Error('troca')
     await alvo.click({timeout:2000})
    }
    const ate=Math.min(limite,Date.now()+4000)
+   passo='aguardar-grade-da-ordem'
    let lista:Awaited<ReturnType<typeof pedidosDaFicha>>=[]
    let anterior='',estavel=false
    do{
@@ -514,6 +517,7 @@ async function lerOrdensShift(tela:Frame,p:PacientePortal,hoje:string,etapa:Etap
    if(!estavel||(await ordensShift(tela,!!busca,!!busca)).ativa!==os.codigo)throw Error('troca')
    if(ctx.cnes)await conferirUnidadeInformada(tela,ctx.cnes)
    const corpo=await tela.locator('body').innerText({timeout:1200})
+   passo='conferir-identificacao'
    const erro=identidadeLaudo(corpo.split(/ordens\s+de\s+servi[cç]o/i)[0],p)
    if(erro){ctx.falhas.add(erro);incompletos++;break}
 
@@ -539,16 +543,19 @@ async function lerOrdensShift(tela:Frame,p:PacientePortal,hoje:string,etapa:Etap
    const lidas=()=>busca?[...busca.amostras.values()].filter(a=>antes?.get(a.id)!==a):[]
    const abrirSelecao=async(selecao:typeof prontos)=>{
     falha='abertura'
+    passo='marcar-procedimentos'
     for(const item of selecao){
      const caixa=item.linha.locator('input[type=checkbox]:visible:enabled').first()
      if(await caixa.isVisible()&&!await caixa.isChecked())await caixa.check({timeout:1200})
     }
     if((await ordensShift(tela,!!busca,!!busca)).ativa!==os.codigo){falha='troca';throw Error(falha)}
     etapa('resultado')
+    passo='clicar-visualizar-resultados'
     const abertas=new Set(tela.page().context().pages())
     await visualizar.click({timeout:2000})
     let documento:Frame|undefined
     const fim=Math.min(limite,Date.now()+6200)
+    passo='aguardar-laudo'
     do{
      await tela.waitForTimeout(busca?100:160)
      nova=tela.page().context().pages().find(pg=>!abertas.has(pg)&&!pg.isClosed())
@@ -563,12 +570,14 @@ async function lerOrdensShift(tela:Frame,p:PacientePortal,hoje:string,etapa:Etap
     if(!documento)throw Error('abertura')
     await estabilizarLaudo(documento,limite,busca?selecao.length:1)
     const selecionada=(await ordensShift(tela,!!busca,!!busca)).ativa
+    passo='conferir-ordem-do-laudo'
     const cab=(await documento.locator('body').innerText({timeout:1500})).split(/imprimir laudo/i).at(-1)||''
     const codigo=cab.match(/(?:^|\s)(?:O\.?\s*S\.?|Ordem de servi[cç]o)\s*[:#-]?\s*(\d+(?:[./-]\d+){0,4})\b/i)?.[1]
     if(selecionada&&selecionada!==os.codigo||!selecionada&&codigo!==os.codigo||codigo&&codigo!==os.codigo&&!/ordens\s+de\s+servi[cç]o/i.test(cab)){
      falha='troca';throw Error(falha)
     }
     etapa('resumo')
+    passo='ler-documento'
     const unico=selecao.length===1?selecao[0]:undefined
     return lerDocumento(documento,p,hoje,ctx,{codigoPedido:os.codigo,solicitacao,
      material:unico?.material,codigoAmostra:unico?.codigoAmostra||'',procedimento:unico?.procedimento||''})
@@ -623,6 +632,7 @@ async function lerOrdensShift(tela:Frame,p:PacientePortal,hoje:string,etapa:Etap
   }catch(e){
    if(e instanceof Error&&['origem','ambiguo','divergente'].includes(e.message))throw e
    ctx.falhas.add(falha)
+   ;(ctx.errosNavegacao??=[]).push({etapa:passo,erro:e instanceof Error?(e.name+': '+e.message.split('\n')[0]).replace(/\d{5,}/g,'#').slice(0,240):'erro',data:os.ordem.slice(0,10)})
    incompletos++
    andamento(ctx,p,hoje,os.ordem,true,'incompleto','',os.codigo)
    if(tela.isDetached())break

@@ -141,6 +141,7 @@ export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGl
     console.info(JSON.stringify({evento:'p6-historico-laboratorio',numero:a.numero,setor:a.setor,unidade:unidadeConta,falhas:[...ctx.falhas],estado:r.estado,resultados:blocos.length}))
     if(!blocos.length&&ctx.falhas.size){
      const quadros=await diagnosticoNavegacaoDgsP6(portal.page)
+     await mudarMetadadosP6(meta=>({...meta,[CHAVE_PORTAIS]:{...meta[CHAVE_PORTAIS],ultimoDiagnosticoLaboratorio:{numero:a.numero,setor:a.setor,unidade:unidadeConta,em:Date.now(),falhas:[...ctx.falhas],erros:ctx.errosNavegacao||[],quadros}}})).catch(()=>{})
      console.info(JSON.stringify({evento:'p6-dgs-navegacao',numero:a.numero,quadros}))
      console.info(JSON.stringify({evento:'p6-dgs-controles',numero:a.numero,quadros:quadros.map(q=>({pagina:q.pagina,botoes:q.botoes,tabelas:q.tabelas,checkboxes:q.checkboxes}))}))
     }
