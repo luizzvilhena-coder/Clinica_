@@ -16,7 +16,7 @@ class Elemento{
 }
 function tela(links){
  const document={body:new Elemento('Resultados do paciente — sem títulos de ordens de serviço'),querySelectorAll:s=>s==='a[id^="campo_"]'?links:s==='[data-eclinic-os]'?links.filter(l=>l.attrs['data-eclinic-os']):[]}
- return {url:()=>origem+'/shift/lis/diagnogest/elis/s01.iu.interface.web.consulta.Resultado.cls',evaluate:async(fn,input)=>vm.runInNewContext('('+fn.toString()+')(input)',{document,input,HTMLElement:Elemento})}
+ return {url:()=>origem+'/shift/lis/diagnogest/elis/s01.iu.interface.web.consulta.Resultado.cls',evaluate:async(fn,input)=>vm.runInNewContext('('+fn.toString()+')(input)',{document,input,HTMLElement:Elemento,getComputedStyle:el=>({visibility:el.visibilidade||'visible'})})}
 }
 test('lê links de OS sem o título antigo, incluindo a data em dois dígitos',async()=>{
  const atual=new Elemento('O.S. 111-00000-002\n24/12/26 21:50',true),anterior=new Elemento('111-00000-001')
@@ -31,9 +31,9 @@ test('consulta da OS ativa usa osMarcada e ignora links ocultos',async()=>{
  const r=await ordensShift(tela([oculta,atual]),false,true)
  assert.equal(r.ativa,'111-00000-002');assert.equal(r.itens.length,0)
 })
-test('duas ordens marcadas não são interpretadas como uma seleção única',async()=>{
+test('duas ordens marcadas preservam a lista sem adivinhar uma seleção única',async()=>{
  const r=await ordensShift(tela([new Elemento('111-00000-002\n24/12/2026',true),new Elemento('111-00000-001\n23/12/2026',true)]))
- assert.equal(r.ativa,'');assert.equal(r.itens.length,0)
+ assert.equal(r.ativa,'');assert.equal(r.itens.length,2)
 })
 test('não interpreta uma tela de outra origem',async()=>{
  const f=tela([]);f.url=()=> 'https://exemplo.invalid/'
@@ -43,5 +43,15 @@ test('links de ordens continuam válidos no contêiner de rolagem e com espaços
  const link=new Elemento('111-00000-001\n23/12/2026 - 19:48',true)
  link.emRolagem=true;link.parentElement=new Elemento('Rolagem');link.textContent=' '.repeat(3000)+link.innerText
  const r=await ordensShift(tela([link]))
+ assert.equal(r.ativa,'111-00000-001');assert.equal(r.itens.length,1)
+})
+test('não descarta a lista sem seleção inicial; ignora marcador invisível por CSS',async()=>{
+ const atual=new Elemento('111-00000-002\n24/12/2026'),oculta=new Elemento('111-00000-001\n23/12/2026',true)
+ oculta.visibilidade='hidden'
+ const r=await ordensShift(tela([atual,oculta]))
+ assert.equal(r.ativa,'');assert.equal(r.itens.length,1)
+})
+test('repetição da mesma OS no próprio cartão não invalida a linha',async()=>{
+ const r=await ordensShift(tela([new Elemento('111-00000-001 23/12/2026 - 19:48 OS 111-00000-001',true)]))
  assert.equal(r.ativa,'111-00000-001');assert.equal(r.itens.length,1)
 })
