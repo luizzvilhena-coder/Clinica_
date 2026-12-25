@@ -9,3 +9,6 @@ export function estadoFinalLaboratorioP6(o:{identificacao:boolean;parcial:boolea
  if(o.estado==='liberado'||o.estado==='sem-exames')return 'sem-exames'
  return 'parcial'
 }
+export function gradeProcedimentosLaboratorioP6(titulos:string[]){
+ return titulos.some(t=>/procedimento|exame/i.test(t))&&titulos.some(t=>/entrega|status|situaç/i.test(t))
+}

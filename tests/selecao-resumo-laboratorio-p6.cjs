@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict')
 const {test}=require('node:test')
 const {iniciarSelecaoResumoLabP6:iniciar,alterarSelecaoResumoLabP6:alterar,estadoSelecaoResumoLabP6:estado,laboratoriosSelecionadosResumoP6:ler,chaveExtraResumoLabP6:extra,mesmaSelecaoResumoLabP6:mesma}=require('../lib/selecao-resumo-laboratorio-p6.ts')
-const {historicoLaboratorioForaPeriodoP6:foraPeriodo,estadoFinalLaboratorioP6:estadoFinal}=require('../lib/situacao-historico-laboratorio-p6.ts')
+const {historicoLaboratorioForaPeriodoP6:foraPeriodo,estadoFinalLaboratorioP6:estadoFinal,gradeProcedimentosLaboratorioP6:grade}=require('../lib/situacao-historico-laboratorio-p6.ts')
 const coleta=(id,date,values,horaColeta='')=>({id,date,horaColeta,values,text:'Texto original com todos os resultados'})
 const rotina=coleta('rotina','2026-12-24',{hb:'8,5',creat:'1,1'})
 const trop=coleta('troponina','2026-12-24',{troponina:'0,02'})
@@ -67,4 +67,9 @@ test('histórico concluído sem resultado recente termina sem repetir; falha rea
  assert.equal(estadoFinal({...c,parcial:true}),'parcial')
  assert.equal(estadoFinal({...c,estado:'conferir'}),'parcial')
  assert.equal(estadoFinal({...c,identificacao:true}),'identificacao')
+})
+test('grade de procedimentos é reconhecida pelos cabeçalhos, mesmo com a classe usada no laudo',()=>{
+ assert.equal(grade(['','Procedimento','Data/hora entrega','Status','Material']),true)
+ assert.equal(grade(['Exame','Situação']),true)
+ assert.equal(grade(['Resultado','Valor de referência']),false)
 })

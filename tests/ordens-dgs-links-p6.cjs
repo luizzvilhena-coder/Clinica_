@@ -5,7 +5,7 @@ assert.ok(inicio>0&&fim>inicio)
 const codigo=stripTypeScriptTypes(source.slice(inicio,fim))
 const origem='https://dgs.shiftcloud.com.br'
 const ordemPedido=t=>{const m=t.match(/(\d\d)[/.-](\d\d)[/.-](\d{4}|\d{2})(?:\s*(?:às|[-–])?\s*(\d\d:\d\d))?/);return m?(m[3].length===2?'20':'')+m[3]+'-'+m[2]+'-'+m[1]+' '+(m[4]||''):''}
-const {ordensShift,aguardarOrdensShift}=vm.runInNewContext(codigo+';({ordensShift,aguardarOrdensShift})',{origem,ordemPedido})
+const {ordensShift,aguardarOrdensShift,voltarProcedimentosShift}=vm.runInNewContext(codigo+';({ordensShift,aguardarOrdensShift,voltarProcedimentosShift})',{origem,ordemPedido})
 class Elemento{
  constructor(texto,selecionada=false,visivel=true){this.innerText=this.textContent=texto;this.selecionada=selecionada;this.visivel=visivel;this.attrs={};this.childNodes=[];this.parentElement=null}
  matches(s){return s==='.osMarcada'&&this.selecionada}
@@ -66,4 +66,9 @@ test('não espera quando a lista de ordens já está carregada',async()=>{
  const f=tela([new Elemento('111-00000-001 23/12/2026',true)])
  f.locator=()=>assert.fail('lista já disponível')
  assert.equal((await aguardarOrdensShift(f,Date.now()+10000)).itens.length,1)
+})
+test('retorno à grade espera Visualizar resultados e não o desaparecimento da classe compartilhada',async()=>{
+ const eventos=[]
+ await voltarProcedimentosShift({isVisible:async()=>true,click:async()=>eventos.push('voltar')},{waitFor:async o=>{assert.equal(o.state,'visible');eventos.push('grade')}},{waitFor:async o=>{assert.equal(o.state,'hidden');eventos.push('carregamento')}})
+ assert.deepEqual(eventos,['voltar','grade','carregamento'])
 })

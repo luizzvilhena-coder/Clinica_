@@ -1,9 +1,9 @@
 import {ultimasDuasDatasLaboratorioP6} from './exames-automaticos-p6'
-import {historicoLaboratorioForaPeriodoP6} from './situacao-historico-laboratorio-p6'
+import {historicoLaboratorioForaPeriodoP6,gradeProcedimentosLaboratorioP6} from './situacao-historico-laboratorio-p6'
 import {paginasCulturasDgs,gruposPdfCulturas} from './culturas-pdf-dgs'
 import {procedimentoCultura,culturasFaltantes,type BuscaCulturas} from './culturas-diagnogest'
 import {createHash} from 'node:crypto'
-import type {Page,Frame} from 'playwright-core'
+import type {Page,Frame,Locator} from 'playwright-core'
 import {normalizar,dataValida,type PacientePortal,type UnidadeImagem} from './portal-imagem'
 import {aguardarPainel,preencherEntrada,type AcessoPortal,type EtapaPortal} from './mobilemed-server'
 import {lerLaboratorioLocalP6,reunirColetas} from './importacao-laboratorio-local-p6'
@@ -261,14 +261,15 @@ async function pedidosDaFicha(tela:Frame,p:PacientePortal,hoje:string,culturas=f
    [b.title,b.getAttribute('aria-label'),b.getAttribute('value')].some(t=>/^visualizar (?:resultado|laudo)/i.test(t||''))))
   // Sem :scope o próprio tr satisfaz "tr td", descartando toda linha comum.
   return {i,titulos,excluir,campos,dicas,coluna,direto,laudo:!!el.closest('.scrollHzProcedimento'),aninhada:!!el.querySelector(':scope tr td,:scope [role=row] [role=gridcell]'),texto:(el as HTMLElement).innerText.trim()}
- }),culturas&&daOrdem)
+ }),daOrdem)
  const opcoes=[]
  const ocorrencias=new Map<string,number>()
  for(const m of metadados){
-  if(m.aninhada||!m.campos.length||m.laudo)continue
+  if(m.aninhada||!m.campos.length)continue
+  const procedimentoDaOrdem=gradeProcedimentosLaboratorioP6(m.titulos)
+  if(m.laudo&&!procedimentoDaOrdem)continue
   const nasc=m.titulos.findIndex(t=>/nasc/i.test(t))
   if(nasc>=0&&(!m.titulos.some(t=>/procedimento|exame|pedido|coleta|atendimento|protocolo|requisiç/i.test(t))||ordemPedido(m.campos[nasc]||'').slice(0,10)!==p.dataNascimento))continue
-  const procedimentoDaOrdem=m.titulos.some(t=>/procedimento|exame/i.test(t))&&m.titulos.some(t=>/entrega|status|situaç/i.test(t))
   if(daOrdem&&!procedimentoDaOrdem)continue
   const datas=m.campos.map((c,i)=>m.excluir[i]||/libera|entrega|prazo|previs[aã]o/i.test(c)||procedimentoDaOrdem&&!m.titulos[i]?'':ordemPedido(c))
   const indice=datas[m.coluna]?m.coluna:datas.findIndex(Boolean)
@@ -412,6 +413,13 @@ async function aguardarOrdensShift(tela:Frame,limite:number){
  if(await links.count())painel=await ordensShift(tela)
  return painel
 }
+async function voltarProcedimentosShift(procedimentos:Locator,visualizar:Locator,carregando:Locator){
+ if(await procedimentos.isVisible())await procedimentos.click({timeout:1800})
+ // A grade e o laudo reutilizam scrollHzProcedimento; esperar o comando da
+ // grade, pois a presença da classe não indica qual visualização está aberta.
+ await visualizar.waitFor({state:'visible',timeout:3000})
+ await carregando.waitFor({state:'hidden',timeout:2000})
+}
 type PainelShift=Awaited<ReturnType<typeof ordensShift>>
 // O leitor continua na próxima requisição somente se já avançou na lista.
 function continuarEmOutroLote(ctx:RevisaoPortal,limite:number){
@@ -430,9 +438,7 @@ async function lerOrdensShift(tela:Frame,p:PacientePortal,hoje:string,etapa:Etap
   .or(tela.locator('input[value^="Visualizar procedimento" i]:visible,[title^="Visualizar procedimento" i]:visible')).first()
  const visualizar=verResultado(tela).or(tela.getByText(rotuloVer).filter({visible:true})).first()
  async function voltar(){
-  if(await procedimentos.isVisible())await procedimentos.click({timeout:1800})
-  await laudo.waitFor({state:'hidden',timeout:2000})
-  await carregando.waitFor({state:'hidden',timeout:2000})
+  await voltarProcedimentosShift(procedimentos,visualizar,carregando)
  }
  // Há versões que só montam os próximos cartões depois de avançar a seta.
  // A paginação de CULT não herda o corte de cinco dias do laboratório.
@@ -544,7 +550,8 @@ async function lerOrdensShift(tela:Frame,p:PacientePortal,hoje:string,etapa:Etap
      nova=tela.page().context().pages().find(pg=>!abertas.has(pg)&&!pg.isClosed())
      for(const f of (nova||tela.page()).frames()){
       if(f.isDetached()||!f.url().startsWith(origem+'/'))continue
-      if(await f.locator('.scrollHzProcedimento:visible .estiloLinha').count()){documento=f;break}
+      const retorno=f.getByText(/^\s*visualizar procedimentos?\s*$/i).filter({visible:true}).or(f.locator('input[value^="Visualizar procedimento" i]:visible,[title^="Visualizar procedimento" i]:visible')).first()
+      if(await f.locator('.scrollHzProcedimento:visible .estiloLinha').count()&&(nova||await retorno.isVisible())){documento=f;break}
       if(await f.getByText(/coleta\s*:?\s*\d{2}\/\d{2}/i).first().isVisible()&&
        await f.getByText(/liberação\s*:|liberad[oa] em|assinado em/i).first().isVisible()){documento=f;break}
      }
