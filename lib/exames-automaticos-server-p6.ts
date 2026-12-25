@@ -122,6 +122,7 @@ export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGl
   if(!acesso){await gravarConsulta(a,tipo,{...consulta,estado:'erro',aviso:'A conta deste hospital ainda não está configurada.',tentarEm:Date.now()+INTERVALO_EXAMES_P6});return}
   const reserva=await reservarConta({...a,unidade:unidadeConta},tipo);if(!reserva)return
   let contaTentarEm=0,laboratorioParcial:BlocoLabGasoP6[]=[],imagensParciais:Estudo[]=[]
+  let ctxBusca:RevisaoPortal|undefined
   let portal:Awaited<ReturnType<typeof abrirPortal>>|undefined,sessaoNova:any,etapa='inicio',watchdog:ReturnType<typeof setTimeout>|undefined
   const fingerprint=createHash('sha256').update(acesso.usuario+'\0'+acesso.senha).digest('hex')
   const salvo=reserva.estado?abrirSessaoPortalP6(reserva.estado):null
@@ -135,6 +136,7 @@ export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGl
    let final:ConsultaAutomaticaP6
    if(tipo==='laboratorio'){
     const ctx:RevisaoPortal={falhas:new Set(),conferidos:consulta.retomar?(consulta.laboratorio||[]).map(b=>({...b,horaColeta:b.horaColeta,rotulos:b.rotulos,pendencias:b.pendencias,gasometrias:b.gasometrias?.map((g,i)=>({...g,id:g.id||b.id+':g:'+i}))})):[],anteriores:new Set(consulta.retomar?consulta.concluidos||[]:[]),concluidos:new Set(consulta.retomar?consulta.concluidos||[]:[]),limite:fim,entrada:estado?.entrada}
+    ctxBusca=ctx
     let ultimaPublicacao=0
     ctx.publicar=async()=>{
      laboratorioParcial=resultadosDisponiveisLaboratorioP6(ctx.conferidos||[])
@@ -179,6 +181,10 @@ export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGl
    sessaoNova={fingerprint,testadoEm:salvo?.testadoEm||Date.now(),browser:{storage,session,entrada:portal.page.url()}}
    console.info(JSON.stringify({evento:'p6-exames',portal:tipo,estado:final.estado,etapa,quantidade:tipo==='laboratorio'?final.laboratorio?.length:final.imagens?.length,duracaoMs:Date.now()-progresso.solicitadoEm}))
   }catch(e){
+   if(etapa==='lista'&&ctxBusca){
+    const operacao=e instanceof Error?e.message.match(/^([a-zA-Z_.]+): Timeout \d+ms exceeded/)?.[1]||e.name:'erro'
+    console.warn(JSON.stringify({evento:'p6-erro-busca',numero:a.numero,setor:a.setor,unidade:unidadeConta,operacao,pesquisas:ctxBusca.pesquisas||[]}))
+   }
    const codigo=falhaPortal(e,etapa).codigo
    if(estado)sessaoNova={fingerprint:'invalidado',browser:{}}
    if(/recusado|verificacao|limite|conta|unidade/.test(codigo))contaTentarEm=Date.now()+INTERVALO_EXAMES_P6

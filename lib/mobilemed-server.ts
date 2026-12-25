@@ -158,13 +158,7 @@ export async function preencherEntrada(campo:Locator,valor:string,tipo:'usuario'
   }
   if(d.tipo!=='nome')el.dispatchEvent(new Event('change',{bubbles:true}))
  },{host,valor,tipo})
- if(tipo==='nome'){
-  // O Shift atualiza filtros também por teclado e saída do campo.
-  // fill sozinho não dispara keyup/blur no formulário legado.
-  await campo.press('End')
-  await campo.press('Tab')
-  await campo.page().waitForTimeout(300)
- }
+ if(tipo==='nome')await campo.page().waitForTimeout(300)
 }
 
 export function avisoDeLogin(texto:string){

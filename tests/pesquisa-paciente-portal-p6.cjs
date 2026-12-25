@@ -5,7 +5,9 @@ test('DGS ignora a linha Nada encontrado, repete sem acentos e confere nasciment
  const src=fs.readFileSync(path.join(__dirname,'../lib/diagnogest-server.ts'),'utf8')
  const codigo=stripTypeScriptTypes(src.slice(src.indexOf('async function abrirFichaPaciente('),src.indexOf('\nexport async function entrarDiagnogestP6(')))
  const origem='https://dgs.shiftcloud.com.br',normalizar=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim().replace(/\s+/g,' ')
- for(const nascimentoCorreto of [true,false]){
+ const validarCabecalho=vm.runInNewContext(stripTypeScriptTypes(src.slice(src.indexOf('function identidadeLaudo('),src.indexOf('\nfunction rotuloLab(')))+';identidadeLaudo',{normalizar,normalNome:normalizar,dataBR:s=>s.split('-').reverse().join('/')})
+ for(const modo of ['lista-valida','lista-nascimento-errado','ficha-direta']){
+  const nascimentoCorreto=modo!=='lista-nascimento-errado'
   let tempo=100000,query='',abriu=false,filtroVazio=null;const tentados=[]
   const p={nomeCompleto:'JOÃO CONCEIÇÃO',dataNascimento:'1960-01-02',admissaoHospital:'2026-12-01'}
   const temCadastro=()=>query==='JOAO CONCEICAO'
@@ -16,11 +18,11 @@ test('DGS ignora a linha Nada encontrado, repete sem acentos e confere nasciment
   const linha={locator:()=>celulas}
   const linhas={...base(),filter(o){if(o.hasNotText)filtroVazio=o.hasNotText;return this},count:async()=>temCadastro()?1:filtroVazio?.test('Nada encontrado')?0:1,all:async()=>temCadastro()?[linha]:[{locator:()=>({evaluateAll:async()=>[['Nada encontrado','','']]})}]}
   const tabela={...base(),locator:s=>s==='th'?{allTextContents:async()=>['Nome','Nascimento']}:linhas}
-  const tela={url:()=>origem+'/pesquisa',waitForTimeout:async ms=>{tempo+=ms},getByText:()=>vazio,locator:s=>s.includes('input[')?campo:s==='table:visible'?tabela:s==='th'?{...base(),allTextContents:async()=>['Nome','Nascimento']}:s==='body'?{innerText:async()=>temCadastro()?'JOAO CONCEICAO 02/01/1960':'Nada encontrado'}:s.startsWith('[aria-busy')?{count:async()=>0}:base()}
-  const abrir=vm.runInNewContext(codigo+';abrirFichaPaciente',{URL,Date:{now:()=>tempo},origem,normalizar,normalNome:normalizar,dataBR:s=>s.split('-').reverse().join('/'),pesquisarNomesPacienteP6:pesquisar,aguardarPainel:async()=>tela,conferirUnidadeInformada:async()=>{},preencherEntrada:async(c,n)=>{query=n;tentados.push(n)}})
+  const tela={url:()=>origem+'/pesquisa',waitForTimeout:async ms=>{tempo+=ms},getByText:()=>vazio,locator:s=>s.includes('input[')?campo:s==='table:visible'?tabela:s==='th'?{...base(),allTextContents:async()=>['Nome','Nascimento']}:s==='body'?{innerText:async()=>temCadastro()?modo==='ficha-direta'?'Paciente: JOAO CONCEICAO\nNascimento: 02/01/1960\nOrdens de serviço':'JOAO CONCEICAO 02/01/1960':'Nada encontrado'}:s.startsWith('[aria-busy')?{count:async()=>0}:base()}
+  const abrir=vm.runInNewContext(codigo+';abrirFichaPaciente',{URL,Date:{now:()=>tempo},origem,normalizar,normalNome:normalizar,identidadeLaudo:validarCabecalho,dataBR:s=>s.split('-').reverse().join('/'),pesquisarNomesPacienteP6:pesquisar,aguardarPainel:async()=>tela,conferirUnidadeInformada:async()=>{},preencherEntrada:async(c,n)=>{query=n;tentados.push(n)}})
   const r=await abrir({},p,'2694778',()=>{},{falhas:new Set()})
   assert.deepEqual(tentados,['JOÃO CONCEIÇÃO','JOAO CONCEICAO'])
-  assert.equal(abriu,nascimentoCorreto)
+  assert.equal(abriu,nascimentoCorreto&&modo!=='ficha-direta')
   if(nascimentoCorreto)assert.equal(r.tela,tela)
   else assert.equal(r.estado,'nascimentoCadastro')
  }

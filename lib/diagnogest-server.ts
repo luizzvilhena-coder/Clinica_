@@ -1017,6 +1017,7 @@ async function abrirFichaPaciente(page:Page,p:PacientePortal,cnes:UnidadeImagem,
  const tabela=tela.locator('table:visible').filter({has:tela.locator('th').filter({hasText:/nasc|^\s*d\.?n\.?$/i})}).last()
  const vazio=tela.getByText('Nada encontrado',{exact:true}).first()
  const linhas=tabela.locator('tr:visible').filter({has:tela.locator('td')}).filter({hasNotText:/^\s*(?:Nada encontrado|Nenhum (?:registro|paciente|resultado)(?: encontrado)?)\s*[.!]?\s*$/i})
+ let fichaDireta=false
  const pesquisaNome=await pesquisarNomesPacienteP6(p.nomeCompleto,async nome=>{
   if(new URL(tela.url()).origin!==origem)throw Error('origem')
   await conferirUnidadeInformada(tela,cnes)
@@ -1025,19 +1026,33 @@ async function abrirFichaPaciente(page:Page,p:PacientePortal,cnes:UnidadeImagem,
   if(!campoConfere){ctx.falhas.add('campo');return 'inconclusivo'}
   await campo.press('Enter')
   etapa('lista')
-  await tabela.or(vazio).first().waitFor({timeout:8000}).catch(()=>{})
-  await linhas.first().or(vazio).first().waitFor({timeout:7000}).catch(()=>{})
-  // O aviso vazio da busca anterior pode continuar visível durante a atualização.
-  const ate=Date.now()+2200
+  // A pesquisa pode mostrar uma lista, uma linha vazia ou abrir a ficha.
+  // Não esperar uma tabela antiga depois que o portal navegou para a ficha.
+  const ate=Date.now()+8000
+  let vazioDesde=0,ocupado=false,semCadastro=false,quantidade=0,corpo=''
+  let resultado:'encontrado'|'vazio'|'inconclusivo'='inconclusivo'
   do{
-   if(!await tela.locator('[aria-busy=true]:visible,.loading:visible').count()&&await linhas.count())return 'encontrado'
+   ocupado=!!await tela.locator('[aria-busy=true]:visible,.loading:visible').count()
+   if(!ocupado){
+    corpo=normalizar(await tela.locator('body').innerText({timeout:1200}).catch(()=>''))
+    const cabecalho=corpo.split(/ORDENS\s+DE\s+SERVI[CÇ]O/)[0]
+    if(!identidadeLaudo(cabecalho,p)){
+     await conferirUnidadeInformada(tela,cnes)
+     fichaDireta=true;resultado='encontrado';break
+    }
+    quantidade=await linhas.count()
+    if(quantidade){resultado='encontrado';break}
+    semCadastro=await vazio.isVisible()
+    if(semCadastro){vazioDesde||=Date.now();if(Date.now()-vazioDesde>=2200){resultado='vazio';break}}
+    else vazioDesde=0
+   }
    await tela.waitForTimeout(200)
   }while(Date.now()<ate)
-  const corpo=normalizar(await tela.locator('body').innerText({timeout:1800}))
-  const dadosBusca:DiagnosticoBuscaP6={normalizada:nome!==p.nomeCompleto.trim(),campoConfere,linhas:await linhas.count(),vazio:await vazio.isVisible(),ocupado:!!await tela.locator('[aria-busy=true]:visible,.loading:visible').count(),fichaNome:corpo.includes(normalizar(p.nomeCompleto)),fichaNascimento:corpo.includes(dataBR(p.dataNascimento)),maximo:Number(await campo.getAttribute('maxlength'))||0}
+  const dadosBusca:DiagnosticoBuscaP6={normalizada:nome!==p.nomeCompleto.trim(),campoConfere,linhas:quantidade,vazio:semCadastro,ocupado,fichaNome:corpo.includes(normalizar(p.nomeCompleto)),fichaNascimento:corpo.includes(dataBR(p.dataNascimento)),maximo:0}
   ;(ctx.pesquisas??=[]).push(dadosBusca)
-  return dadosBusca.vazio&&!dadosBusca.ocupado?'vazio':'inconclusivo'
+  return resultado
  })
+ if(fichaDireta)return {tela}
  if(pesquisaNome==='vazio')return {blocos:[],estado:'cadastro-ausente'}
  if(pesquisaNome!=='encontrado'){ctx.falhas.add('lista');return {blocos:[],estado:'conferir',historicoParcial:true}}
  const colunas=(await tabela.locator('th').allTextContents()).map(normalizar)
