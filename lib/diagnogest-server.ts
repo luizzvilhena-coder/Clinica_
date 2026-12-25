@@ -332,17 +332,18 @@ async function ordensShift(tela:Frame,culturas=false,apenasAtiva=false){
   const numero=/(?:\bO\.?\s*S\.?\s*[:#-]?\s*(\d+(?:[./-]\d+){0,4})\b|\b(\d{1,8}-\d{3,10}-\d{1,9})\b)/i
   // O e-Lis também mostra as OS em links campo_*, com a atual em osMarcada,
   // sem os títulos usados pelo outro layout. A data pode ficar no pai do link.
-  const linksOS=Array.from(document.querySelectorAll<HTMLElement>('a[id^="campo_"]')).filter(el=>el.getClientRects().length&&!el.closest('.scrollHzProcedimento,[hidden]'))
+  const linksOS=Array.from(document.querySelectorAll<HTMLElement>('a[id^="campo_"]')).filter(el=>el.getClientRects().length&&!el.closest('[hidden]'))
   const marcados=linksOS.filter(el=>el.matches('.osMarcada'))
   if(marcados.length===1){
    const cartoes=new Map<string,{el:HTMLElement;data:string}>()
    let ativa=''
    for(const el of linksOS){
-    if(!el.getClientRects().length||el.closest('.scrollHzProcedimento,[hidden]'))continue
+    if(!el.getClientRects().length||el.closest('[hidden]'))continue
     let alvo:HTMLElement|null=el
     for(let nivel=0;alvo&&nivel<3;nivel++,alvo=alvo.parentElement){
-     if(alvo===document.body||(alvo.textContent?.length||0)>500)break
+     if(alvo===document.body)break
      const texto=(alvo.innerText||alvo.textContent||'').replace(/\s+/g,' ').trim()
+     if(!texto||texto.length>2500)break
      const m=texto.match(numero)
      if(!m)continue
      const codigo=m[1]||m[2],resto=texto.slice(0,m.index)+' '+texto.slice((m.index||0)+m[0].length)

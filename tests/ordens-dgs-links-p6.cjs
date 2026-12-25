@@ -10,7 +10,7 @@ class Elemento{
  constructor(texto,selecionada=false,visivel=true){this.innerText=this.textContent=texto;this.selecionada=selecionada;this.visivel=visivel;this.attrs={};this.childNodes=[];this.parentElement=null}
  matches(s){return s==='.osMarcada'&&this.selecionada}
  getClientRects(){return this.visivel?[{}]:[]}
- closest(){return null}
+ closest(s){return this.emRolagem&&s.includes('.scrollHzProcedimento')?this.parentElement:null}
  setAttribute(k,v){this.attrs[k]=v}
  removeAttribute(k){delete this.attrs[k]}
 }
@@ -38,4 +38,10 @@ test('duas ordens marcadas não são interpretadas como uma seleção única',as
 test('não interpreta uma tela de outra origem',async()=>{
  const f=tela([]);f.url=()=> 'https://exemplo.invalid/'
  await assert.rejects(()=>ordensShift(f),/origem/)
+})
+test('links de ordens continuam válidos no contêiner de rolagem e com espaços no HTML',async()=>{
+ const link=new Elemento('111-00000-001\n23/12/2026 - 19:48',true)
+ link.emRolagem=true;link.parentElement=new Elemento('Rolagem');link.textContent=' '.repeat(3000)+link.innerText
+ const r=await ordensShift(tela([link]))
+ assert.equal(r.ativa,'111-00000-001');assert.equal(r.itens.length,1)
 })
