@@ -200,10 +200,9 @@ export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGl
  const continuar=()=>manterConsultaAtivaP6({executar,ler:()=>estadoExamesP6(a,tipo),preparar:async c=>await outroLeitoAguardaContaP6(a,tipo,c)?null:solicitarExamesP6(a,tipo,true,c.identidade),limite:limiteGlobal})
  const p=continuar().finally(()=>instancias.delete(k));instancias.set(k,p);return p
 }
-async function verificarConexaoP6(unidade:UnidadeImagem,tipo:TipoPortalP6){
+async function verificarConexaoP6(unidade:UnidadeImagem,tipo:TipoPortalP6,contas:Record<string,{sessao?:string}>){
  const a={setor:'UTI',numero:0,unidade},acesso=credencial(tipo,unidade);if(!acesso){console.warn(JSON.stringify({evento:'p6-conexao-exames',portal:tipo,unidade,estado:'sem-configuracao'}));return}
- const db=bancoPortaisP6(),m=await db.from('uti_painel_metadados').select('dados').eq('id',1).maybeSingle()
- const guardado=m.data?.dados?.[CHAVE_PORTAIS]?.contas?.[chaveConta(tipo,unidade)]?.sessao
+ const guardado=contas[chaveConta(tipo,unidade)]?.sessao
  const antes=guardado?abrirSessaoPortalP6(guardado):null
  const fingerprint=createHash('sha256').update(acesso.usuario+'\0'+acesso.senha).digest('hex')
  if(antes?.fingerprint===fingerprint&&antes.testadoEm>Date.now()-3600000)return
@@ -224,8 +223,12 @@ async function verificarConexaoP6(unidade:UnidadeImagem,tipo:TipoPortalP6){
 }
 export async function processarFilaExamesP6(){
  const fim=Date.now()+270000
- await Promise.all((['2694778','2337339'] as const).flatMap(unidade=>(['laboratorio','imagem']as const).map(tipo=>verificarConexaoP6(unidade,tipo).catch((e:unknown)=>{const codigo=e instanceof Error&&/^(?:(?:leitura|gravar|concorrencia)_metadados(?::[A-Z0-9_]{1,12})?|configuracao_banco)$/.test(e.message)?e.message:'preparacao';console.warn(JSON.stringify({evento:'p6-conexao-exames',portal:tipo,unidade,estado:'erro_preparacao',codigo}))}))))
- const db=bancoPortaisP6(),meta=await db.from('uti_painel_metadados').select('dados').eq('id',1).maybeSingle()
+ // Uma leitura para toda a fila. Se o banco não responder, a próxima execução
+ // agendada retoma sem abrir os portais nem acumular novas consultas.
+ const db=bancoPortaisP6(),meta=await db.from('uti_painel_metadados').select('dados').eq('id',1).abortSignal(AbortSignal.timeout(10000)).maybeSingle()
+ if(meta.error)throw Error('leitura_metadados')
+ const contas=meta.data?.dados?.[CHAVE_PORTAIS]?.contas||{}
+ await Promise.all((['2694778','2337339'] as const).flatMap(unidade=>(['laboratorio','imagem']as const).map(tipo=>verificarConexaoP6(unidade,tipo,contas).catch((e:unknown)=>{const codigo=e instanceof Error&&/^(?:(?:leitura|gravar|concorrencia)_metadados(?::[A-Z0-9_]{1,12})?|configuracao_banco)$/.test(e.message)?e.message:'preparacao';console.warn(JSON.stringify({evento:'p6-conexao-exames',portal:tipo,unidade,estado:'erro_preparacao',codigo}))}))))
  const unidade=unidadePlantao(meta.data?.dados?.hospital||'')
  const [uti,outros]=await Promise.all([db.from('uti_leitos').select('numero,dados'),db.from('p6_setor_leitos').select('numero,setor,dados')])
  if(uti.error||outros.error)throw Error('leitura_fila')

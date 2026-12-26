@@ -2,7 +2,7 @@ import {conferirSenhaPremium,premiumSecret,gravarAcessoPremium} from '@/lib/prem
 import {lerConfirmacaoEmail} from '@/lib/confirmacao-email'
 import {NextRequest,NextResponse} from 'next/server'
 import {assinarAcesso,conferirSenhaAplicativo,lerAcesso,loginIndividualObrigatorio,mesmaOrigem,type ContextoProfissional} from '@/lib/acesso-assinado'
-import {clienteAutenticacao,COOKIES_PROFISSIONAL,contextoSessao,cookieCadastro,gravarSessao,manterSessaoProfissional,limparSessao,sessaoProfissional,perfilDaLinha} from '@/lib/autenticacao-profissional'
+import {clienteAutenticacao,falhaTemporariaAuth,COOKIES_PROFISSIONAL,contextoSessao,cookieCadastro,gravarSessao,manterSessaoProfissional,limparSessao,sessaoProfissional,perfilDaLinha} from '@/lib/autenticacao-profissional'
 import {validarPerfilProfissional,validarSenhaProfissional} from '@/lib/profissionais'
 type Bilhete={email:string;finalidade:'cadastro'|'recuperar';metodo?:'senha-existente';exp:number}
 const resposta=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'no-store'}})
@@ -19,17 +19,18 @@ async function liberarCadastro(email:string,sessao:import('@supabase/supabase-js
 }
 export async function GET(req:NextRequest){
  try{
+  const sinal=AbortSignal.timeout(9500)
   if(req.nextUrl.searchParams.has('documentoProfissional')){
-   const propriaSessao=await sessaoProfissional(req)
+   const propriaSessao=await sessaoProfissional(req,sinal)
    if(!propriaSessao?.perfil)return resposta({error:'Sessão profissional necessária.'},401)
    const r=resposta({cpf:propriaSessao.perfil.cpf||''})
    if(propriaSessao.sessao)gravarSessao(r,propriaSessao.sessao,manterSessaoProfissional(req))
    return r
   }
   if(req.nextUrl.searchParams.has('config'))return resposta({individualObrigatorio:loginIndividualObrigatorio()})
-  const s=await contextoSessao(req)
+  const s=await contextoSessao(req,sinal)
   if(s){const r=resposta({ok:true,modo:s.contexto.modo,administrador:s.contexto.administrador===true,perfil:s.contexto.autor,profissional:s.contexto.autor?.nomeProfissional||s.contexto.nomeLegado||''});if(s.sessao)gravarSessao(r,s.sessao,manterSessaoProfissional(req));return r}
-  const parcial=await sessaoProfissional(req)
+  const parcial=await sessaoProfissional(req,sinal)
   if(parcial){
    const bilhete=await lerAcesso<Bilhete>(req.cookies.get(COOKIES_PROFISSIONAL.cadastro)?.value,'cadastro-profissional')
    if(bilhete&&bilhete.email===parcial.usuario.email){
@@ -65,10 +66,11 @@ export async function POST(req:NextRequest){
   if(acao==='login'){
    if(!emailValido(body.email)||typeof body.password!=='string')return resposta({error:'Confira seu e-mail e senha.'},400)
    const abrirPremium=body.abrirPremium===true
-   const db=clienteAutenticacao(),{data,error}=await db.auth.signInWithPassword({email:body.email.trim().toLowerCase(),password:body.password})
+   const db=clienteAutenticacao(AbortSignal.timeout(10000)),{data,error}=await db.auth.signInWithPassword({email:body.email.trim().toLowerCase(),password:body.password})
+   if(falhaTemporariaAuth(error))return resposta({error:'O serviço de acesso está demorando. Tente novamente em instantes.'},503)
    if(error||!data.session||!data.user?.email_confirmed_at)return resposta({error:'E-mail ou senha inválidos, ou e-mail ainda não confirmado.'},401)
    const perfil=await db.from('clinica_profissionais').select('*').eq('id',data.user.id).maybeSingle()
-   if(perfil.error)throw Error('Não foi possível consultar o cadastro profissional.')
+   if(perfil.error)return resposta({error:'Não foi possível consultar o cadastro profissional. Tente novamente em instantes.'},503)
    if(!perfil.data)return liberarCadastro(data.user.email!.toLowerCase(),data.session,true)
    if(!perfil.data.ativo)return resposta({error:'Esta conta está inativa. Solicite a liberação ao administrador.'},403)
    const automatico=perfil.data.premium_automatico===true

@@ -3,7 +3,20 @@ import type {NextRequest,NextResponse} from 'next/server'
 import {lerAcesso,loginIndividualObrigatorio,type ContextoProfissional} from './acesso-assinado'
 import type {PerfilProfissional} from './profissionais'
 export const COOKIES_PROFISSIONAL={acesso:'clinica_access',renovacao:'clinica_refresh',cadastro:'clinica_cadastro',permanencia:'clinica_permanencia'} as const
-export function clienteAutenticacao(){const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SECRET_KEY;if(!url||!key)throw Error('Autenticação Supabase não configurada.');return createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}})}
+export function clienteAutenticacao(sinal?:AbortSignal){
+ const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SECRET_KEY
+ if(!url||!key)throw Error('Autenticação Supabase não configurada.')
+ // Uma tentativa interna do SDK não pode iniciar outra conexão após o prazo.
+ const requisitar:typeof fetch=async(input,init)=>{
+  if(sinal?.aborted)return Response.json({message:'Tempo de conexão esgotado.'},{status:408})
+  return fetch(input,{...init,signal:sinal})
+ }
+ return createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},...(sinal?{global:{fetch:requisitar}}:{})})
+}
+export function falhaTemporariaAuth(erro:{status?:number}|null|undefined){
+ const status=erro?.status
+ return !!erro&&(!status||status>=500||[408,409,425,429].includes(status))
+}
 const opcoes={httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax' as const,path:'/'}
 // A preferência só controla a duração dos cookies. A identidade é sempre validada no servidor.
 export function manterSessaoProfissional(req:NextRequest){
@@ -41,13 +54,13 @@ async function renovarAcesso(token:string){
  if(emCurso)return emCurso.tarefa
  if(renovacoes.size>=512)throw Error('Serviço de sessão ocupado')
  // O cliente da renovação muda de sessão. Manter isolada a consulta do perfil.
- const tarefa=clienteAutenticacao().auth.refreshSession({refresh_token:token}).then(({data,error})=>{
-  if(error&&(!error.status||error.status>=500||error.status===429))throw Error('Serviço de sessão indisponível')
+ // A renovação compartilhada tem prazo próprio, inclusive quando a aba original sair.
+ const tarefa=clienteAutenticacao(AbortSignal.timeout(8000)).auth.refreshSession({refresh_token:token}).then(({data,error})=>{
+  if(falhaTemporariaAuth(error))throw Error('Serviço de sessão indisponível')
   if(error){
    const codigo=error.code||''
    if(['session_not_found','session_expired','refresh_token_not_found','refresh_token_already_used'].includes(codigo))
     return {sessao:null,motivo:codigo}
-   if(error.status===408||error.status===409||error.status===425)throw Error('Renovação temporariamente indisponível')
    return {sessao:null,motivo:'recusada'}
   }
   if(!data.session)throw Error('Renovação sem resposta')
@@ -66,24 +79,24 @@ async function renovarAcesso(token:string){
 // Reutilizar a validação só dentro da própria requisição. O GET de
 // cadastro e a consulta do contexto podem ler o mesmo cookie uma vez.
 const porRequisicao=new WeakMap<NextRequest,ReturnType<typeof validarProfissional>>()
-export function sessaoProfissional(req:NextRequest){
+export function sessaoProfissional(req:NextRequest,sinal?:AbortSignal){
  const anterior=porRequisicao.get(req)
  if(anterior)return anterior
- const atual=validarProfissional(req)
+ const atual=validarProfissional(req,sinal)
  porRequisicao.set(req,atual)
  return atual
 }
-async function validarProfissional(req:NextRequest){
- const db=clienteAutenticacao(),acesso=req.cookies.get(COOKIES_PROFISSIONAL.acesso)?.value,renovacao=req.cookies.get(COOKIES_PROFISSIONAL.renovacao)?.value
+async function validarProfissional(req:NextRequest,sinal?:AbortSignal){
+ const db=clienteAutenticacao(sinal),acesso=req.cookies.get(COOKIES_PROFISSIONAL.acesso)?.value,renovacao=req.cookies.get(COOKIES_PROFISSIONAL.renovacao)?.value
  const atual=acesso?await db.auth.getUser(acesso):null
- if(atual?.error&&(!atual.error.status||atual.error.status>=500||atual.error.status===429))throw Error('Serviço de sessão indisponível')
+ if(sinal?.aborted||falhaTemporariaAuth(atual?.error))throw Error('Serviço de sessão indisponível')
  let usuario=atual?.data.user||null,sessao:Session|null=null
  if(renovacao&&!usuario){
   const {sessao:nova,motivo}=await renovarAcesso(renovacao)
   if(motivo)motivos.set(req,motivo)
   if(nova){
    const confirmada=await db.auth.getUser(nova.access_token)
-   if(confirmada.error&&(!confirmada.error.status||confirmada.error.status>=500||confirmada.error.status===429))throw Error('Serviço de sessão indisponível')
+   if(sinal?.aborted||falhaTemporariaAuth(confirmada.error))throw Error('Serviço de sessão indisponível')
    if(confirmada.data.user?.id===nova.user.id){
     sessao=nova
     usuario=confirmada.data.user
@@ -97,9 +110,9 @@ async function validarProfissional(req:NextRequest){
  if(r.data&&r.data.ativo!==true)return null
  return {acessos:{administrador:r.data?.administrador===true,premiumAutomatico:r.data?.premium_automatico===true,setoresPermitidos:Array.isArray(r.data?.setores_permitidos)?r.data.setores_permitidos as string[]:null},db,usuario,perfil:r.data?perfilDaLinha(r.data):null,sessao,acesso:sessao?.access_token||acesso||'',renovacao:sessao?.refresh_token||renovacao||''}
 }
-export async function contextoSessao(req:NextRequest):Promise<{contexto:ContextoProfissional;sessao:Session|null}|null>{
+export async function contextoSessao(req:NextRequest,sinal?:AbortSignal):Promise<{contexto:ContextoProfissional;sessao:Session|null}|null>{
  if(req.cookies.has(COOKIES_PROFISSIONAL.acesso)||req.cookies.has(COOKIES_PROFISSIONAL.renovacao)){
-  const s=await sessaoProfissional(req);if(s?.perfil){const {id,nomeCompleto,nomeProfissional,crmNumero,crmUf}=s.perfil;return {contexto:{...s.acessos,modo:'profissional',autor:{id,nomeCompleto,nomeProfissional,crmNumero,crmUf},exp:Date.now()+60000},sessao:s.sessao}}
+  const s=await sessaoProfissional(req,sinal);if(s?.perfil){const {id,nomeCompleto,nomeProfissional,crmNumero,crmUf}=s.perfil;return {contexto:{...s.acessos,modo:'profissional',autor:{id,nomeCompleto,nomeProfissional,crmNumero,crmUf},exp:Date.now()+60000},sessao:s.sessao}}
  }
  const cookie=await lerAcesso<ContextoProfissional>(req.cookies.get('clinica_auth')?.value,'sessao-aplicativo')
  if(cookie&&!loginIndividualObrigatorio()&&(cookie.modo==='visualizacao'||cookie.modo==='legado'))return {contexto:{...cookie,exp:Date.now()+60000},sessao:null}

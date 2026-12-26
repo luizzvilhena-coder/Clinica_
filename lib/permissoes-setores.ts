@@ -3,7 +3,7 @@ import {painelPrivado,painelDoAutor} from './painel-privado'
 import type {ContextoProfissional} from './acesso-assinado'
 import {setorAtual} from './setor-api'
 import {setorP6} from './setores-p6'
-export async function setoresNegados(req:Request,c:ContextoProfissional){
+export async function setoresNegados(req:Request,c:ContextoProfissional,sinal?:AbortSignal){
  const url=new URL(req.url)
  // O seletor autenticado lista destinos da própria conta e não carrega leitos.
  if(url.pathname==='/escolher-setor'&&(req.method==='GET'||req.method==='HEAD'))return false
@@ -19,7 +19,7 @@ export async function setoresNegados(req:Request,c:ContextoProfissional){
  }
  const privados=[...selecionados].filter(s=>painelPrivado(s))
  if(privados.some(s=>!painelDoAutor(s,c.autor?.id)))return true
- if(privados.length){const {data,error}=await clienteAutenticacao().from('p6_paineis_privados').select('setor').eq('dono_id',c.autor!.id).in('setor',privados);if(error||data?.length!==privados.length)return true}
+ if(privados.length){const {data,error}=await clienteAutenticacao(sinal).from('p6_paineis_privados').select('setor').eq('dono_id',c.autor!.id).in('setor',privados);if(sinal?.aborted)throw Error('Tempo esgotado ao validar setor.');if(error||data?.length!==privados.length)return true}
  // A transferência de um painel privado permanece dentro do próprio painel.
  if(url.pathname==='/api/transferencia'&&privados.length&&selecionados.size>1)return true
  if(c.administrador||c.setoresPermitidos==null)return false
