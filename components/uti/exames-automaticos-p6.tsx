@@ -1,5 +1,6 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
+import {filaExamesAbaP6} from '@/lib/consultas-exames-cliente-p6'
 import {consultaPedeRetomadaP6} from '@/lib/continuidade-exames-p6'
 import {rotuloUnidadeLaboratorioP6} from '@/lib/unidade-consulta-laboratorio-p6'
 import {ultimaDataResultadoLaboratorioP6} from '@/lib/datas-disponiveis-laboratorio-p6'
@@ -15,7 +16,7 @@ export function ExamesAutomaticosP6({s,numero,setor='UTI',hospital,tipo}:Pick<Se
  useEffect(()=>{
   setConsulta(null);setAviso('')
   if(!numero||!unidade||!pacienteValido(s)){setConsulta(null);return}
-  vivo.current=chave;let ativo=true,emCurso=false,ultimaRetomada=0,timer:ReturnType<typeof setTimeout>|undefined
+  vivo.current=chave;let ativo=true,emCurso=false,manualPendente=false,ultimaRetomada=0,timer:ReturnType<typeof setTimeout>|undefined
   let atual:ConsultaAutomaticaP6|null=null
   const aceitar=(r:any)=>{
    if(!ativo||vivo.current!==chave)return
@@ -23,23 +24,62 @@ export function ExamesAutomaticosP6({s,numero,setor='UTI',hospital,tipo}:Pick<Se
    if(c&&c.identidade===identidade&&c.unidade===unidade){atual=c;setConsulta(c);setAviso('')}
   }
   const base=rotaSetor('/api/exames-automaticos',setor),params=new URLSearchParams({numero:String(numero),unidade,tipo})
+  const vigente=()=>ativo&&vivo.current===chave
+  const visivel=()=>vigente()&&document.visibilityState!=='hidden'&&navigator.onLine!==false
+  const agendar=(ms:number)=>{
+   if(timer)clearTimeout(timer)
+   if(!visivel())return
+   const espera=filaExamesAbaP6.espera()
+   timer=setTimeout(ler,Math.max(ms,espera)+(espera?Math.floor(Math.random()*1800):0))
+  }
+  const falhou=()=>{
+   if(!vigente())return
+   setAviso('A consulta será retomada automaticamente.')
+   agendar(10000)
+  }
   const ler=async()=>{
-   try{const r=await fetch(base+(base.includes('?')?'&':'?')+params,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(12000)});if(r.ok)aceitar(await r.json())}catch{}
-   if(ativo&&(!atual||consultaPedeRetomadaP6(atual))&&Date.now()-ultimaRetomada>=10000){ultimaRetomada=Date.now();void pedir()}
-   if(ativo)timer=setTimeout(ler,atual&&['fila','consultando','parcial','erro'].includes(atual.estado)?5000:60000)
+   if(!visivel()||emCurso)return
+   emCurso=true
+   try{
+    const r=await filaExamesAbaP6.executar(visivel,()=>fetch(base+(base.includes('?')?'&':'?')+params,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(12000)}))
+    if(!r?.ok){falhou();return}
+    aceitar(await r.json())
+   }catch{falhou();return}
+   finally{
+    emCurso=false
+    if(manualPendente&&visivel()){manualPendente=false;void pedir(true)}
+   }
+   if(!visivel()||emCurso)return
+   if((!atual||consultaPedeRetomadaP6(atual))&&Date.now()-ultimaRetomada>=10000){void pedir();return}
+   agendar(atual&&['fila','consultando','parcial','erro'].includes(atual.estado)?5000:60000)
   }
   const pedir=async(forcar=false)=>{
-   if(!ativo||emCurso)return;emCurso=true;setSolicitando(true)
+   if(!visivel())return
+   if(emCurso){if(forcar)manualPendente=true;return}
+   emCurso=true;manualPendente=false;setSolicitando(true)
+   if(timer)clearTimeout(timer)
    try{
-    const r=await fetch(base,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({numero,unidade,tipo,forcar}),signal:AbortSignal.timeout(12000)})
-    if(r.ok)aceitar(await r.json());else if(ativo)setAviso('A consulta será retomada automaticamente.')
-   }catch{if(ativo)setAviso('A consulta será retomada automaticamente.')}
-   finally{emCurso=false;if(ativo)setSolicitando(false)}
+    const r=await filaExamesAbaP6.executar(visivel,()=>fetch(base,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({numero,unidade,tipo,forcar}),signal:AbortSignal.timeout(12000)}),forcar)
+    if(!r?.ok){falhou();return}
+    ultimaRetomada=Date.now()
+    aceitar(await r.json())
+    agendar(2500)
+   }catch{falhou()}
+   finally{emCurso=false;if(vigente())setSolicitando(false)}
   }
+  const retomar=()=>{if(visivel()&&!emCurso)agendar(100)}
   requisicao.current=pedir
+  document.addEventListener('visibilitychange',retomar)
+  window.addEventListener('online',retomar)
+  setSolicitando(false)
   void pedir()
-  timer=setTimeout(ler,2500)
-  return()=>{ativo=false;if(timer)clearTimeout(timer);if(vivo.current===chave)requisicao.current=null}
+  return()=>{
+   ativo=false
+   document.removeEventListener('visibilitychange',retomar)
+   window.removeEventListener('online',retomar)
+   if(timer)clearTimeout(timer)
+   if(vivo.current===chave)requisicao.current=null
+  }
  },[chave])
  if(!numero||!unidade)return null
  const valido=pacienteValido(s),ocupado=solicitando||consulta?.estado==='consultando'

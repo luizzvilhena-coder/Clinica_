@@ -8,19 +8,37 @@ import {contextoSessao,gravarSessao,manterSessaoProfissional} from '@/lib/autent
 // Compartilhar só a leitura em andamento para o mesmo par de cookies.
 // A permissão do setor, a origem e a assinatura são conferidas por requisição.
 const consultas=new Map<string,ReturnType<typeof contextoSessao>>()
+// Abas antigas continuam consultando cada leito durante indisponibilidades.
+// Reter apenas o horário da próxima tentativa, nunca uma autorização.
+const pausaExames=new Map<string,number>()
 async function conferir(req:NextRequest,sinal:AbortSignal){
  const acesso=req.cookies?.get('clinica_access')?.value
  const renovacao=req.cookies?.get('clinica_refresh')?.value
- if(req.method!=='GET'||(!acesso&&!renovacao))return contextoSessao(req,sinal)
+ const exame=req.nextUrl.pathname==='/api/exames-automaticos'
+ if((req.method!=='GET'&&!exame)||(!acesso&&!renovacao))return contextoSessao(req,sinal)
  const chave=JSON.stringify([acesso,renovacao,req.cookies.get('clinica_auth')?.value])
+ if(exame&&(pausaExames.get(chave)||0)>Date.now())throw Error('Aguardando reconexão')
  const emCurso=consultas.get(chave)
  if(emCurso)return emCurso
  if(consultas.size>=512)throw Error('Serviço ocupado')
  const tarefa=contextoSessao(req,sinal)
  consultas.set(chave,tarefa)
  const remover=()=>{if(consultas.get(chave)===tarefa)consultas.delete(chave)}
- sinal.addEventListener('abort',remover,{once:true})
- try{return await tarefa}finally{remover();sinal.removeEventListener('abort',remover)}
+ const falha=()=>{
+  if(consultas.get(chave)!==tarefa)return
+  remover()
+  if(!exame)return
+  const agora=Date.now()
+  for(const [id,ate] of pausaExames)if(ate<=agora)pausaExames.delete(id)
+  if(pausaExames.size<512)pausaExames.set(chave,agora+20000)
+ }
+ sinal.addEventListener('abort',falha,{once:true})
+ try{
+  const resultado=await tarefa
+  if(resultado&&!sinal.aborted)pausaExames.delete(chave)
+  return resultado
+ }catch(erro){falha();throw erro}
+ finally{remover();sinal.removeEventListener('abort',falha)}
 }
 function indisponivel(req:NextRequest){
  const headers={'Cache-Control':'private, no-store','Retry-After':'10'}
