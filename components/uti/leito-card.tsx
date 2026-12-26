@@ -100,6 +100,7 @@ import { PediatriaHidratacao } from './pediatria-hidratacao'
 import { PediatriaInfusoes } from './pediatria-infusoes'
 import { PediatriaSalina3 } from './pediatria-salina3'
 
+const FluxosClinicosP6 = dynamic(() => import('./fluxos-clinicos-p6').then(m => m.FluxosClinicosP6), {loading:()=> <p className="p-3">Abrindo fluxos clínicos…</p>})
 const CondutasEspecificas = dynamic(() => import('./condutas-especificas').then(m => m.CondutasEspecificas), {loading:()=> <p className="p-3">Abrindo condutas específicas…</p>})
 
 const BUSCA_TOPICOS_P6 = [
@@ -177,6 +178,7 @@ const LeitoCardMemo = memo(LeitoCardConteudo)
 function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,onOpcoes,numero, hoje, hospital, profissional, turno, setor, active, onToggle, onJump, premium, somenteLeitura=false, initialData, mobileTopicSummaries,perfilResumo,onPerfilEditar,leitosDocumentos,onAvisoGlicemia }: LeitoCardProps) {
   const bundleAtivo=!!premium&&usaBundleUti(setor)
   const avaliacaoIntensiva=usaBundleUti(setor)
+  const [fluxosAbertos,setFluxosAbertos]=useState(false)
   const [condutasEspecificasAberta,setCondutasEspecificasAberta]=useState(false)
   const [s, setState] = useState<LeitoState>(()=>normalizarLeito(initialData))
   const [grupoMobile,setGrupoMobile]=useState<'exames'|'plano'|'suporte'|'bundle'|'ferramentas'|null>(null)
@@ -1457,6 +1459,23 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
             <summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="p6-topic-topline"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{rotuloLeitoP6(setor,numero)}</span><ClipboardCheck aria-hidden="true" size={18} className="mr-2 inline-block shrink-0 text-blue-600"/><span className="p6-topic-label">Condutas específicas</span></span><ChevronDown size={16} aria-hidden="true" className="p6-ferramenta-seta shrink-0"/></summary>
             {condutasEspecificasAberta&&<AtalhoErrorBoundary inline nome="Condutas específicas" onClose={()=>{const el=document.getElementById('leito-'+numero+'-topico-condutas-especificas') as HTMLDetailsElement|null;if(el)el.open=false}}><CondutasEspecificas key={identidadeAtualEditor} idade={s.idade} setor={setor} s={s}/></AtalhoErrorBoundary>}
           </details>}
+          {premium&&setor!=='Pediatria'&&s.idadeUnidadePediatria!=='meses'&&!(parseInt(idadeCabecalho,10)<18)&&
+            <details data-topico-leito="true" data-posicao-topico="220" data-mobile-grupo="ferramentas" data-faixa-topico="false" style={{'--posicao-topico':220} as CSSProperties}
+              id={`leito-${numero}-topico-fluxos-clinicos`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"
+              onToggle={e=>{if(e.target===e.currentTarget){setFluxosAbertos(e.currentTarget.open);if(e.currentTarget.open)setGrupoMobile('ferramentas')}}}>
+              <summary className="cursor-pointer px-3 py-3 text-base font-semibold">
+                <span className="p6-topic-topline">
+                  <span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{rotuloLeitoP6(setor,numero)}</span>
+                  <GitFork aria-hidden="true" size={18} className="mr-2 inline-block shrink-0 text-blue-600"/>
+                  <span className="p6-topic-label">Fluxos clínicos</span>
+                </span>
+                <ChevronDown size={16} aria-hidden="true" className="p6-ferramenta-seta shrink-0"/>
+              </summary>
+              {fluxosAbertos&&<AtalhoErrorBoundary inline nome="Fluxos clínicos" key={identidadeAtualEditor} onClose={()=>{
+                const el=document.getElementById('leito-'+numero+'-topico-fluxos-clinicos') as HTMLDetailsElement|null
+                if(el)el.open=false
+              }}><FluxosClinicosP6/></AtalhoErrorBoundary>}
+            </details>}
 </div>
   const procAmanha = procedimentoAmanha(s, hoje)
   const trocaAtb = atbsFinalizando(s, hoje).length > 0
