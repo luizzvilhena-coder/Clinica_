@@ -27,6 +27,19 @@ async function imprimir(hospital,local){
   assert.equal(form.getTextField(nome).getText(),'TESTE')
   assert.equal(form.getTextField(nome).acroField.getWidgets().length,2)
  }
+ for(const nome of ['T','P','N','S']){
+  const check=form.getCheckBox(nome),marcado=nome==='T'||nome==='N'
+  assert.equal(check.isChecked(),marcado)
+  const widgets=check.acroField.getWidgets()
+  assert.equal(widgets.length,2)
+  for(const widget of widgets){
+   assert.equal(widget.getAppearanceState(),marcado?widget.getOnValue():pdf.PDFName.of('Off'))
+   const normal=widget.getAppearances().normal
+   const desenho=Buffer.from(pdf.decodePDFRawStream(normal.lookup(widget.getOnValue())).decode()).toString('latin1')
+   assert.equal(desenho.match(/^S$/gm)?.length,2)
+   assert.equal(pdf.decodePDFRawStream(normal.lookup(pdf.PDFName.of('Off'))).decode().length,0)
+  }
+ }
  return [arquivo,elementos.find(n=>n.type==='img').props.src]
 }
 test('a solicitação usa a unidade do plantão na prévia e no PDF das duas vias',async()=>{

@@ -10,7 +10,7 @@ import { LAYOUTS } from '@/lib/formularios-layout-p6'
 import { associadosImpressos, chaveImpresso, formasImpresso, sugestaoOrdemImpressos, type OrdemImpresso } from '@/lib/impressos-prescricao-p6'
 import { HOSPITAIS_DOCUMENTOS, hospitalDocumento } from '@/lib/hospitais-documentos-p6'
 import {lerLocalPlantao} from '@/lib/local-plantao'
-import { PDFCheckBox, PDFDocument, PDFTextField, StandardFonts, rgb, layoutMultilineText, TextAlignment, type PDFFont } from 'pdf-lib'
+import { PDFCheckBox, PDFDocument, PDFTextField, StandardFonts, rgb, drawLine, layoutMultilineText, TextAlignment, type PDFFont } from 'pdf-lib'
 
 export type ModeloHospitalar = 'antimicrobiano' | 'controlados' | 'sumarioAlta' | 'AIH' | 'APAC'
 type Campo = { nome: string; tipo: 'texto' | 'marcacao' }
@@ -379,7 +379,20 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
           if(modelo==='sumarioAlta')preencherCampoSumarioP6(texto,valor)
           else texto.setText(valor)
         }
-        else {const check=form.getCheckBox(campo.nome);if(valor==='sim')check.check();else check.uncheck()}
+        else {
+          const check=form.getCheckBox(campo.nome)
+          if(valor==='sim')check.check();else check.uncheck()
+          // A marca da ficha original depende de uma fonte que pode sumir na impressão.
+          if(modelo==='antimicrobiano')check.updateAppearances((_,widget)=>{
+            const {width,height}=widget.getRectangle()
+            const traco={thickness:1.1,color:rgb(0,0,0)}
+            const on=[
+              ...drawLine({...traco,start:{x:1.5,y:1.5},end:{x:width-1.5,y:height-1.5}}),
+              ...drawLine({...traco,start:{x:1.5,y:height-1.5},end:{x:width-1.5,y:1.5}})
+            ]
+            return {normal:{on,off:[]}}
+          })
+        }
       }
       const tamanhoBase = (modelo === 'sumarioAlta' ? 12.5 : modelo === 'controlados' ? 11.5 : 11)*escalaFonte
       for (const field of form.getFields()) {
