@@ -236,13 +236,17 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
   const [pagina,setPagina] = useState(0)
   const [zoom,setZoom]=useState(100)
   const hospitalPlantao=hospitalDocumento(dadosAutomaticos.hospital|| (typeof window!=='undefined'?lerLocalPlantao(localStorage,sessionStorage):''))
-  const [cnes,setCnes]=useState(()=>hospitalPlantao?.cnes||'')
-  useEffect(()=>{if(hospitalPlantao)setCnes(hospitalPlantao.cnes)},[hospitalPlantao?.cnes])
-  const hospitalEscolhido=HOSPITAIS_DOCUMENTOS.find(h=>h.cnes===cnes)
-  const cabecalhos=modelo==='antimicrobiano'?[{x:225,y:31,w:137,h:10,size:7.5},{x:646,y:31,w:137,h:10,size:7.5}]:
-    modelo==='controlados'?Array.from({length:6},(_,i)=>({x:73+(i%2)*297.6,y:55+Math.floor(i/2)*280.7,w:190,h:7,size:5.3})):
+  const [cnes,setCnes]=useState('')
+  useEffect(()=>{setCnes('')},[hospitalPlantao?.cnes])
+  const hospitalEscolhido=hospitalPlantao??HOSPITAIS_DOCUMENTOS.find(h=>h.cnes===cnes)
+  // O PDF de antimicrobianos tem rotação de 90°. As duas vias já contêm
+  // a unidade correta no próprio modelo, inclusive na impressão e na cópia de texto.
+  const antimicrobianoPinotti=modelo==='antimicrobiano'&&hospitalEscolhido?.cnes==='2337339'
+  const arquivoPdf=antimicrobianoPinotti?'/formularios/antimicrobiano-pinotti-editavel.pdf':config.arquivo
+  const imagemModelo=antimicrobianoPinotti?'/formularios/antimicrobiano-pinotti-original.png':'/formularios/'+modelo+'-original'+(pagina?'-'+(pagina+1):'')+'.png'
+  const cabecalhos=modelo==='controlados'?Array.from({length:6},(_,i)=>({x:73+(i%2)*297.6,y:55+Math.floor(i/2)*280.7,w:190,h:7,size:5.3})):
     modelo==='sumarioAlta'?[{x:82,y:62,w:470,h:14,size:11}]:[]
-  const nomeCabecalho=modelo==='antimicrobiano'&&hospitalEscolhido?.cnes==='2337339'?'MÁRIO PINOTTI':hospitalEscolhido?.nome||''
+  const nomeCabecalho=hospitalEscolhido?.nome||''
   const [larguraDisponivel,setLarguraDisponivel]=useState(760)
   const previewRef=useRef<HTMLDivElement>(null)
   useEffect(()=>{const el=previewRef.current;if(!el)return;const medir=()=>setLarguraDisponivel(Math.max(1,el.clientWidth-16));medir();const ro=new ResizeObserver(medir);ro.observe(el);return()=>ro.disconnect()},[])
@@ -318,7 +322,7 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
     modeloRef.current=null
     fonteRef.current=null
     setMensagem('Carregando campos do formulário…')
-    fetch(config.arquivo).then(async resposta => {
+    fetch(arquivoPdf).then(async resposta => {
       if (!resposta.ok) throw new Error(`O modelo PDF não foi encontrado (${resposta.status}).`)
       const pdf = await PDFDocument.load(await resposta.arrayBuffer())
       const fonte=await pdf.embedFont(StandardFonts.Helvetica)
@@ -330,7 +334,7 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
       }
     }).catch(erro => { if (ativo) setMensagem(erro instanceof Error ? erro.message : 'Não foi possível abrir o modelo PDF.') })
     return () => { ativo = false }
-  }, [config.arquivo, modelo])
+  }, [arquivoPdf, modelo])
 
   const valoresAssinatura=useDeferredValue(modelo==='sumarioAlta'?JSON.stringify([valores,automaticos]):'')
   const distribuicao=useMemo(()=>{
@@ -359,7 +363,7 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
     setGerando(true)
     setMensagem('')
     try {
-      const resposta = await fetch(config.arquivo)
+      const resposta = await fetch(arquivoPdf)
       if (!resposta.ok) throw new Error('Não foi possível carregar o modelo PDF.')
       const pdf = await PDFDocument.load(await resposta.arrayBuffer())
       const form = pdf.getForm()
@@ -396,7 +400,7 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
           campo.updateAppearances(fonte)
         }else if(dataHospitalarP6(nome))alinharDataPdfP6(campo,fonte,modelo,nome,tamanhoBase)
       }
-      if(!oficial&&hospitalEscolhido?.cnes==='2337339'){
+      if(cabecalhos.length&&hospitalEscolhido?.cnes==='2337339'){
         const page=pdf.getPages()[0],fonteCabecalho=await pdf.embedFont(modelo==='controlados'?StandardFonts.TimesRoman:StandardFonts.HelveticaBold),altura=page.getHeight()
         for(const c of cabecalhos){
           const size=Math.min(c.size,(c.w-2)/Math.max(1,fonteCabecalho.widthOfTextAtSize(nomeCabecalho,1)))
@@ -498,7 +502,7 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
       {distribuicao.erros.map(erro=><p key={erro} role="alert" className="rounded border border-amber-600 bg-amber-50 p-2 text-xs text-amber-900">{erro} O texto completo permanece nos campos ao lado.</p>)}
       <div ref={previewRef} className="max-h-[80vh] overflow-auto rounded border bg-muted p-2">
         <div className="p6-formulario-documento relative shrink-0 bg-white text-black shadow" style={{width:layout.largura*escalaDocumento,height:layout.altura*escalaDocumento}}>
-          <img src={'/formularios/'+modelo+'-original'+(pagina?'-'+(pagina+1):'')+'.png'} alt={config.titulo+' — modelo original'} draggable={false} className="pointer-events-none absolute inset-0 h-full w-full select-none"/>
+          <img key={imagemModelo} src={imagemModelo} alt={config.titulo+' — modelo original'} draggable={false} className="pointer-events-none absolute inset-0 h-full w-full select-none"/>
           {!oficial&&hospitalEscolhido?.cnes==='2337339'&&cabecalhos.map((c,i)=><div key={'hospital-overlay-'+i} aria-hidden="true" className="pointer-events-none absolute flex items-center overflow-hidden bg-white text-black" style={{left:c.x*escalaDocumento,top:c.y*escalaDocumento,width:c.w*escalaDocumento,height:c.h*escalaDocumento,fontFamily:modelo==='controlados'?'Times New Roman':'Arial',fontWeight:modelo==='controlados'?400:700,fontSize:Math.min(c.size,(c.w-2)/Math.max(1,nomeCabecalho.length*.56))*escalaDocumento,lineHeight:1,justifyContent:modelo==='controlados'?'center':'flex-start',whiteSpace:'nowrap'}}>{nomeCabecalho}</div>)}
           {campos.length>0&&layout.campos.filter(campo=>(campo.pagina||0)===pagina).map((campo,i)=>{
             const secao=modelo==='sumarioAlta'?SECOES_SUMARIO.find(s=>s.campos.includes(campo.nome)):undefined

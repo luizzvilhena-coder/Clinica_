@@ -1176,7 +1176,7 @@ export function DocumentosProntuarioP6({ s, update, confirmarSalvamento, numero,
   const crm=perfilMedico?(perfilMedico.crmUf+' '+perfilMedico.crmNumero):profissional.match(/CRM\s*(?:[-/]?\s*[A-Z]{2})?\s*[:.]?\s*(\d+(?:[-/]\d+)?)/i)?.[1]||''
   const medico=perfilMedico?.nomeCompleto||cleanProfessionalName(profissional)
   const dadosHospitalares:Partial<Record<ModeloHospitalar,Record<string,string>>>={
-    antimicrobiano:{REGISTRO:value(s,'prontuario'),SEXO:value(s,'sexo'),'CLÍNICA':'UTI',LEITO:String(numero).padStart(2,'0'),'Diagnóstico de base':value(s,'diag')},
+    antimicrobiano:{hospital,REGISTRO:value(s,'prontuario'),SEXO:value(s,'sexo'),'CLÍNICA':'UTI',LEITO:String(numero).padStart(2,'0'),'Diagnóstico de base':value(s,'diag')},
     controlados:Object.fromEntries(Array.from({length:6},(_,i)=>[i===0?'Carimbo':'Carimbo_'+(i+1),[medico,crm?'CRM '+crm:''].filter(Boolean).join(' — ')])),
     sumarioAlta:{LEITO:String(numero).padStart(2,'0'),REGISTRO:crm,'MÉDICO REGISTRO':medico,'NOME LEGÍVEL DO RESP PREENCHIMENTO DO SUMÁRIO':medico,'CID PRINCIPAL':persisted.aihCidSelecionado||persisted.cidSelecionado||value(s,'cid'),'secao:motivo':value(s,'diag'),'secao:historia':dadosClinicos.hdaP6||'','secao:evolucao':evolucaoAutomatica,...(s.desfecho?.tipo==='Alta'&&s.desfecho.data?{fill_33:formatDateBR(s.desfecho.data)}:{})}
   }
