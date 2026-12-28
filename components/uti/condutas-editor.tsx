@@ -1,7 +1,7 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
 import {copiarCondutasPorColunas} from '@/lib/copiar-condutas-colunas'
-import {chaveRascunhoCondutas,rascunhosCondutas} from '@/lib/identidade-condutas'
+import {chaveRascunhoCondutas,rascunhosCondutas,identidadeCondutas} from '@/lib/identidade-condutas'
 
 type Props={identidade:string;value:string[];onSave:(value:string)=>void;compact?:boolean;dados?:Parameters<typeof rascunhosCondutas>[2]}
 /** Uma sessão de edição nunca é reutilizada para outro leito/paciente. */
@@ -14,6 +14,8 @@ export function EditorPaciente({identidade,value,onSave,compact=false,dados}:Pro
  const [rascunhos,setRascunhos]=useState(()=>rascunhosCondutas(identidade,serialized,dados))
  useEffect(()=>setRascunhos(rascunhosCondutas(identidade,serialized,dados)),[identidade,serialized,dados])
  const draftRef=useRef(serialized),sujoRef=useRef(false),onSaveRef=useRef(onSave)
+ const aguardandoBanco=useRef<string|null>(null)
+ const [situacao,setSituacao]=useState('')
  const timerRef=useRef<number|null>(null),backupTimer=useRef<number|null>(null)
  const editandoRef=useRef(false),alterouNaSessaoRef=useRef(false),enviadoRef=useRef<string|null>(null)
  onSaveRef.current=onSave
@@ -29,6 +31,10 @@ export function EditorPaciente({identidade,value,onSave,compact=false,dados}:Pro
   const texto=draftRef.current
   if(enviadoRef.current===texto)return
   enviadoRef.current=texto
+  if(dados){
+   aguardandoBanco.current=texto
+   setSituacao('Aguardando confirmação das condutas…')
+  }
   onSaveRef.current(texto)
  }
  const salvarRef=useRef(salvarPendente)
@@ -38,11 +44,12 @@ export function EditorPaciente({identidade,value,onSave,compact=false,dados}:Pro
   // refletir esse texto; o foco também protege contra uma resposta antiga
   // que chegue depois dessa confirmação durante a mesma edição.
   if(serialized===draftRef.current){sujoRef.current=false;enviadoRef.current=null;return}
+  if(aguardandoBanco.current!==null)return
   if(sujoRef.current||enviadoRef.current!==null||editandoRef.current&&alterouNaSessaoRef.current){
    if(editandoRef.current&&alterouNaSessaoRef.current){sujoRef.current=true;enviadoRef.current=null;guardarRascunho()}
    return
   }
-  draftRef.current=serialized;setDraft(serialized)
+  draftRef.current=serialized;setDraft(serialized);setSituacao('')
  },[serialized])
  useEffect(()=>{
   if(!sujoRef.current)return
@@ -51,6 +58,20 @@ export function EditorPaciente({identidade,value,onSave,compact=false,dados}:Pro
   return()=>{if(timerRef.current!==null)window.clearTimeout(timerRef.current);if(backupTimer.current!==null)window.clearTimeout(backupTimer.current)}
  },[draft,identidade])
  useEffect(()=>{
+  // Uma alteração no estado do card não é confirmação do banco.
+  const conferir=(ev:Event)=>{
+   if(aguardandoBanco.current===null)return
+   const d=(ev as CustomEvent<{numero:number;setor:string;dados:Props['dados']}>).detail
+   if(!d?.dados||identidadeCondutas(d.numero,d.setor,d.dados)!==identidade)return
+   const atual=(d.dados.condutas||[]).join('\n')
+   if(atual!==aguardandoBanco.current||atual!==draftRef.current){
+    setSituacao('Condutas ainda não confirmadas. O texto permanece neste aparelho.')
+    return
+   }
+   aguardandoBanco.current=null;sujoRef.current=false;enviadoRef.current=null
+   setSituacao('Condutas salvas no banco.')
+  }
+  window.addEventListener('uti:leito-banco-confirmado',conferir)
   const flush=()=>salvarRef.current()
   const ocultar=()=>{if(document.visibilityState==='hidden')flush()}
   const flushPaciente=(evento:Event)=>{const alvo=(evento as CustomEvent<{identidade?:string}>).detail?.identidade;if(alvo===identidade)flush()}
@@ -60,6 +81,7 @@ export function EditorPaciente({identidade,value,onSave,compact=false,dados}:Pro
   window.addEventListener('pagehide',flush)
   document.addEventListener('visibilitychange',ocultar)
   return()=>{
+   window.removeEventListener('uti:leito-banco-confirmado',conferir)
    window.removeEventListener('uti:flush-condutas-paciente',flushPaciente)
    if(compact)window.removeEventListener('uti:flush-condutas-resumo',flush)
    window.removeEventListener('uti:salvar-tudo',flush);window.removeEventListener('pagehide',flush);document.removeEventListener('visibilitychange',ocultar)
@@ -68,7 +90,7 @@ export function EditorPaciente({identidade,value,onSave,compact=false,dados}:Pro
  },[identidade,compact])
  const iniciarEdicao=()=>{editandoRef.current=true}
  const encerrarEdicao=()=>{editandoRef.current=false;salvarRef.current();alterouNaSessaoRef.current=false}
- const change=(next:string)=>{editandoRef.current=true;alterouNaSessaoRef.current=true;draftRef.current=next;sujoRef.current=true;guardarRascunho();setDraft(next);setCopiaStatus('')}
+ const change=(next:string)=>{aguardandoBanco.current=null;setSituacao('');editandoRef.current=true;alterouNaSessaoRef.current=true;draftRef.current=next;sujoRef.current=true;guardarRascunho();setDraft(next);setCopiaStatus('')}
  const copiar=async()=>{
   if(copiando)return
   setCopiando(true);setCopiaStatus('')
@@ -98,6 +120,7 @@ export function EditorPaciente({identidade,value,onSave,compact=false,dados}:Pro
     if(window.confirm('Recuperar este rascunho do mesmo paciente?\n\n'+item.texto)){change(item.texto);setRascunhos(rascunhos.slice(1))}
    }} className="min-h-10 rounded-md border border-amber-500 px-2 py-1 text-xs font-semibold" data-p6-acao="secundaria">Recuperar rascunho anterior</button>}
   </div>
+  {situacao&&<p className="mt-1 text-xs" role="status">{situacao}</p>}
   {copiaStatus&&<p role="status" className="mt-1 text-xs text-muted-foreground">{copiaStatus}</p>}
  </div>
 }

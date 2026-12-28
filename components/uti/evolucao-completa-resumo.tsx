@@ -147,6 +147,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
  const [avisoSaida,setAvisoSaida]=useState(false),[salvandoSaida,setSalvandoSaida]=useState(false),[erroSaida,setErroSaida]=useState('')
  const destinoSaida=useRef<HTMLElement|null>(null),liberarClique=useRef(false),sairComEsc=useRef(false),gravandoSaida=useRef(false)
  const [haPendentes,setHaPendentes]=useState(false)
+ const [falhaEnvio,setFalhaEnvio]=useState(false)
 
  const alturaBase=useRef(0)
  const [pdfAberto,setPdfAberto]=useState(false),[pdfDraft,setPdfDraft]=useState(''),[pdfCarregando,setPdfCarregando]=useState(false),[ia,setIa]=useState<'gemini'|'chatgpt'|null>(null)
@@ -171,6 +172,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
  useEffect(()=>{setMetasPrompt(null);setMetasSugeridas([]);setErroMetas('');setMetasOcupado(false);return()=>requisicaoMetas.current?.abort()},[identidade])
  const chaveLocal='p6-evolucao-nao-confirmada:'+identidade+':'+chaveAutor
  const envioAtual=useRef(0)
+ const conferirRetomada=useRef<((dados:LeitoState)=>void)|null>(null)
  const [revisaoCopia,setRevisaoCopia]=useState(0)
  const espelharCampos=(valor:string)=>{
    for(const campo of [ref.current,refComparacao.current])if(campo&&campo.value!==valor){
@@ -187,9 +189,9 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    setTexto(valor)
  }
  useEffect(()=>{
-   envioAtual.current++
+   envioAtual.current++;conferirRetomada.current=null
    fonteInicial.current=s
-   setAviso('');setSalvando(false)
+   setAviso('');setSalvando(false);setFalhaEnvio(false)
    baseGerada.current=s.evolucoesRecentesP6?.[chaveAutor]?.baseGerada
    aguardandoEspelho.current=null;edicaoAtiva.current=false;conflitoRemoto.current=false
    if(timer.current!==null)clearTimeout(timer.current)
@@ -228,7 +230,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
     conflitoRemoto.current=true
     pendente.current=valor
     naoConfirmados.current.add('__RASCUNHO__')
-    setHaPendentes(true);setSalvando(false)
+    setHaPendentes(true);setSalvando(false);setFalhaEnvio(true)
     setAviso('Há outra versão no banco. Seu texto foi mantido aqui. Use Salvar evolução para confirmar sua edição.')
     aoSalvar?.(false)
     return false
@@ -241,46 +243,70 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    // Todo o texto editado entra no autosave, inclusive títulos/termos desconhecidos.
    const somenteTexto=true
    const alteracoes={}
-   if(!salvar&&!forcar&&valor===base){naoConfirmados.current.clear();setHaPendentes(false);return true}
+   // O evento só encaminha a edição. A confirmação vem do banco, em concluir.
+   // Uma tentativa sem recibo exige novo envio até quando o texto voltou à base.
+   if(!salvar&&!forcar&&valor===base&&aguardandoEspelho.current===null){
+    naoConfirmados.current.clear();setHaPendentes(false);setFalhaEnvio(false)
+    return true
+   }
    const envio=++envioAtual.current
-   setHaPendentes(true)
+   conferirRetomada.current=null
+   naoConfirmados.current.add('__RASCUNHO__')
+   setHaPendentes(true);setFalhaEnvio(false);setAviso('')
    let copiaGravada=false
    try{localStorage.setItem(chaveLocal,valor);copiaGravada=true}catch{}
    aguardandoEspelho.current=valor
    let recebido=false
-   window.dispatchEvent(new CustomEvent('uti:editar-evolucao-completa',{detail:{numero,setor,identidade,texto:narrativaEvolucaoP6(valor),textoCompleto:valor,dataEvolucao:dataSalvar,alteracoes,salvar,somenteTexto,baseGerada:baseGerada.current,profissional,recebido:()=>{recebido=true},concluir:(ok:boolean)=>{
-     if(ok)removerRascunhoConfirmadoP6(chaveLocal,valor)
+   window.dispatchEvent(new CustomEvent('uti:editar-evolucao-completa',{detail:{numero,setor,identidade,texto:narrativaEvolucaoP6(valor),textoCompleto:valor,dataEvolucao:dataSalvar,alteracoes,salvar,somenteTexto,baseGerada:baseGerada.current,profissional,recebido:()=>{recebido=true},concluir:(ok:boolean,confere?:(dados:LeitoState)=>boolean)=>{
      if(metaIdentidade.current!==identidade||envio!==envioAtual.current)return
-     if(ok&&aguardandoEspelho.current===valor)aguardandoEspelho.current=null
+     if(ok){
+       baseEdicao.current=valor
+       aguardandoEspelho.current=null
+       if(pendente.current===null){
+         naoConfirmados.current.clear()
+         removerRascunhoConfirmadoP6(chaveLocal,valor)
+       }
+     }
      if(montado.current){
        setSalvando(false)
        if(!ok){
-        // Falhar não equivale a confirmar: manter a edição pendente e visível.
+        // Se a rede voltar, só dispensar o rascunho com a prova da mesma gravação.
+        if(confere&&pendente.current===null&&textoAtual.current===valor){
+         conferirRetomada.current=dados=>{
+          if(envio!==envioAtual.current||metaIdentidade.current!==identidade||textoAtual.current!==valor||!confere(dados))return
+          conferirRetomada.current=null
+          pendente.current=null;aguardandoEspelho.current=null;naoConfirmados.current.clear()
+          baseEdicao.current=valor;fonteInicial.current=dados
+          removerRascunhoConfirmadoP6(chaveLocal,valor)
+          setFalhaEnvio(false);setHaPendentes(false);setAvisoSaida(false)
+          setAviso(salvar?'Evolução salva no banco.':'Salvo automaticamente.')
+         }
+        }
         pendente.current??=textoAtual.current
         naoConfirmados.current.add('__RASCUNHO__')
-        setHaPendentes(true)
+        setHaPendentes(true);setFalhaEnvio(true)
         if(copiaGravada)setRevisaoCopia(v=>v+1)
         setAviso(copiaGravada?'Salvamento não confirmado. Seu texto permanece no editor e no rascunho deste aparelho.':'Salvamento não confirmado. Seu texto permanece no editor; armazenamento local indisponível.')
        }else if(pendente.current===null&&!naoConfirmados.current.size){
-        setHaPendentes(false)
+        setHaPendentes(false);setFalhaEnvio(false)
+        if(!gravandoSaida.current)setAvisoSaida(false)
         receberDocumento(dadosRecentes())
         setAviso(salvar?'Evolução salva no banco.':'Salvo automaticamente.')
        }
      }
      aoSalvar?.(ok)
    }}}))
-   if(recebido){
-    naoConfirmados.current.clear()
-    fonteInicial.current=dadosRecentes()
+   if(recebido)fonteInicial.current=dadosRecentes()
+   else{
+    pendente.current??=textoAtual.current
+    setHaPendentes(true);setFalhaEnvio(true)
    }
-   else{aguardandoEspelho.current=null;setHaPendentes(false)}
    return recebido
  }
  // Digitar atualiza somente a caixa local. O prontuário recebe um único
  // snapshot após a pausa, sem bloquear o teclado a cada caractere.
  const enviarRascunho=(valor:string)=>{
-   if(enviar(valor))baseEdicao.current=textoAtual.current
-   else{pendente.current=valor;if(!conflitoRemoto.current)setAviso('Alterações ainda não encaminhadas ao leito. Mantenha o editor aberto e tente novamente.')}
+   if(!enviar(valor)&&!conflitoRemoto.current)setAviso('Alterações ainda não encaminhadas ao leito. Mantenha o editor aberto e tente novamente.')
  }
  const confirmarRascunho=()=>{
    if(timer.current!==null)clearTimeout(timer.current)
@@ -292,6 +318,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    enviarRascunho(valor)
  }
  const editarTexto=(valor:string)=>{
+   conferirRetomada.current=null
    espelharCampos(valor)
    // O textarea nativo mantém o cursor e o texto sem renderizar o editor a cada tecla.
    textoAtual.current=valor
@@ -327,6 +354,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
   if(!recebido){gravandoSaida.current=false;setSalvandoSaida(false);setErroSaida('Editor do leito indisponível. O texto foi mantido para tentar novamente.')}
  }
  const descartarPendencias=()=>{
+  envioAtual.current++;aguardandoEspelho.current=null;setFalhaEnvio(false);setSalvando(false)
   naoConfirmados.current.clear();setHaPendentes(false)
   if(timer.current!==null)clearTimeout(timer.current)
   removerRascunhoConfirmadoP6(chaveLocal,textoAtual.current)
@@ -401,8 +429,14 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    if(d?.numero!==numero||d.setor!==setor||!d.dados||identidadeCondutas(numero,setor,d.dados)!==identidade)return
    receberDocumento(d.dados)
   }
+  const conferir=(ev:Event)=>{
+   if(!conferirRetomada.current)return
+   const d=(ev as CustomEvent<{numero:number;setor:string;dados:LeitoState}>).detail
+   if(d?.numero===numero&&d.setor===setor&&d.dados&&identidadeCondutas(numero,setor,d.dados)===identidade)conferirRetomada.current(d.dados)
+  }
+  window.addEventListener('uti:leito-banco-confirmado',conferir)
   window.addEventListener('uti:leito-state-updated',receber)
-  return()=>window.removeEventListener('uti:leito-state-updated',receber)
+  return()=>{window.removeEventListener('uti:leito-state-updated',receber);window.removeEventListener('uti:leito-banco-confirmado',conferir)}
  },[identidade,chaveAutor,numero,setor,chaveBundle,premium,dataSalvar])
  useEffect(()=>{
    receberDocumento(dadosRecentes())
@@ -563,7 +597,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    <div className="p6-evolucao-meta"><label><span className="sr-only">Data da evolução</span><input type="date" aria-label="Data da evolução" value={dataSalvar} disabled={somenteLeitura||salvando} onChange={e=>setDataSalvar(e.target.value)}/></label>{onEditarIdentificacao&&!somenteLeitura&&<button type="button" aria-label="Editar identificação" onClick={onEditarIdentificacao} data-p6-acao="editar">Editar</button>}</div>
   </header>
   <div className="p6-evolucao-toolbar">
-   <span className="p6-autosave-status" role="status">{somenteLeitura?'Somente leitura':haPendentes?'Salvando automaticamente…':'Salvamento automático'}</span>
+   <span className="p6-autosave-status" role="status">{somenteLeitura?'Somente leitura':falhaEnvio?'Salvamento não confirmado':haPendentes?'Aguardando confirmação do banco…':'Salvamento automático'}</span>
    <div className="p6-evolucao-controles"><AjusteFonteEvolucao chave={'normal-'+contextoFonte} chaveLegada="normal" seletor="[data-p6-digitacao-evolucao]" compacto/><button type="button" onClick={abrirConfiguracao} aria-label="Configurar evolução" data-p6-acao="editar-icone" data-p6-engrenagem><Settings aria-hidden="true"/></button></div>
   </div>
   {!somenteLeitura&&chaveAutor!==chaveAutorEvolucaoP6('')&&<VersoesAnterioresP6 key={chaveLocal} versoes={s.versoesEvolucaoP6?.[chaveAutor]}/>}

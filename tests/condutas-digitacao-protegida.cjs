@@ -20,3 +20,26 @@ function cenario(){const a=ambiente(repo),enviados=[];const props={identidade:a.
  a.render({...props,value:['NOVA DIGITAÇÃO']});a.render({...props,value:['EDIÇÃO POSTERIOR COM O CAMPO FECHADO']});assert.equal(campo().props.value,'EDIÇÃO POSTERIOR COM O CAMPO FECHADO');
 }
 console.log('OK: CTQ leito 1 protege o texto durante edição, envio e retorno atrasado; confirma, aceita atualização fora da edição e mantém rascunho.');
+
+{
+ const a=ambiente(repo),dados={nomeCompleto:'Teste',prontuario:'01',condutas:['Inicial']}
+ const identidade=a.identidade.identidadeCondutas(1,setor,dados)
+ const envios=[],props={identidade,dados,value:dados.condutas,onSave:v=>envios.push(v)}
+ a.render(props)
+ const campo=()=>a.find(n=>n.type==='textarea')
+ const status=()=>a.find(n=>n.props.role==='status')?.props.children
+ const confirmar=(numero,prontuario,condutas)=>{
+  a.listeners.get('uti:leito-banco-confirmado')({detail:{numero,setor,dados:{...dados,prontuario,condutas}}})
+  a.render()
+ }
+ campo().props.onChange({target:{value:'A\nB'}});a.render();a.tick();a.render()
+ assert.deepEqual(envios,['A\nB'])
+ a.render({...props,value:['A','B']})
+ a.render({...props,value:['antigo']})
+ assert.equal(campo().props.value,'A\nB')
+ confirmar(2,'01',['A','B']);confirmar(1,'02',['A','B'])
+ assert.match(status(),/Aguardando/)
+ confirmar(1,'01',['A']);assert.match(status(),/não confirmadas/)
+ confirmar(1,'01',['A','B']);assert.match(status(),/salvas no banco/)
+ assert.equal(envios.length,1)
+}

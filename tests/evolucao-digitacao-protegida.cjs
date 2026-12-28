@@ -31,7 +31,17 @@ function ambiente(){
  const render=()=>{let count=0;do{dirty=false;si=ri=ei=0;tree=ctx.module.exports.EvolucaoCompletaResumo(props);campo().props.ref.current=dom;const effects=queue;queue=[];effects.forEach(f=>f());assert(++count<20,'sem ciclo de renderização')}while(dirty)}
  const campo=()=>walk(tree).find(n=>n.type==='textarea'&&n.props['data-p6-digitacao-evolucao'])
  render()
- return {storage,envios,dom,render,digitar(texto){dom.value=texto;campo().props.onChange({currentTarget:dom});render()},pausa(){const fns=[...timers.values()];timers.clear();fns.forEach(fn=>fn());render()},receber(texto){atual=remoto(texto);props.s=atual;emitir({type:'uti:leito-state-updated',detail:{numero:1,setor:props.setor,dados:atual}});render()},confirmar(ok){envios.at(-1).concluir(ok);render()},sair(){campo().props.onBlur();render()},salvar(){const menu=walk(tree).find(n=>Array.isArray(n.props?.acoes)&&n.props.acoes.some(a=>a.id==='salvar'));assert(menu);menu.props.acoes.find(a=>a.id==='salvar').executar();render()}}
+ return {storage,envios,dom,render,banco(texto,numero=1){
+  emitir({type:'uti:leito-banco-confirmado',detail:{numero,setor:props.setor,dados:remoto(texto)}});render()
+ },impedeSaida(){let bloqueada=false;emitir({type:'beforeunload',preventDefault(){bloqueada=true}});render();return bloqueada},digitar(texto){dom.value=texto;campo().props.onChange({currentTarget:dom});render()},pausa(){const fns=[...timers.values()];timers.clear();fns.forEach(fn=>fn());render()},receber(texto){atual=remoto(texto);props.s=atual;emitir({type:'uti:leito-state-updated',detail:{numero:1,setor:props.setor,dados:atual}});render()},confirmar(ok){
+  // O módulo da cópia local é carregado no Node fora do contexto do editor.
+  const descritor=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+  Object.defineProperty(globalThis,'localStorage',{value:ctx.localStorage,configurable:true})
+  try{envios.at(-1).concluir(ok);render()}finally{
+   if(descritor)Object.defineProperty(globalThis,'localStorage',descritor)
+   else delete globalThis.localStorage
+  }
+ },sair(){campo().props.onBlur();render()},salvar(){const menu=walk(tree).find(n=>Array.isArray(n.props?.acoes)&&n.props.acoes.some(a=>a.id==='salvar'));assert(menu);menu.props.acoes.find(a=>a.id==='salvar').executar();render()}}
 }
 {
  const a=ambiente();a.digitar(digitado)
@@ -53,5 +63,40 @@ function ambiente(){
 {
  const a=ambiente();a.receber(antigo)
  assert.equal(a.dom.value,antigo,'sem edição local, sincronização continua funcionando')
+}
+{
+ const a=ambiente();a.digitar(digitado);a.pausa()
+ assert(a.impedeSaida(),'encaminhar ao leito ainda não é confirmação do banco')
+ assert.equal(a.envios.length,1)
+ a.confirmar(false);a.sair()
+ assert.equal(a.envios.length,2,'falha seguida de blur deve reenviar o mesmo texto')
+ assert.equal(a.envios.at(-1).textoCompleto,digitado)
+ assert(a.impedeSaida())
+ a.receber(digitado);a.confirmar(true)
+ assert(!a.impedeSaida(),'o banco confirmou a versão atual')
+ assert(![...a.storage.values()].includes(digitado))
+}
+{
+ const a=ambiente();a.digitar(digitado);a.pausa()
+ a.digitar(inicial);a.pausa()
+ assert.equal(a.envios.length,2,'desfazer com envio pendente deve sincronizar o texto original')
+ a.envios[0].concluir(true);assert(a.impedeSaida(),'recibo antigo não libera a edição atual')
+ a.receber(inicial);a.confirmar(true);assert(!a.impedeSaida())
+}
+{
+ const a=ambiente();a.digitar(digitado);a.pausa()
+ a.envios[0].concluir(false,d=>d.evolucoesRecentesP6[autor].texto===digitado)
+ a.banco(digitado,2);a.banco(antigo)
+ assert.equal(a.dom.value,digitado)
+ a.banco(digitado)
+ assert(!a.impedeSaida(),'a leitura confirmada após reconectar deve liberar o editor')
+ assert.equal(a.envios.length,1,'a confirmação não repete a gravação')
+}
+{
+ const a=ambiente();a.digitar(digitado);a.pausa()
+ a.envios[0].concluir(false,d=>d.evolucoesRecentesP6[autor].texto===digitado)
+ a.digitar(digitado+' novo');a.banco(digitado)
+ assert.equal(a.dom.value,digitado+' novo')
+ assert(a.impedeSaida(),'a versão anterior não confirma a edição mais recente')
 }
 console.log('OK: textarea real com efeitos, autosave, confirmação, retorno atrasado, conflito, blur e falha de rede preserva condutas na CTQ.')

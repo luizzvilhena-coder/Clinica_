@@ -53,7 +53,7 @@ import { linhasHistoricoLabP6,coletasUltimoDiaP6 } from '@/lib/laboratorio-gasom
 import { currentLab, LAB_FIELDS, labTrend, parseLabText, type LabSnapshot } from '@/lib/lab-history'
 import {dataUltimaAlteracaoResumoP6} from '@/lib/carimbos-resumo-p6'
 import { Activity, X, Search } from 'lucide-react'
-import { consultarLeitosP6 } from '@/lib/leitura-leitos-em-lote-p6'
+import { consultarLeitosP6, observarLeituraLeitosP6, invalidarLeitosEmLoteP6 } from '@/lib/leitura-leitos-em-lote-p6'
 import { loadLeito, removeLeito, savePlantao, type Plantao } from '@/lib/leito-storage'
 import { DVAS, SEDATIVOS, infusaoAtiva, PENDENCIAS, isPendenciaAtiva, PROBLEMAS, computeAutoProblems, detalheLaboratorialProblema, isProblemaAtivo, calcTfg, glasgowTotal, todayISO, type LeitoState } from '@/lib/uti'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
@@ -373,6 +373,20 @@ function evolucaoResumoSemProfilaxias(dados:LeitoState|undefined):LeitoState|und
  })
  return {...dados,evolucoesEstruturadasP6} as LeitoState
 }
+function AvisoLeituraLeitosP6({setor}:{setor:string}){
+  const [aviso,setAviso]=useState('')
+  useEffect(()=>observarLeituraLeitosP6(rotaSetor('/api/leito?todos=1',setor),setAviso),[setor])
+  if(!aviso)return null
+  const tentar=()=>{
+    invalidarLeitosEmLoteP6()
+    window.dispatchEvent(new CustomEvent('uti:reler-setor',{detail:setor}))
+  }
+  return createPortal(<aside role="alert" className="fixed left-1/2 z-[15500] flex w-[96vw] max-w-xl -translate-x-1/2 items-center gap-2 rounded-lg border border-amber-600 bg-amber-50 p-2 text-xs text-amber-950 shadow-lg" style={{top:'max(6px, env(safe-area-inset-top))'}}>
+    <span><strong>Os dados podem estar desatualizados.</strong> {aviso}</span>
+    <button type="button" className="shrink-0 rounded border border-amber-700 px-2 py-1 font-semibold" onClick={tentar}>Tentar de novo</button>
+  </aside>,document.body)
+}
+
 export function Painel({ setor }: { setor: string }) {
   useEffect(()=>{
     // Apagar apenas marcadores e preferências da integração retirada.
@@ -1643,6 +1657,7 @@ setorTemPrescricaoP6(setor)&&<CartaoRecolhivelResumoP6 titulo="Prescrição — 
   const estiloShell={paddingTop:alturaDiaria/(escala/100),zoom:`${escala}%`,'--p6-interface-escala':escala/100,'--p6-aside-bottom':`${reservaRodape}px`,'--p6-effective-height':`${10000/escala}dvh`,'--p6-aside-top':`${alturaCabecalho+alturaBarraLeitos+8}px`} as CSSProperties
   return (
     <div className={`p6-nextpep-shell min-h-dvh bg-background ${setor==='Enfermaria'?'p6-enfermaria-view':''} ${setor==='Pediatria'?'p6-pediatria-view':''} ${paleta==='azul'?'p6-classic-blue':''}`} style={estiloShell} data-p6-resumo-aberto={navegador&&popupMounted?'true':undefined} data-p6-diaria-aberta={alturaDiaria>0}>
+      {popupMounted&&leitosCarregados&&<AvisoLeituraLeitosP6 key={setor} setor={setor}/>}
       <AvisosAberturaP6 setor={setor} profissional={profissional} onSelecionar={alterarSetor} disponiveis={preferenciaSetores?.disponiveis}/><FotosResumoPersistentes setor={setor} leito={leitoSelecionado??leitoAtivo}/>
       <EvolucaoDiariaPainel leitoAtual={navegador?leitoSelecionado:leitoAtivo} onSelecionarLeito={irParaLeito} hospital={hospital} profissional={profissional} setor={setor} estados={estadosLeitos} hoje={hoje} premium={premium} somenteLeitura={somenteLeitura} onAltura={setAlturaDiaria}/>
       <ConfirmacaoPlantaoP6 profissional={profissional} somenteLeitura={somenteLeitura} onConfirmar={nome=>setProfissional(rotuloProfissionalDaSessaoP6(nome))} onSair={()=>void sair()}/>

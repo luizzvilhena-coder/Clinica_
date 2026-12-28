@@ -3,7 +3,7 @@
 // Uma consulta por setor atende todos os leitos; gravações usam leitura própria.
 type LinhaLeito = {numero:number;dados:any;versao:number;geracao?:number;saved_at?:number|null;updated_at?:string|null}
 type Lote = {leitos:LinhaLeito[];geracao:number}
-type Consulta = {em:number;pendente:boolean;retomada:boolean;pedido:Promise<Lote>;cancelar:()=>void}
+type Consulta = {em:number;pendente:boolean;retomada:boolean;bloqueada?:boolean;pedido:Promise<Lote>;cancelar:()=>void}
 const limiteLeituraMs=12000
 let ultimoInput=Number.NEGATIVE_INFINITY,instalado=false
 const lotes=new Map<string,Consulta>()
@@ -27,6 +27,17 @@ function urlLote(url:string){
   return u.pathname+u.search
 }
 
+const observadores=new Set<(chave:string,aviso:string)=>void>()
+export function observarLeituraLeitosP6(url:string,mostrar:(aviso:string)=>void){
+  const chave=urlLote(url)
+  const observar=(alvo:string,aviso:string)=>{if(alvo===chave)mostrar(aviso)}
+  observadores.add(observar)
+  return ()=>{observadores.delete(observar)}
+}
+function informar(chave:string,aviso:string){
+  for(const receber of observadores)receber(chave,aviso)
+}
+
 export function invalidarLeitosEmLoteP6(){lotes.clear()}
 
 // O prazo cobre a conexão e a leitura do corpo. Ao voltar do segundo plano
@@ -40,7 +51,12 @@ function iniciarConsulta(chave:string,retomada:boolean):Consulta{
     controle.abort(new DOMException('Tempo esgotado ao consultar os leitos.','TimeoutError'))
   },limiteLeituraMs)
   const leitura=fetch(chave,{cache:'no-store',signal:controle.signal}).then(async r=>{
-    if(!r.ok)throw Error('Falha ao consultar o banco ('+r.status+')')
+    if(!r.ok){
+      const mensagem=r.status===401?'Sessão não reconhecida. Entre com a mesma conta em outra aba e mantenha esta aberta.'
+        :r.status===403?'Acesso recusado. Confira a conta e o setor em outra aba.'
+        :'Falha ao consultar o banco ('+r.status+')'
+      throw Object.assign(Error(mensagem),{status:r.status})
+    }
     const d=await r.json()
     if(!Array.isArray(d.leitos)||!Number.isSafeInteger(d.geracao))throw Error('Resposta incompleta ao sincronizar os leitos')
     return d as Lote
@@ -51,8 +67,15 @@ function iniciarConsulta(chave:string,retomada:boolean):Consulta{
   void pedido.then(()=>{
     atual.pendente=false
     atual.em=Date.now()
-  },()=>{
-    if(lotes.get(chave)===atual)lotes.delete(chave)
+    if(lotes.get(chave)===atual)informar(chave,'')
+  },erro=>{
+    if(lotes.get(chave)!==atual)return
+    atual.pendente=false
+    atual.em=Date.now()
+    // Uma sessão recusada vale para o setor inteiro. Evitar dez tentativas a cada ciclo.
+    atual.bloqueada=erro?.status===401||erro?.status===403
+    if(!atual.bloqueada)lotes.delete(chave)
+    if(erro?.name!=='AbortError')informar(chave,atual.bloqueada?erro.message:'Falha na leitura dos leitos. A atualização será tentada novamente.')
   })
   return atual
 }
@@ -65,6 +88,7 @@ export function consultarLeitosP6(url:string,retomada=false){
     const idade=Date.now()-lote.em
     // Todos os cards recebem os mesmos eventos de foco, rede e visibilidade.
     // Compartilhar a nova leitura do setor, sem reutilizar a anterior à retomada.
+    if(lote.bloqueada&&!retomada&&idade<15000)return lote.pedido
     const compartilhar=retomada
       ? lote.retomada&&lote.pendente&&idade<1000
       : lote.pendente?idade<limiteLeituraMs:idade<=2000

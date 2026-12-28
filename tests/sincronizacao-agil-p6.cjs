@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 const load=require('./helpers/carregar-ts.cjs')()
 const {mesclarAlteracoesLocais}=load('lib/mesclar-alteracoes-leito')
 const {mudouPaciente,geracaoInvalidaEdicoesLeitoP6,reconciliarSnapshot}=load('lib/sincronizacao-leito')
-const {mesmoConteudo}=load('lib/confirmar-salvamento')
+const {mesmoConteudo,respostaLeitoComPrazoP6}=load('lib/confirmar-salvamento')
 const originalFetch=global.fetch,originalDocument=global.document,originalNow=Date.now
 let agora=10000,input,consultas=[],responder
 global.document={visibilityState:'visible',addEventListener(tipo,fn){if(tipo==='input')input=fn}}
@@ -43,6 +43,33 @@ async function testarLotes(){
  agora+=1500;assert.equal(api.sincronizacaoEmPausaP6(),false)
  document.visibilityState='hidden';assert.equal(api.sincronizacaoEmPausaP6(),true)
  document.visibilityState='visible'
+}
+async function testarFalhaDeSessao(){
+ api.invalidarLeitosEmLoteP6()
+ const rota='/api/leito?setor=UTI&numero=1',avisos=[],outro=[]
+ const parar=api.observarLeituraLeitosP6('/api/leito?todos=1&setor=UTI',m=>avisos.push(m))
+ const pararOutro=api.observarLeituraLeitosP6('/api/leito?setor=OUTRO',m=>outro.push(m))
+ let chamadas=0
+ global.fetch=async()=>{chamadas++;return {ok:false,status:401}}
+ for(let n=1;n<=10;n++){
+  await assert.rejects(api.lerLeitoEmLoteP6('/api/leito?setor=UTI&numero='+n,n),/Sessão/)
+  agora+=80
+ }
+ assert.equal(chamadas,1)
+ assert.equal(avisos.length,1)
+ assert.match(avisos[0],/mesma conta/)
+ agora+=15000
+ await assert.rejects(api.lerLeitoEmLoteP6(rota,1),/Sessão/)
+ assert.equal(chamadas,2)
+ global.fetch=async()=>resposta()
+ assert.equal((await api.lerLeitoEmLoteP6(rota,1,true)).versao,4)
+ assert.equal(avisos.at(-1),'','retomar relê sem esperar a pausa de sessão')
+ api.invalidarLeitosEmLoteP6()
+ global.fetch=async()=>({ok:false,status:503})
+ await assert.rejects(api.lerLeitoEmLoteP6(rota,1),/503/)
+ assert.match(avisos.at(-1),/Falha na leitura/)
+ assert.deepEqual(outro,[])
+ parar();pararOutro()
 }
 async function testarRetomada(){
  const rota='/api/leito?numero=1&setor=UTI'
@@ -115,7 +142,7 @@ function cenario(ajustar=()=>{}){
   retryRef:{current:0},ultimoErroGravacao:{current:''},
   comVersoesAnterioresP6:load('lib/versoes-evolucao-p6').comVersoesAnterioresP6,
   cacheIncompativelP6:load('lib/sincronizacao-leito').cacheIncompativelP6,
-  normalizarLeito:d=>d||{},mudouPaciente,geracaoInvalidaEdicoesLeitoP6,mesclarAlteracoesLocais,mesmoConteudo,
+  normalizarLeito:d=>d||{},mudouPaciente,geracaoInvalidaEdicoesLeitoP6,mesclarAlteracoesLocais,mesmoConteudo,respostaLeitoComPrazoP6,
   document:{visibilityState:'visible',documentElement:{dataset:{}}},
   localStorage:{setItem(){},removeItem(){}},invalidarLeitosEmLoteP6(){},
   setState(d){ctx.renderizado=d},setSavedAt(d){ctx.salvoEm=d},setSyncErro(d){ctx.erro=d},setSyncStatus(d){ctx.status=d},
@@ -217,6 +244,20 @@ async function testarConfirmacoes(){
  })
  assert.equal(await semRecibo.confirmar(d=>d.peso==='75'),true)
  assert.equal(semRecibo.leituras,2,'sem comprovação da API, lê novamente o conteúdo do banco')
+ let leiturasNegadas=0
+ const negado=cenario(c=>{c.fetch=async()=>{leiturasNegadas++;return {ok:false,status:401,json:async()=>({})}}})
+ assert.equal(await negado.confirmar(()=>true),false)
+ assert.equal(leiturasNegadas,2,'interrompe a fila após confirmar que a sessão foi recusada')
+ assert.equal(negado.dirtyRef.current,true)
+ for(const etapa of ['rede','corpo']){
+  let sinal
+  await assert.rejects(respostaLeitoComPrazoP6(signal=>{
+   sinal=signal
+   const espera=new Promise(()=>{})
+   return etapa==='rede'?espera:Promise.resolve({ok:true,json:()=>espera})
+  },10),/Sem confirmação/)
+  assert.equal(sinal.aborted,true)
+ }
  const offline=cenario(c=>{c.fetch=async()=>{throw Error('offline')}})
  assert.equal(await offline.confirmar(()=>true),false)
  assert.equal(offline.dirtyRef.current,true)
@@ -238,6 +279,6 @@ async function testarConfirmacoes(){
  assert.equal(await divergente.confirmar(d=>d.peso==='75'),false,'um PUT sem o valor esperado não basta')
 }
 ;(async()=>{
- try{await testarLotes();await testarRetomada();await testarGravacao();await testarConfirmacoes();console.log('OK: consultas agrupadas, setores isolados, pausa ao digitar, falha recuperável e preservação de edições concorrentes.')}
+ try{await testarLotes();await testarFalhaDeSessao();await testarRetomada();await testarGravacao();await testarConfirmacoes();console.log('OK: consultas agrupadas, setores isolados, pausa ao digitar, falha recuperável e preservação de edições concorrentes.')}
  finally{global.fetch=originalFetch;global.document=originalDocument;Date.now=originalNow}
 })().catch(e=>{console.error(e);process.exitCode=1})

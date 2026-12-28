@@ -61,7 +61,7 @@ import {RevisoesTextoEvolucao} from './revisoes-texto-evolucao'
 import { mesclarAlteracoesLocais } from '@/lib/mesclar-alteracoes-leito'
 import { comVersoesAnterioresP6 } from '@/lib/versoes-evolucao-p6'
 import { cacheIncompativelP6, geracaoInvalidaEdicoesLeitoP6, leitoOcupado, mudouPaciente, reconciliarSnapshot } from '@/lib/sincronizacao-leito'
-import { mesmoConteudo,mesmoConteudoClinico } from '@/lib/confirmar-salvamento'
+import { mesmoConteudo,mesmoConteudoClinico,respostaLeitoComPrazoP6 } from '@/lib/confirmar-salvamento'
 import { cn } from '@/lib/utils'
 import type { JustificativaSaps3 } from '@/lib/uti'
 import { abrirSapsDoLeito, identidadeSaps, perguntarSaps, sapsRequerJustificativa } from './saps3-justificativa'
@@ -366,7 +366,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
   // Uma gravação por leito. Confirmações simultâneas aguardam a mesma resposta.
   const sendingRef = useRef<Promise<boolean>|null>(null)
   const reciboRef = useRef<{seq:number;versao:number;geracao:number|null;dados:LeitoState;arquivado:boolean}|null>(null)
-  const leituraConfirmacaoRef = useRef<Promise<{dados?:LeitoState;versao:number;geracao:number}|null>|null>(null)
+  const leituraConfirmacaoRef = useRef<Promise<{dados?:LeitoState;versao:number;geracao:number}|false|null>|null>(null)
   const limpandoRef = useRef(false)
   const revisaoLimpezaRef = useRef(0)
   const readyRef = useRef(false)
@@ -485,6 +485,9 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
         const remote=await lerLeitoEmLoteP6(rotaSetor('/api/leito?numero='+numero,setor),numero,retomarAba)
         if(consulta!==ultimaConsulta||sincronizacaoEmPausaP6()||cancelled||sendingRef.current||limpandoRef.current||revisao!==revisaoLimpezaRef.current||versaoAoIniciar!==versionRef.current||geracaoAoIniciar!==generationRef.current)return
         if(!Number.isSafeInteger(remote.versao)||!Number.isSafeInteger(remote.geracao))throw Error('Resposta incompleta ao sincronizar o leito')
+        if(remote.dados&&remote.versao>=versionRef.current&&(!readyRef.current||generationRef.current===remote.geracao)){
+          window.dispatchEvent(new CustomEvent('uti:leito-banco-confirmado',{detail:{numero,setor,dados:remote.dados}}))
+        }
         if(erroLeitura&&!dirtyRef.current){setSyncErro('');setSyncStatus('salvo')}
         erroLeitura=false
         const mesmaGeracao=generationRef.current===Number(remote.geracao)
@@ -530,9 +533,9 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
     const enviar=async()=>{
       let seq=editSeqRef.current
       try{
-        const leitura=await fetch(rotaSetor('/api/leito?numero='+numero,setor),{cache:'no-store'})
+        const leitura=await respostaLeitoComPrazoP6(signal=>fetch(rotaSetor('/api/leito?numero='+numero,setor),{cache:'no-store',signal}))
         if(!leitura.ok)throw Error('Não foi possível consultar a versão atual do leito ('+leitura.status+')')
-        const remote=await leitura.json()
+        const remote=leitura.dados
         if(!Number.isSafeInteger(remote?.geracao)||!Number.isSafeInteger(remote?.versao)||remote.versao<0||remote.geracao<0)
           throw Error('Resposta incompleta do banco; nenhuma substituição realizada.')
         const versao=Number(remote.versao)
@@ -577,11 +580,11 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
           else setState(snapshot)
         }
         const body=JSON.stringify({numero,dados:snapshot,savedAt:Date.now(),versao,geracao:generationRef.current,hospital,data:hoje,turno})
-        const gravacao=await fetch(rotaSetor('/api/leito',setor),{
-          method:'PUT',keepalive:document.visibilityState==='hidden'&&new Blob([body]).size<50000,headers:{'content-type':'application/json'},body
-        })
+        const gravacao=await respostaLeitoComPrazoP6(signal=>fetch(rotaSetor('/api/leito',setor),{
+          method:'PUT',signal,keepalive:document.visibilityState==='hidden'&&new Blob([body]).size<50000,headers:{'content-type':'application/json'},body
+        }))
         if(!gravacao.ok){
-          const info=await gravacao.json().catch(()=>({}))
+          const info=gravacao.dados
           if(gravacao.status===409) {
             // Outro dispositivo gravou antes. Na próxima tentativa, mesclar novamente.
             setSyncStatus('pendente')
@@ -589,7 +592,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
           }
           throw Error(String(info?.error||'Falha ao salvar ('+gravacao.status+')'))
         }
-        const result=await gravacao.json()
+        const result=gravacao.dados
         if(!result?.ok || !Number.isSafeInteger(Number(result.versao)) || Number(result.versao)<=versao)
           throw Error('O banco não confirmou a gravação.')
         invalidarLeitosEmLoteP6()
@@ -616,6 +619,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
         setSyncErro('')
         if(seq===editSeqRef.current){
           dirtyRef.current=false
+          if(result.conteudoConfirmado===true)window.dispatchEvent(new CustomEvent('uti:leito-banco-confirmado',{detail:{numero,setor,dados:enviado}}))
           try{localStorage.setItem(prefixo+'modified-'+numero,String(hora))}catch{}
           setSyncStatus('salvo')
         }else setSyncStatus('pendente')
@@ -684,8 +688,11 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
       if(dirtyRef.current&&!sendingRef.current&&!limpandoRef.current&&!somenteLeitura)void sincronizarLeito()
     }
     const retry=window.setInterval(tentarNovamente,15000)
+    const aoRetomar=()=>{if(document.visibilityState==='visible')tentarNovamente()}
     window.addEventListener('online',tentarNovamente)
-    return()=>{window.clearInterval(retry);window.removeEventListener('online',tentarNovamente)}
+    window.addEventListener('focus',aoRetomar)
+    document.addEventListener('visibilitychange',aoRetomar)
+    return()=>{window.clearInterval(retry);window.removeEventListener('online',tentarNovamente);window.removeEventListener('focus',aoRetomar);document.removeEventListener('visibilitychange',aoRetomar)}
   },[numero,modifiedAt,savedAt,sincronizarLeito,syncStatus,somenteLeitura])
 
   // Leitura de volta do banco: o botão geral nunca confunde cache com salvamento.
@@ -840,11 +847,12 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
       }
       // API antiga, gravação sem comprovação ou dados já salvos: conferir diretamente no banco.
       if(!leituraConfirmacaoRef.current){
-        leituraConfirmacaoRef.current=fetch(rotaSetor('/api/leito?numero='+numero,setor),{cache:'no-store'})
-          .then(r=>r.ok?r.json():null).catch(()=>null).finally(()=>{leituraConfirmacaoRef.current=null})
+        if(Date.now()>=limite)return false
+        leituraConfirmacaoRef.current=respostaLeitoComPrazoP6(signal=>fetch(rotaSetor('/api/leito?numero='+numero,setor),{cache:'no-store',signal}),Math.min(12000,limite-Date.now()))
+          .then(r=>r.ok?r.dados:r.status===401||r.status===403?false:null).catch(()=>null).finally(()=>{leituraConfirmacaoRef.current=null})
       }
       const banco=await leituraConfirmacaoRef.current
-      if(!mesmoLeito())return false
+      if(banco===false||!mesmoLeito())return false
       if(banco&&Number(banco.versao)>=versionRef.current&&Number(banco.geracao)===generationRef.current&&corresponde(banco.dados))return true
       await new Promise<void>(resolve=>window.setTimeout(resolve,600))
     }
@@ -1123,7 +1131,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
 
   useEffect(()=>{
     const editar=(evento:Event)=>{
-      const d=(evento as CustomEvent<{numero:number;setor:string;identidade:string;texto:string;textoCompleto?:string;dataEvolucao?:string;alteracoes?:AlteracoesTextoEvolucaoP6;salvar:boolean;somenteTexto?:boolean;baseGerada?:string;profissional:string;recebido?:()=>void;concluir:(ok:boolean)=>void}>).detail
+      const d=(evento as CustomEvent<{numero:number;setor:string;identidade:string;texto:string;textoCompleto?:string;dataEvolucao?:string;alteracoes?:AlteracoesTextoEvolucaoP6;salvar:boolean;somenteTexto?:boolean;baseGerada?:string;profissional:string;recebido?:()=>void;concluir:(ok:boolean,confere?:(dados:LeitoState)=>boolean)=>void}>).detail
       if(d?.numero!==numero||d.setor!==setor)return
       if(somenteLeitura||limpandoRef.current||identidadeCondutas(numero,setor,stateRef.current)!==d.identidade){d.concluir(false);return}
       d.recebido?.()
@@ -1137,7 +1145,17 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
           atual.evolucaoRascunhoP6===narrativa&&(!recente||salvo?.texto===recente.texto&&salvo.data===recente.data||
             mudouSoBundleAutomaticoP6(recente,salvo))
       }
-      if(!dirtyRef.current&&!sendingRef.current&&readyRef.current&&!d.salvar&&documentoConfirmado(stateRef.current)&&(!d.baseGerada||stateRef.current.evolucoesRecentesP6?.[chaveAutor]?.baseGerada===d.baseGerada)){d.concluir(true);return}
+      const conferirDocumento=(confere:(dados:LeitoState)=>boolean)=>{
+        void confirmarSalvamento(confere).then(ok=>{
+          if(ok)window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:stateRef.current,forcarResumo:true}}))
+          d.concluir(ok,confere)
+        }).catch(()=>d.concluir(false,confere))
+      }
+      if(!dirtyRef.current&&!sendingRef.current&&readyRef.current&&!d.salvar&&documentoConfirmado(stateRef.current)&&(!d.baseGerada||stateRef.current.evolucoesRecentesP6?.[chaveAutor]?.baseGerada===d.baseGerada)){
+        // O estado local pode refletir uma tentativa anterior sem confirmação.
+        conferirDocumento(documentoConfirmado)
+        return
+      }
       if(!d.salvar&&!limpandoRef.current&&document.documentElement.dataset.p6ResumoPausado==='true'){
         // Checkpoint recuperável, sem setState e sem recalcular o painel.
         const agora=Date.now()
@@ -1145,7 +1163,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
         dirtyRef.current=true;editSeqRef.current++;rascunhoIsoladoRef.current=true
         saveLeito(numero,stateRef.current,agora,setor)
         try{localStorage.setItem((setor==='UTI'?'uti-painel:pending-':'uti-painel:'+setor+':pending-')+numero,'1');localStorage.setItem((setor==='UTI'?'uti-painel:modified-':'uti-painel:'+setor+':modified-')+numero,String(agora))}catch{}
-        void sincronizarLeito().then(()=>confirmarSalvamento(documentoConfirmado)).then(d.concluir).catch(()=>d.concluir(false))
+        conferirDocumento(documentoConfirmado)
         return
       }
       const id=d.salvar?crypto.randomUUID():'',salvoEm=d.salvar?new Date().toISOString():'',data=d.dataEvolucao&&/^\d{4}-\d{2}-\d{2}$/.test(d.dataEvolucao)?d.dataEvolucao:plantaoAtual().data
@@ -1156,7 +1174,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
         return {...atualizado,evolucoesRecentesP6:recentes(atualizado),...(d.salvar?{evolucaoRascunhoP6:narrativa,evolucoesEstruturadasP6:[...(registro.evolucoesEstruturadasP6||[]),{id,data,salvoEm,evolucao:narrativa,textoCompleto:d.textoCompleto,hda:(atualizado as typeof registro).hdaP6||'',exameFisico:'',profissional:d.profissional}]}:{})} as LeitoState
       },true)
       // Conferir apenas este documento e, no salvamento explícito, o id criado.
-      void confirmarSalvamento(atual=>documentoConfirmado(atual)&&(!d.salvar||Boolean((atual as LeitoState&{evolucoesEstruturadasP6?:{id?:string;evolucao:string;textoCompleto?:string}[]}).evolucoesEstruturadasP6?.some(x=>x.id===id&&x.evolucao===narrativa&&x.textoCompleto===d.textoCompleto)))).then(ok=>{if(ok)window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:stateRef.current,forcarResumo:true}}));d.concluir(ok)}).catch(()=>d.concluir(false))
+      conferirDocumento(atual=>documentoConfirmado(atual)&&(!d.salvar||Boolean((atual as LeitoState&{evolucoesEstruturadasP6?:{id?:string;evolucao:string;textoCompleto?:string}[]}).evolucoesEstruturadasP6?.some(x=>x.id===id&&x.evolucao===narrativa&&x.textoCompleto===d.textoCompleto))))
     }
     window.addEventListener('uti:editar-evolucao-completa',editar)
     return()=>window.removeEventListener('uti:editar-evolucao-completa',editar)
