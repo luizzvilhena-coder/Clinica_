@@ -22,7 +22,7 @@ const suporteUti=render(AvaliacaoBeiraLeito,props('UTI'));
 const ast=ts.createSourceFile('leito.tsx',fs.readFileSync('components/uti/leito-card.tsx','utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
 let inicializador;function visitar(n){if(ts.isVariableDeclaration(n)&&n.name.getText(ast)==='avaliacaoIntensiva')inicializador=n.initializer.getText(ast);ts.forEachChild(n,visitar)}visitar(ast);assert(inicializador);
 const perfilDoCard=new Function('setor','usaBundleUti','return '+inicializador);
-for(const setor of ['UTI','UTI 2',...gruposUti2.map(g=>g.setor),...paineis]){
+for(const setor of ['UTI','Sala Vermelha','UTI 2',...gruposUti2.map(g=>g.setor),...paineis]){
  assert(setorEhUtiP6(setor));assert(usaBundleUti(setor));assert(resumoUtiP6(setor));assert(perfilDoCard(setor,usaBundleUti));
  const html=render(SinaisVitaisResumo,{s,setor});for(const id of ['du','bh','evac','hd'])assert(html.includes('data-sinal="'+id+'"'));assert(!html.includes('Funções de eliminações'));
  assert.equal(render(Controles,props(setor)),controlesUti,'Controles novos usam o mesmo formulário da UTI');
@@ -32,7 +32,10 @@ for(const setor of ['UTI','UTI 2',...gruposUti2.map(g=>g.setor),...paineis]){
  assert.equal(condutasAutomaticas(s,setor)[0],'SUPORTE INTENSIVO');
 }
 for(const setor of ['Enfermaria','Pediatria','Sala Amarela','UTI privada:inválida','qualquer nome'])assert(!setorEhUtiP6(setor));
-assert(usaBundleUti('Sala Vermelha'));assert(!usaBundleUti('Enfermaria'));assert(!perfilDoCard('Enfermaria',usaBundleUti));
+assert.equal(setorP6('Sala Vermelha'),'Sala Vermelha')
+assert.notEqual(rotaSetor('/api/leito','Sala Vermelha'),rotaSetor('/api/leito','UTI'))
+assert.equal(nomeUtiEvolucaoP6('Sala Vermelha','Mário Pinotti'),'SALA VERMELHA')
+assert(!usaBundleUti('Enfermaria'));assert(!perfilDoCard('Enfermaria',usaBundleUti));
 const enfermaria=render(Controles,props('Enfermaria'));assert(enfermaria.includes('Funções de eliminações'));assert(!enfermaria.includes('Diurese e balanço hídrico'));
 assert(evolutionText(s,'2026-12-20','Enfermaria').includes('FUNÇÕES DE ELIMINAÇÕES PRESENTES'));
 assert.equal(nomeSetorP6(paineis[0]),'Minha UTI');assert.equal(nomeUtiEvolucaoP6(paineis[0],'Guamá'),'MINHA UTI');

@@ -46,9 +46,9 @@ export function setorTemPrescricaoP6(_setor: string) {
 }
 
 
-/** A UTI criada pelo usuário tem o mesmo perfil clínico das UTIs padrão.
- * O nome escolhido não define o tipo nem altera a chave isolada do painel. */
+/** A Sala Vermelha e as UTIs criadas pelo usuário usam o perfil clínico da UTI.
+ * O setor mantém seu próprio nome, suas permissões e seus leitos. */
 export function setorEhUtiP6(valor:unknown):boolean {
  const setor=setorP6(valor)
- return !!setor&&(setor==='UTI'||setor==='UTI 2'||gruposUti2.some(grupo=>grupo.setor===setor)||!!painelPrivado(setor))
+ return !!setor&&(setor==='Sala Vermelha'||setor==='UTI'||setor==='UTI 2'||gruposUti2.some(grupo=>grupo.setor===setor)||!!painelPrivado(setor))
 }
