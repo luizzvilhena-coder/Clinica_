@@ -129,3 +129,13 @@ test('uma reserva tardia não reabre o trabalho finalizado nem consulta o próxi
   assert.equal(s.gravacoes,0);assert.equal(s.aberturas,0)
  }
 })
+test('conta ocupada após a triagem adia o lote antes de ler prontuários',async()=>{
+ const s=simular(),f=s.instancia()
+ const conta=f.chaveConta('laboratorio',alvo.unidade)
+ s.meta={privado:{contas:{[conta]:{ate:Date.now()+60000,token:'outra-instancia'}}}}
+ s.triagem.fila=[linha,{...linha,numero:4},{...linha,numero:5}]
+ await f.processarFilaExamesP6()
+ assert.equal(s.leituras,0);assert.equal(s.gravacoes,0);assert.equal(s.aberturas,0)
+ assert.equal(s.metricas[0].adiadas,3);assert.equal(s.metricas[0].falhas,0)
+ assert.equal(s.meta.privado.contas[conta].token,'outra-instancia')
+})

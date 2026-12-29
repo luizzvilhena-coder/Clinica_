@@ -19,7 +19,7 @@ type LinhaFila=Pick<AlvoExamesP6,'setor'|'numero'>&ResumoFila&{
  tipo:TipoPortalP6;reconciliar?:boolean;semConta?:boolean
 }
 type Triagem={hospital:string|null;bloqueios:Record<string,number>;fila:LinhaFila[]}
-type Metricas={laboratorio:number;imagem:number;leiturasCompletas:number;reconciliacoes:number;falhas:number;comSessao:number}
+type Metricas={laboratorio:number;imagem:number;leiturasCompletas:number;reconciliacoes:number;falhas:number;comSessao:number;adiadas:number}
 const execucao=new AsyncLocalStorage<Metricas>()
 
 export type AlvoExamesP6={setor:string;numero:number;unidade:UnidadeImagem}
@@ -166,7 +166,8 @@ async function outroLeitoAguardaContaP6(a:AlvoExamesP6,tipo:TipoPortalP6,consult
   !(c.setor===a.setor&&c.numero===a.numero)&&(!c.tentarEm||c.tentarEm<=Date.now())&&
   chaveConta(tipo,unidadeDaConta(c,tipo,c.unidade))===conta)
 }
-export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGlobal=Date.now()+260000){
+type ReservaInicial={unidade:UnidadeImagem;reserva:Awaited<ReturnType<typeof reservarConta>>}
+export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGlobal=Date.now()+260000,inicial?:ReservaInicial){
  const k=key(a,tipo),emCurso=instancias.get(k);if(emCurso)return emCurso
  // A leitura imediatamente anterior à tentativa já traz os campos do portal.
  let ultima:ParteLeito|null=null
@@ -182,7 +183,12 @@ export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGl
   const acesso=credencial(tipo,unidadeConta)
   const {INTERVALO_EXAMES_P6}=await import('./exames-automaticos-p6')
   if(!acesso){await gravarConsulta(a,tipo,{...consulta,estado:'erro',aviso:SEM_CONTA,tentarEm:Date.now()+INTERVALO_EXAMES_P6},consulta);return}
-  const reserva=await reservarConta(a,tipo,unidadeConta);if(!reserva)return
+  // Só a primeira tentativa do cron pode consumir a reserva antecipada.
+  // O botão Atualizar e cada retomada reservam a conta corrente normalmente.
+  if(inicial?.reserva&&inicial.unidade!==unidadeConta)return
+  const reserva=inicial?.reserva??await reservarConta(a,tipo,unidadeConta)
+  if(!reserva)return
+  if(inicial)inicial.reserva=null
   let contaTentarEm=0,laboratorioParcial:BlocoLabGasoP6[]=[],imagensParciais:Estudo[]=[]
   const metrica=execucao.getStore()
   let portal:Awaited<ReturnType<typeof abrirPortal>>|undefined,sessaoNova:any,etapa='inicio',watchdog:ReturnType<typeof setTimeout>|undefined
@@ -243,7 +249,8 @@ export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGl
    const {falhaPortal}=await import('./mobilemed-server')
    const codigo=falhaPortal(e,etapa).codigo
    // Falhas de leitura ou de rede não invalidam uma sessão autenticada.
-   if(estado&&/loginaberto|recusado|verificacao|conta|unidade|divergente/.test(codigo))sessaoNova={fingerprint:'invalidado',browser:{}}
+   const voltouAoLogin=['email','usuario','proximo','senha','preenchimento','entrar','autenticacao'].includes(etapa)
+   if(estado&&(voltouAoLogin||/loginaberto|recusado|verificacao|conta|unidade|divergente/.test(codigo)))sessaoNova={fingerprint:'invalidado',browser:{}}
    if(/recusado|verificacao|limite|conta|unidade/.test(codigo))contaTentarEm=Date.now()+INTERVALO_EXAMES_P6
    await gravarConsulta(a,tipo,{...progresso,laboratorio:laboratorioParcial.length?laboratorioParcial:progresso.laboratorio,imagens:imagensParciais.length?imagensParciais:progresso.imagens,estado:laboratorioParcial.length||imagensParciais.some(x=>x.estado==='liberado')?'parcial':'erro',etapa,aviso:'Não foi possível concluir esta etapa do portal. A consulta será retomada.',terminadoEm:Date.now(),tentarEm:Date.now()+Math.min(INTERVALO_EXAMES_P6,30000*2**Math.min(progresso.tentativas,5))},progresso).catch(()=>{})
    if(!metrica)console.warn(JSON.stringify({evento:'p6-exames',portal:tipo,estado:'erro',duracaoMs:Date.now()-progresso.solicitadoEm}))
@@ -291,7 +298,7 @@ async function reconciliarLaboratorio({alvo,linha}:Trabalho){
 }
 export async function processarFilaExamesP6(){
  const inicio=Date.now(),fim=inicio+270000,cpu=process.cpuUsage()
- const m:Metricas={laboratorio:0,imagem:0,leiturasCompletas:0,reconciliacoes:0,falhas:0,comSessao:0}
+ const m:Metricas={laboratorio:0,imagem:0,leiturasCompletas:0,reconciliacoes:0,falhas:0,comSessao:0,adiadas:0}
  let elegiveis=0,conferencias=0,bytesTriagem=0,triada=false
  try{
   const triagem=await lerTriagem()
@@ -308,12 +315,27 @@ export async function processarFilaExamesP6(){
     try{if(await reconciliarLaboratorio(job))m.reconciliacoes++}catch{m.falhas++}
    }
    await Promise.all((['laboratorio','imagem']as const).map(async tipo=>{
-    for(const job of jobs[tipo]){
+    const ocupadas=new Set<string>()
+    for(const {alvo,linha} of jobs[tipo]){
      if(Date.now()>fim-65000)break
+     const unidade=unidadeDaConta(linha.unidade===alvo.unidade?linha:undefined,tipo,alvo.unidade)
+     const conta=chaveConta(tipo,unidade)
+     if(ocupadas.has(conta)||instancias.has(key(alvo,tipo))){m.adiadas++;continue}
+     const inicial:ReservaInicial={unidade,reserva:null}
      try{
-      const c=await solicitarExamesP6(job.alvo,tipo,false,undefined,job.linha)
-      if(c?.estado==='fila'&&(!c.tentarEm||c.tentarEm<=Date.now()))await processarExameP6(job.alvo,tipo,fim)
+      // Outra instância pode ter ocupado a conta desde a triagem. Reservar
+      // antes de materializar o pedido evita ler ou regravar esses leitos.
+      if(credencial(tipo,unidade)){
+       inicial.reserva=await reservarConta(alvo,tipo,unidade)
+       if(!inicial.reserva){ocupadas.add(conta);m.adiadas++;continue}
+      }
+      const c=await solicitarExamesP6(alvo,tipo,false,undefined,linha)
+      if(c?.estado==='fila'&&(!c.tentarEm||c.tentarEm<=Date.now()))await processarExameP6(alvo,tipo,fim,inicial)
      }catch{m.falhas++}
+     finally{
+      // Se o paciente ou pedido mudou, a tentativa nem chegou a assumir a reserva.
+      if(inicial.reserva)await liberarConta(inicial.reserva).catch(()=>{m.falhas++})
+     }
     }
    }))
   })
