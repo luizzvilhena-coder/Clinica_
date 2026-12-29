@@ -4,7 +4,7 @@ import type {LeitoState} from '@/lib/uti'
 import {narrativaEvolucaoP6} from '@/lib/narrativa-evolucao-p6'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 import {usePremium} from './premium-access'
-import {evolutionText} from './evolucao-plantao'
+import {narrativaAutomaticaP6} from './evolucao-plantao'
 
 export function EvolucaoDiariaTopicoP6({s,update,confirmarSalvamento,hoje,setor,somenteLeitura=false}:{s:LeitoState;update:(fn:(s:LeitoState)=>LeitoState)=>void;confirmarSalvamento:(confere:(s:LeitoState)=>boolean)=>Promise<boolean>;hoje:string;setor:string;somenteLeitura?:boolean}){
  const premium=usePremium()
@@ -15,7 +15,7 @@ export function EvolucaoDiariaTopicoP6({s,update,confirmarSalvamento,hoje,setor,
  const gerar=()=>{
   if(!premium||ocupado||somenteLeitura)return
   if(texto.trim()){setAviso('O texto existente foi preservado. A geração automática está disponível quando o campo estiver vazio.');return}
-  setTexto(evolutionText(s,hoje,setor));setEditando(true);setAviso('Evolução gerada. Revise e clique em Salvar.')
+  setTexto(narrativaAutomaticaP6(s,hoje,setor));setEditando(true);setAviso('Evolução gerada. Revise e clique em Salvar.')
  }
  const salvar=async()=>{
   if(ocupado||somenteLeitura)return

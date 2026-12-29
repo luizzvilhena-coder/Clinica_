@@ -132,14 +132,21 @@ export function viaUrinariaEvolucaoP6(s:LeitoState) {
   return ativa?'SVD':''
 }
 
+// O campo "Diurese medida" grava svdDebito para todas as vias, inclusive sem sonda.
+export function medidaDiureseP6(s:LeitoState) {
+  const x=s.p6Integracoes
+  const svd=viaUrinariaEvolucaoP6(s)==='SVD'?x?.dispositivos?.find(d=>!d.retirado&&chaveNome(d.nome)==='svd'):undefined
+  const volume=medidaControleP6(s.svdDebito)||medidaControleP6(x?.diureseMl)||medidaControleP6(svd?.debito)
+  const horas=medidaControleP6(x?.diureseHoras||svd?.debitoHoras||x?.controlesHoras,Number.MIN_VALUE)
+  return {volume,horas,medida:volume?volume+' ML'+(horas?' EM '+horas+' H':''):''}
+}
+
 export function diureseSvdEvolucaoP6(s:LeitoState) {
   if(viaUrinariaEvolucaoP6(s)!=='SVD')return ''
   const x=s.p6Integracoes
-  const svd=x?.dispositivos?.find(d=>!d.retirado&&chaveNome(d.nome)==='svd')
-  const volume=medidaControleP6(s.svdDebito)||medidaControleP6(x?.diureseMl)||medidaControleP6(svd?.debito)
-  const horas=medidaControleP6(x?.diureseHoras||svd?.debitoHoras,Number.MIN_VALUE)
+  const {medida}=medidaDiureseP6(s)
   const anuria=x?.padraoUrinario==='Anúria'||s.diureseSemSvd==='anurico'
-  const debito=volume?'DÉBITO DE '+volume+' ML'+(horas?' EM '+horas+' H':''):anuria?'':'DÉBITO NÃO INFORMADO'
+  const debito=medida?'DÉBITO DE '+medida:anuria?'':'DÉBITO NÃO INFORMADO'
   return ['DIURESE POR SVD',debito,anuria?'ANÚRIA':''].filter(Boolean).join(', ')
 }
 

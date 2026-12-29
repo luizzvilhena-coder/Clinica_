@@ -1,7 +1,7 @@
 'use client'
 import {laboratorioEvolucaoAParteP6} from '@/lib/laboratorio-evolucao-aparte-p6'
 import {linhasHistoricoLabP6,coletasUltimoDiaP6,resultadosEmLinhaLabP6} from '@/lib/laboratorio-gasometria-p6'
-import {sedoanalgesiaInativaP6,viaUrinariaEvolucaoP6,diureseSvdEvolucaoP6,sondaDigestivaP6,infusoesDvaControleP6,linhasDispositivosEvolucaoP6,medidaControleP6,textoHemodialiseControlesP6} from '@/lib/controles-dispositivos-p6'
+import {sedoanalgesiaInativaP6,viaUrinariaEvolucaoP6,medidaDiureseP6,diureseSvdEvolucaoP6,sondaDigestivaP6,infusoesDvaControleP6,linhasDispositivosEvolucaoP6,medidaControleP6,textoHemodialiseControlesP6} from '@/lib/controles-dispositivos-p6'
 import {linhasEliminacoesP6} from '@/lib/funcoes-eliminacoes-p6'
 import {escalaNeurologica} from '@/lib/escala-neurologica'
 import { nomeSetorP6, rotuloLeitoP6 } from '@/lib/setores-p6'
@@ -125,6 +125,10 @@ function gasometryText(s: LeitoState) {
   return values.length ? 'GASOMETRIA: ' + values.join(', ') : ''
 }
 
+export function narrativaAutomaticaP6(s:LeitoState,data:string,setor:string){
+  return evolutionText(s,data,setor,'achados')
+}
+
 export function evolutionText(s: LeitoState, dataPlantao: string, setor='UTI', formatoLaboratorio:'padrao'|'achados'='padrao') {
   const sections: string[] = []
 
@@ -177,17 +181,29 @@ export function evolutionText(s: LeitoState, dataPlantao: string, setor='UTI', f
   const via=viaUrinariaEvolucaoP6(s)||(s.diureseSemSvd==='fralda'?'Fralda':'')
   const padrao=(s.p6Integracoes?.padraoUrinario||'').trim()
   const aspecto=(s.p6Integracoes?.aspectoUrinario||s.svdAspecto||'').trim()
+  const {medida,horas}=medidaDiureseP6(s)
+  const anuria=s.diureseSemSvd==='anurico'||padrao==='Anúria'
   let urine='DIURESE NÃO INFORMADA'
   if(svd)urine=svd
+  else if(medida){
+    const forma=via==='Fralda'?' EM FRALDA':via&&via!=='Não quantificada'?' '+via.toUpperCase():''
+    urine='DIURESE'+forma+' DE '+medida
+    if(anuria)urine+=', ANÚRIA REGISTRADA'
+  }else if(anuria)urine='DIURESE AUSENTE (ANÚRIA)'
   else if(via==='Fralda')urine='DIURESE EM FRALDA'
-  else if(s.diureseSemSvd==='anurico'||padrao==='Anúria')urine='DIURESE AUSENTE (ANÚRIA)'
-  else if(via){urine='DIURESE '+via.toUpperCase();if(s.svdDebito)urine+=' DE '+s.svdDebito+' ML'}
-  if(padrao&&padrao!=='Anúria')urine+=', '+padrao.toUpperCase()
+  else if(via)urine='DIURESE '+via.toUpperCase()
+  if(padrao&&padrao!=='Anúria'&&padrao!==via&&!(medida&&padrao==='Não quantificada'))urine+=', '+padrao.toUpperCase()
   if(aspecto)urine+=', ASPECTO '+aspecto.toUpperCase()
-  const periodo=s.p6Integracoes?.diureseHoras
-  if(s.balanco)urine+=', BH '+s.balanco+' ML'+(periodo&&!s.svdDebito&&!svd?' EM '+periodo+'H':'')
-  else urine+=via==='Fralda'?', BALANÇO HÍDRICO PREJUDICADO':', BALANÇO HÍDRICO NÃO INFORMADO'
-  if(setor==='Enfermaria'){sections.push(...linhasEliminacoesP6(s,s.diureseEnfermariaP6==='ausente'?'':svd).map(l=>l.toLocaleUpperCase('pt-BR')));if(s.balanco)sections.push('BH '+s.balanco+' ML')}else sections.push(urine)
+  if(setor==='Enfermaria'){
+    const detalhe=s.diureseEnfermariaP6==='ausente'?'':svd
+    sections.push(...linhasEliminacoesP6(s,detalhe).map(l=>l.toLocaleUpperCase('pt-BR')))
+    if(medida&&!svd&&s.diureseEnfermariaP6!=='ausente')sections.push(urine)
+    if(s.balanco)sections.push('BH '+s.balanco+' ML')
+  }else{
+    if(s.balanco)urine+=', BH '+s.balanco+' ML'+(horas&&!medida&&!svd?' EM '+horas+'H':'')
+    else urine+=via==='Fralda'&&!medida?', BALANÇO HÍDRICO PREJUDICADO':', BALANÇO HÍDRICO NÃO INFORMADO'
+    sections.push(urine)
+  }
   const posicaoDispositivos=sections.length
   const dispositivos=linhasDispositivosEvolucaoP6(s)
   const hemodialise=textoHemodialiseControlesP6(s,dataPlantao)

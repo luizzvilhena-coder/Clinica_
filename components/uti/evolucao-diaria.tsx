@@ -6,7 +6,7 @@ import { identidadeCondutas } from '@/lib/identidade-condutas'
 import { abrirEvolucaoDiaria, type EdicaoEvolucaoDiaria, type EvolucaoDiaria } from '@/lib/evolucao-diaria'
 import { numeroFisicoLeito, rotuloLeitoP6 } from '@/lib/setores-p6'
 import { downloadEvolucaoEditavelPdf } from '@/lib/pdf-evolucao-editavel'
-import { evolutionText } from './evolucao-plantao'
+import { narrativaAutomaticaP6 } from './evolucao-plantao'
 import { montarEvolucaoP6 } from './documentos-evolucao-p6'
 import { textoSecoesPediatricas } from '@/lib/evolucao-pediatrica'
 
@@ -67,7 +67,7 @@ export function EditorDiarioPaciente({numero,setor,dados,hoje,identidade,compact
  return <div className={'p6-diaria-editor '+(compact?'p6-diaria-editor-compact':'')} data-p6-editor-diario>
   <div className="p6-diaria-acoes" data-p6-acoes="linha">
    {navegacao}
-   {premium&&<button type="button" disabled={somenteLeitura||invalido} onClick={()=>{const gerado=setor==='Pediatria'?textoSecoesPediatricas(montarEvolucaoP6(dados,hoje,setor,'')):evolutionText(dados,hoje,setor);if(textoRef.current.trim()&&textoRef.current!==gerado&&!window.confirm('Substituir o texto da evolução diária pelo texto gerado a partir deste leito?'))return;editar(gerado);void gravarRef.current()}} data-p6-acao="principal">Gerar evolução</button>}
+   {premium&&<button type="button" disabled={somenteLeitura||invalido} onClick={()=>{const gerado=setor==='Pediatria'?textoSecoesPediatricas(montarEvolucaoP6(dados,hoje,setor,'')):narrativaAutomaticaP6(dados,hoje,setor);if(textoRef.current.trim()&&textoRef.current!==gerado&&!window.confirm('Substituir o texto da evolução diária pelo texto gerado a partir deste leito?'))return;editar(gerado);void gravarRef.current()}} data-p6-acao="principal">Gerar evolução</button>}
    <button type="button" disabled={salvando||somenteLeitura||invalido} onClick={async()=>{setSalvando(true);await gravarRef.current(true);if(montado.current)setSalvando(false)}} data-p6-acao="principal">{salvando?'Salvando…':'Salvar'}</button>
    <button type="button" disabled={!texto} onClick={async()=>{try{await navigator.clipboard.writeText(textoRef.current.toLocaleUpperCase('pt-BR'));setAviso('Evolução copiada.')}catch{setAviso('Não foi possível copiar. Selecione o texto e copie.')}}} data-p6-acao="secundaria">Copiar</button>
    <button type="button" disabled={!texto.trim()||invalido} onClick={async()=>{void gravarRef.current();try{await downloadEvolucaoEditavelPdf('evolucao-diaria-leito-'+rotuloLeitoP6(setor,numero)+'-'+hoje+'.pdf',{nome:dados.nomeCompleto||dados.iniciais||'PACIENTE NÃO IDENTIFICADO',leito:numeroFisicoLeito(setor,numero),data:hoje,hospital,profissional,prontuario:dados.prontuario||'',texto:textoRef.current});setAviso('PDF editável gerado.')}catch{setAviso('Não foi possível gerar o PDF. O texto continua preservado.')}}} data-p6-acao="documento">PDF editável</button>

@@ -11,8 +11,9 @@ const chave=data+':'+turno, profissional='Teste CRM PA 99999', autor=chaveAutorE
 const montar=s=>gerar(s,data,'UTI',1,'Hospital fictício',true,chave)
 const inicial={...createLeito(),nomeCompleto:'Paciente Fictício',prontuario:'TESTE',evolucaoRascunhoP6:'Minha avaliação.'}
 const alterar=(s,ims,angulo=30,ch=chave)=>({...s,bundleUtiP6:{plantoes:{[ch]:{dados:{imsAtual:ims, cabeceiraAlvo:String(angulo),'condutaBundle:bundle-cabeceira':'Ajusto a cabeceira para o ângulo alvo'}}}}})
-const antes=alterar(inicial,'2'),base=montar(antes)
-const documento={texto:base,baseGerada:base,data,profissional,salvoEm:data+'T08:00:00Z',id:'abc'}
+const antes=alterar(inicial,'2'),baseGerada=montar(antes)
+const base=load('lib/texto-comparativo-p6').substituirNarrativaEvolucaoP6(baseGerada,inicial.evolucaoRascunhoP6)
+const documento={texto:base,baseGerada,data,profissional,salvoEm:data+'T08:00:00Z',id:'abc'}
 const antigo={...antes,evolucoesRecentesP6:{[autor]:documento},evolucoesEstruturadasP6:[{...documento,textoCompleto:base}]}
 
 const {mesclarAlteracoesLocais}=load('lib/mesclar-alteracoes-leito')

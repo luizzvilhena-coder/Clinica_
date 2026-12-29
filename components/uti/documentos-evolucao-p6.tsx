@@ -1,5 +1,5 @@
 'use client'
-import {dispositivoEvolucaoP6,viaUrinariaEvolucaoP6,diureseSvdEvolucaoP6,sedoanalgesiaInativaP6,sondaDigestivaP6,linhasDispositivosEvolucaoP6,textoHemodialiseControlesP6} from '@/lib/controles-dispositivos-p6'
+import {dispositivoEvolucaoP6,viaUrinariaEvolucaoP6,medidaDiureseP6,diureseSvdEvolucaoP6,sedoanalgesiaInativaP6,sondaDigestivaP6,linhasDispositivosEvolucaoP6,textoHemodialiseControlesP6} from '@/lib/controles-dispositivos-p6'
 import {linhasEliminacoesP6} from '@/lib/funcoes-eliminacoes-p6'
 import {linhasBundleEvolucaoP6} from '@/lib/bundle-evolucao-p6'
 import type {LeitoState} from '@/lib/uti'
@@ -128,7 +128,8 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  // Na configuração padrão o bloco de controles fica fechado. A SVD já aparecia em Dispositivos.
  const emDispositivos=_setor==='Enfermaria'||(ocultarDiurese&&ocultos.has('DIURESE E BALANCO HIDRICO/BALANCO HIDRICO'))
  if(_setor!=='Enfermaria'){
-  const diurese=svd?linhaSvd:line('DIURESE',[s.p6Integracoes?.diureseMl?s.p6Integracoes.diureseMl+' ML':s.svdDebito?s.svdDebito+' ML':leituras(controle?.diureseAfericoes),s.p6Integracoes?.diureseHoras?s.p6Integracoes.diureseHoras+' H':'',viaUrinariaEvolucaoP6(s),s.diureseSemSvd].filter(Boolean).join(' — '))
+  const {volume,horas}=medidaDiureseP6(s)
+  const diurese=svd?linhaSvd:line('DIURESE',[volume?volume+' ML':leituras(controle?.diureseAfericoes),horas?horas+' H':'',viaUrinariaEvolucaoP6(s),s.diureseSemSvd].filter(Boolean).join(' — '))
   add('DIURESE E BALANÇO HÍDRICO:',ocultarDiurese?'':diurese,line('BALANÇO HÍDRICO',s.balanco))
  }
  if(!opcoes.controlesNoTextoCorrido||dispositivosPrevios.length||(emDispositivos&&linhaSvd))

@@ -89,14 +89,32 @@ function blocos(texto:string):Bloco[]{
  }
  return resultado
 }
+// Versões anteriores também guardavam rascunhos manuais como base de comparação.
+// Na troca de formato, preserve o parágrafo se a referência não tiver os controles automáticos.
+const narrativaComControles=(bloco?:Bloco)=>!!bloco&&/^\s*#\s*EVOLU[CÇ][AÃ]O\s*:?\s*[-•*]?\s*PACIENTE\b/i.test(bloco.texto)
+ && /\bDIURESE\b|FUNÇÕES DE ELIMINAÇÕES/i.test(bloco.texto)&&/\bDIETA\b/i.test(bloco.texto)
+
 /** Only chart changes since the previous generation are eligible for replacement.
  * Overlapping manual edits remain intact and keep their original comparison base. */
-export function atualizarEvolucaoIncrementalP6(atual:string,base:string,novo:string){
+export function atualizarEvolucaoIncrementalP6(atual:string,base:string,novo:string,preencherNarrativaVazia=false){
  if(!atual.trim())return {texto:novo,base:novo,conflitos:[] as string[]}
  const anteriores=blocos(base),proximos=blocos(novo),resultado=blocos(atual),bases:Bloco[]=[],conflitos:string[]=[]
  for(const bloco of proximos){
   const anterior=anteriores.find(b=>b.chave===bloco.chave)
   const indice=resultado.findIndex(b=>b.chave===bloco.chave)
+  // Só a ação "Gerar nova evolução" pode preencher o tópico deixado em branco.
+  // Durante a digitação, inclusive ao apagar uma frase, o autosave mantém o texto.
+  if(preencherNarrativaVazia&&bloco.chave==='EVOLUCAO'&&indice>=0&&
+     /^\s*#\s*EVOLU[CÇ][AÃ]O\s*:?[-•*\s]*$/i.test(resultado[indice].texto)){
+   resultado[indice]={...bloco}
+   bases.push(bloco)
+   continue
+  }
+  if(bloco.chave==='EVOLUCAO'&&indice>=0&&narrativaComControles(bloco)&&
+     (!narrativaComControles(anterior)||!narrativaComControles(resultado[indice]))){
+   bases.push(bloco)
+   continue
+  }
   if(!anterior){
    if(indice<0){
     const seguinte=proximos.slice(proximos.indexOf(bloco)+1).map(b=>b.chave)

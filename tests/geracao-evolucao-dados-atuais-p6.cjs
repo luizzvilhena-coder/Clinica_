@@ -2,7 +2,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const root=path.resolve(__dirname,'..'),load=require('./helpers/carregar-ts.cjs')(root)
 const {createLeito,reconcileProblems}=load('lib/uti'),{identidadeCondutas}=load('lib/identidade-condutas')
 const {gerarBaseCardsEvolucaoP6}=load('components/uti/evolucao-completa-resumo')
-const {evolutionText}=load('components/uti/evolucao-plantao')
+const {evolutionText,narrativaAutomaticaP6}=load('components/uti/evolucao-plantao')
+const {narrativaEvolucaoP6:narrativa}=load('lib/narrativa-evolucao-p6')
 const card=fs.readFileSync(path.join(root,'components/uti/leito-card.tsx'),'utf8'),evo=fs.readFileSync(process.env.P6_BASELINE_EVO||path.join(root,'components/uti/evolucao-completa-resumo.tsx'),'utf8')
 function expr(source,name){const ast=ts.createSourceFile('c.tsx',source,99,true,4);let found;function visit(n){if(ts.isVariableDeclaration(n)&&n.name.getText(ast)===name)found=n.initializer.getText(ast);ts.forEachChild(n,visit)}visit(ast);assert.ok(found,name);return found}
 const compile=(ctx,name,code)=>vm.runInContext(ts.transpileModule('globalThis.'+name+'='+code,{compilerOptions:{target:99}}).outputText,ctx)
@@ -25,7 +26,7 @@ function cenario(origem,numero=1){
   fonteInicial:ref(base),geracaoEmCurso:ref(false),aguardandoEspelho:ref(null),limpandoRef:ref(false),timer:ref(null),pendente:ref(null),
   baseEdicao:ref(manual),baseGerada:ref(inicial),editSeqRef:ref(0),dirtyRef:ref(false),ref:ref(null),j:{identidade},s:base,
   localStorage:{setItem(){}},setLimpezaAviso(){},setState(){},setSavedAt(){},setModifiedAt(){},setSyncStatus(){},sincronizarCamposTexto(){},
-  identidadeCondutas,reconcileProblems,gerarDosCards,evolutionText,plantaoAtual:()=>({data}),
+  identidadeCondutas,reconcileProblems,gerarDosCards,narrativaAutomaticaP6,plantaoAtual:()=>({data}),
   ...load('lib/preservar-registros-medicos-p6'),...load('lib/carimbos-resumo-p6'),...load('lib/atualizacao-evolucao-p6'),
   ...load('lib/controles-dispositivos-p6'),...load('lib/dados-geracao-evolucao-p6'),
   setAviso:v=>avisos.push(v),aplicarTexto:v=>{textos.push(v);ctx.textoAtual.current=v},enviar:v=>ctx.enviou=v,setEvolucaoAParte:v=>ctx.previa=v}
@@ -48,6 +49,26 @@ function cenario(origem,numero=1){
   assert.match(texto,/NÃO APAGAR/);assert.match(texto,/FC: 105/);assert.doesNotMatch(texto,/FC: 70/);assert.match(texto,/5 L\/min/i)
   assert.equal(ctx.enviou,texto)
   assert.deepEqual(ctx.stateRef.current.evolucoesEstruturadasP6,base.evolucoesEstruturadasP6)
+ }
+ // Os dois botões leem o mesmo leito. A segunda medida substitui a primeira
+ // mesmo se o rascunho espelhado ainda contiver a narrativa anterior.
+ {
+  const {ctx,base}=cenario('resumo')
+  ctx.premium=true
+  ctx.gerarDosCards=d=>gerarBaseCardsEvolucaoP6(d,data,'UTI',1,'TESTE',true)
+  ctx.baseGerada.current=ctx.gerarDosCards(base)
+  ctx.textoAtual.current='# EVOLUÇÃO\n- \n\n# CONDUTAS\nManter anotação manual'
+  for(const volume of ['850','0','320']){
+   ctx.update(d=>({...d,svdDebito:volume,p6Integracoes:{diureseHoras:'12'},evolucaoRascunhoP6:narrativa(ctx.textoAtual.current)}))
+   await ctx.gerar(true)
+   assert.ok(ctx.previa.texto.includes('DIURESE DE '+volume+' ML EM 12 H'))
+   await ctx.gerar()
+   assert.equal(narrativa(ctx.textoAtual.current),ctx.previa.texto)
+   assert.match(ctx.textoAtual.current,/Manter anotação manual/)
+  }
+  ctx.textoAtual.current=ctx.textoAtual.current.replace(ctx.previa.texto,'Evolução escrita manualmente')
+  await ctx.gerar()
+  assert.equal(narrativa(ctx.textoAtual.current),'Evolução escrita manualmente')
  }
  const {ctx,manual}=cenario('card')
  ctx.premium=true

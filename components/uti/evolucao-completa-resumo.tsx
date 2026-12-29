@@ -19,7 +19,7 @@ import {identidadeCondutas} from '@/lib/identidade-condutas'
 import {plantaoAtual} from '@/lib/plantao-atual'
 import {montarEvolucaoP6,type OpcoesEvolucaoTexto} from './documentos-evolucao-p6'
 import {atualizarCabecalhoEvolucaoMedicaP6} from '@/lib/cabecalho-evolucao-p6'
-import {evolutionText} from './evolucao-plantao'
+import {narrativaAutomaticaP6} from './evolucao-plantao'
 import {downloadEvolucaoEditavelPdf} from '@/lib/pdf-evolucao-editavel'
 import {ExportarExcelModal} from './exportar-excel-modal'
 import {ExportacaoIaClinica} from './exportacao-ia-clinica'
@@ -45,7 +45,7 @@ export function gerarTextoEvolucaoResumo(s:LeitoState,data:string,setor:string,t
  opcoes={incluirBundle:premium,...opcoes}
  let narrativa=narrativaEvolucaoP6(texto)
  if(!narrativa.replace(/[-•*\s]/g,'')&&premium&&setor!=='Pediatria'){
-  narrativa='- '+evolutionText(s,data,setor)
+  narrativa=narrativaAutomaticaP6(s,data,setor)
   opcoes={...opcoes,controlesNoTextoCorrido:true}
  }
  const configuracao=opcoes.topicosExcluidos??configuracaoEvolucaoDoLeitoP6(s,setor)
@@ -60,7 +60,9 @@ export function completarTopicosEvolucao(s:LeitoState,data:string,setor:string,t
 }
 export function gerarBaseCardsEvolucaoP6(dados:LeitoState,data:string,setor:string,numero:number,hospital:string,premium:boolean,chaveBundle?:string){
  const corrido=premium&&setor!=='Pediatria',fonte={...dados,revisoesTextoEvolucaoP6:undefined}
- const narrativa=typeof fonte.evolucaoRascunhoP6==='string'?fonte.evolucaoRascunhoP6:corrido?evolutionText(fonte,data,setor):''
+ // A referência para comparar os cards precisa refletir os dados atuais.
+ // O texto do editor é preservado separadamente na atualização incremental.
+ const narrativa=corrido?narrativaAutomaticaP6(fonte,data,setor):fonte.evolucaoRascunhoP6??''
  return atualizarCabecalhoEvolucaoMedicaP6(gerarTextoEvolucaoResumo(fonte,data,setor,narrativa,false,{incluirBundle:premium,chaveBundle,todosLabs:true,controlesNoTextoCorrido:corrido,topicosExcluidos:configuracaoEvolucaoDoLeitoP6(fonte,setor)}),fonte,data,setor,numero,plantaoAtual().turno,hospital)
 }
 
@@ -522,12 +524,12 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
        return
      }
      if(aParte){
-       setEvolucaoAParte({identidade:paciente,texto:evolutionText(atual,plantaoAtual().data,setor,'achados')})
+       setEvolucaoAParte({identidade:paciente,texto:narrativaAutomaticaP6(atual,plantaoAtual().data,setor)})
        return
      }
      const novo=gerarDosCards(atual)
      const base=baseGerada.current??gerarDosCards(fonteInicial.current)
-     const resultado=atualizarEvolucaoIncrementalP6(textoAtual.current,base,novo)
+     const resultado=atualizarEvolucaoIncrementalP6(textoAtual.current,base,novo,premium&&setor!=='Pediatria')
      resultado.texto=acrescentarDispositivosAusentesP6(resultado.texto,linhasDispositivosEvolucaoP6(atual))
      if(timer.current!==null)clearTimeout(timer.current)
      timer.current=null;pendente.current=null
@@ -547,7 +549,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    if(narrativaEvolucaoP6(textoAtual.current).replace(/[-•*\s]/g,'')&&!window.confirm('Substituir o texto do tópico Evolução pela evolução do dia?'))return
    concluirEdicao()
    const data=plantaoAtual().data,atual=dadosRecentes()
-   const narrativa=setor==='Pediatria'?narrativaEvolucaoP6(gerarTextoAtual(atual,data,setor,'',true)):evolutionText(atual,data,setor)
+   const narrativa=setor==='Pediatria'?narrativaEvolucaoP6(gerarTextoAtual(atual,data,setor,'',true)):narrativaAutomaticaP6(atual,data,setor)
    const anterior=textoAtual.current,gerado=substituirNarrativaEvolucaoP6(anterior,narrativa)
    if(timer.current!==null)clearTimeout(timer.current)
    timer.current=null;pendente.current=null

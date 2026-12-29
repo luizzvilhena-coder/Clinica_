@@ -31,7 +31,7 @@ test('gera o texto corrido, atualiza no lugar e mantém balanço e laboratório'
   assert.ok(texto.includes('BH -400 ML. Dreno tubular à esquerda: débito de 0 mL em 24 h. Dreno Penrose à direita: débito de '+valor+' mL em 12 h. Ileostomia: débito de 300 mL em 24 h. Hemodiálise realizada ontem (08/12/2026), com retirada de 2.500 mL.'))
   assert.equal((texto.match(/Dreno Penrose/g)||[]).length,1)
   assert.doesNotMatch(texto,/Dreno antigo|\bCVC\b|\bTOT\b/)
-  assert.match(texto,/AO LABORATÓRIO: ANEMIA 8,2/)
+  assert.match(texto,/AO LABORATÓRIO: 09\/12\/2026 HB 8,2/)
  }
  verificar(evolutionText(estado,hoje),'250')
  const atualizado=atualizarDebitoDispositivoP6(estado,'dir',{debito:'275'})
@@ -39,6 +39,7 @@ test('gera o texto corrido, atualiza no lugar e mantém balanço e laboratório'
  const completo=gerarTextoEvolucaoResumo(atualizado,hoje,'UTI','',true,{topicosExcluidos:[]})
  assert.equal((completo.match(/dreno penrose/gi)||[]).length,1)
  assert.equal((completo.match(/hemodiálise realizada/gi)||[]).length,1)
+ assert.match(completo,/AO LABORATÓRIO, ANEMIA \(Hb 8,2 g\/dL\)/)
  assert.match(completo,/# LABORATÓRIOS[\s\S]*HB 8,2/)
  assert.match(completo,/# DISPOSITIVOS\n- DRENO ANTIGO — RETIRADO EM 07\/12\/2026/)
 })
@@ -129,4 +130,47 @@ test('o bloco do bundle preserva o registro original e respeita a ausência de i
  for(const t of formatos(estado))assert.doesNotMatch(t,/sem sedação|sem sedoanalgesia/i)
  const ativa={...createLeito(),sedoSim:true,sedo:{propofol:{on:true,conc:'10',vazao:'6'}}}
  for(const t of formatos(ativa))assert.match(t,/PROPOFOL/i)
+})
+
+test('o texto automático e a evolução à parte exibem a mesma diurese e os mesmos achados',()=>{
+ const {narrativaEvolucaoP6}=load('lib/narrativa-evolucao-p6')
+ const {gerarBaseCardsEvolucaoP6}=load('components/uti/evolucao-completa-resumo')
+ const {atualizarEvolucaoIncrementalP6:atualizar}=load('lib/atualizacao-evolucao-p6')
+ for(const setor of ['Sala Vermelha','UTI','UTI 2 - 301']){
+  const s={...createLeito(),idade:'52',svdDebito:'850',balanco:'-120',
+   p6Integracoes:{diureseHoras:'12',diureseMl:'300'},
+   labHistory:[{date:hoje,text:'HB 8,2',values:{hb:'8,2'}}]}
+  const avulsa=evolutionText(s,hoje,setor,'achados')
+  assert.match(avulsa,/DIURESE DE 850 ML EM 12 H, BH -120 ML/)
+  assert.doesNotMatch(avulsa,/DIURESE NÃO INFORMADA|300 ML|SVD/)
+  assert.match(avulsa,/AO LABORATÓRIO, ANEMIA \(Hb 8,2 g\/dL\)/)
+  const auto=gerarBaseCardsEvolucaoP6(s,hoje,setor,1,'',true)
+  assert.equal(narrativaEvolucaoP6(auto),avulsa)
+  assert.equal(narrativaEvolucaoP6(gerarTextoEvolucaoResumo(s,hoje,setor,'',true)),avulsa)
+  const vazio=gerarTextoEvolucaoResumo(s,hoje,setor,'',false)
+  assert.equal(narrativaEvolucaoP6(atualizar(vazio,auto,auto,true).texto),avulsa)
+  assert.equal(narrativaEvolucaoP6(atualizar(vazio,auto,auto).texto),'')
+  const manual=auto.replace(avulsa,'Revisão manual do plantão.')
+  assert.equal(atualizar(manual,manual,auto,true).texto,manual)
+  const mais={...s,svdDebito:'620',evolucaoRascunhoP6:avulsa}
+  const novo=gerarBaseCardsEvolucaoP6(mais,hoje,setor,1,'',true)
+  assert.equal(narrativaEvolucaoP6(atualizar(auto,auto,novo,true).texto),evolutionText(mais,hoje,setor,'achados'))
+  const comNota=auto.replace(avulsa,avulsa+' Observação manual.')
+  assert.equal(narrativaEvolucaoP6(atualizar(comNota,auto,novo,true).texto),evolutionText(mais,hoje,setor,'achados')+' Observação manual.')
+ }
+})
+
+test('sem via, fralda, espontânea, nefrostomia, zero e ausência de medida',()=>{
+ const gerar=(svdDebito,x={})=>evolutionText({...createLeito(),svdDebito,p6Integracoes:x},hoje,'Sala Vermelha','achados')
+ assert.match(gerar('0',{controlesHoras:'6'}),/DIURESE DE 0 ML EM 6 H/)
+ assert.match(gerar('',{diureseMl:'1050',diureseHoras:'24'}),/DIURESE DE 1.050 ML EM 24 H/)
+ assert.match(gerar(''),/DIURESE NÃO INFORMADA/)
+ assert.doesNotMatch(gerar(''),/DIURESE DE 0|ANÚRIA/)
+ assert.match(gerar('',{padraoUrinario:'Anúria'}),/DIURESE AUSENTE \(ANÚRIA\)/)
+ for(const viaUrinaria of ['Fralda','Espontânea','Nefrostomia','SVD']){
+  const t=gerar('350',{viaUrinaria,diureseHoras:'3'})
+  assert.match(t,/350 ML EM 3 H/)
+  assert.ok(t.includes(viaUrinaria.toUpperCase()))
+  assert.equal(t.split('350 ML').length,2)
+ }
 })
