@@ -11,3 +11,14 @@ export function hospitalDocumento(nome: string) {
   return HOSPITAIS_DOCUMENTOS.find(hospital => hospital.cnes === nome ||
     (hospital.cnes === '2337339' ? /pinotti|mario/.test(texto) : /guama|humberto|maradei/.test(texto)))
 }
+
+// O seletor de plantão não deve atribuir a outra unidade um formulário pré-impresso.
+export const CNES_MACEDO_P6='4635612'
+export const LOCAIS_PLANTAO_P6=[
+ {...HOSPITAIS_DOCUMENTOS[0],local:'Mário Pinotti'},
+ {...HOSPITAIS_DOCUMENTOS[1],local:'Humberto Maradei Pereira (Guamá)'},
+ {cnes:CNES_MACEDO_P6,nome:'HPS Roberto Macedo',local:'HPS Roberto Macedo',rotulo:'HPS Roberto Macedo'}
+] as const
+export function localPlantaoP6(nome:string){
+ return nome===CNES_MACEDO_P6||/\b(?:roberto\s+macedo|hpsrm|psrm)\b/i.test(nome)?LOCAIS_PLANTAO_P6[2]:hospitalDocumento(nome)
+}

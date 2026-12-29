@@ -8,11 +8,14 @@ import type {BlocoLabGasoP6} from './laboratorio-gasometria-p6'
 import {bancoPortaisP6,mudarMetadadosP6,CHAVE_PORTAIS,guardarSessaoPortalP6,abrirSessaoPortalP6} from './metadados-portais-server-p6'
 import type {abrirPortal} from './mobilemed-server'
 import type {RevisaoPortal} from './diagnogest-server'
-import {HOSPITAIS_DOCUMENTOS} from './hospitais-documentos-p6'
+import {CNES_MACEDO_P6,LOCAIS_PLANTAO_P6} from './hospitais-documentos-p6'
 import {identidadePortal,pacienteValido,unidadePlantao,type PacientePortal,type UnidadeImagem,type Estudo} from './portal-imagem'
 import type {TipoPortalP6,DadosExamesP6,ConsultaAutomaticaP6} from './exames-automaticos-p6'
 
 const RESERVA_MS=270000
+// A versão anterior da Sala Vermelha herdava a conta do DGS do plantão passado.
+const VERSAO_SALA=5
+const versaoLeitor=(setor:string)=>setor==='Sala Vermelha'?VERSAO_SALA:VERSAO_LEITOR_LAB_P6
 const SEM_CONTA='A conta deste hospital ainda não está configurada.'
 type ResumoFila=Partial<Pick<ConsultaAutomaticaP6,'estado'|'unidade'|'solicitadoEm'|'prioridade'|'terminadoEm'|'tentarEm'|'unidadeConsultada'|'versaoLeitor'>>
 type LinhaFila=Pick<AlvoExamesP6,'setor'|'numero'>&ResumoFila&{
@@ -27,9 +30,11 @@ const instancias=new Map<string,Promise<void>>()
 const key=(a:AlvoExamesP6,t:TipoPortalP6)=>JSON.stringify([a.setor,a.numero,a.unidade,t])
 function credencial(tipo:TipoPortalP6,unidade:UnidadeImagem){
  const contas=tipo==='laboratorio'?{
+  [CNES_MACEDO_P6]:{usuario:process.env.ECLINIC_LAB_MACEDO_USUARIO,senha:process.env.ECLINIC_LAB_MACEDO_SENHA},
   '2694778':{usuario:process.env.ECLINIC_LAB_GUAMA_USUARIO,senha:process.env.ECLINIC_LAB_GUAMA_SENHA},
   '2337339':{usuario:process.env.ECLINIC_LAB_PINOTTI_USUARIO,senha:process.env.ECLINIC_LAB_PINOTTI_SENHA}
  }:{
+  [CNES_MACEDO_P6]:undefined,
   '2694778':{usuario:process.env.ECLINIC_IMAGEM_GUAMA_USUARIO,senha:process.env.ECLINIC_IMAGEM_GUAMA_SENHA},
   '2337339':{usuario:process.env.ECLINIC_IMAGEM_PINOTTI_USUARIO,senha:process.env.ECLINIC_IMAGEM_PINOTTI_SENHA}
  }
@@ -38,12 +43,13 @@ function credencial(tipo:TipoPortalP6,unidade:UnidadeImagem){
 }
 function chaveConta(tipo:TipoPortalP6,unidade:UnidadeImagem){
  const acesso=credencial(tipo,unidade)
- return tipo+':'+createHash('sha256').update(acesso?acesso.usuario.trim()+'\0'+acesso.senha:unidade).digest('hex').slice(0,24)
+ return (unidade===CNES_MACEDO_P6?'medmais':tipo)+':'+createHash('sha256').update(acesso?acesso.usuario.trim()+'\0'+acesso.senha:unidade).digest('hex').slice(0,24)
 }
 function leituraLaboratorioAntiga(c:ResumoFila|undefined,tipo:TipoPortalP6){
- return tipo==='laboratorio'&&c?.versaoLeitor!==VERSAO_LEITOR_LAB_P6
+ return tipo==='laboratorio'&&c?.versaoLeitor!==VERSAO_LEITOR_LAB_P6&&c?.versaoLeitor!==VERSAO_SALA
 }
 function unidadeDaConta(c:ResumoFila|undefined,tipo:TipoPortalP6,unidade:UnidadeImagem){
+ if(unidade===CNES_MACEDO_P6||c?.unidadeConsultada===CNES_MACEDO_P6)return unidade
  if(tipo==='laboratorio'&&!leituraLaboratorioAntiga(c,tipo)&&c?.unidadeConsultada)return c.unidadeConsultada
  return unidade
 }
@@ -121,7 +127,7 @@ export async function solicitarExamesP6(a:AlvoExamesP6,tipo:TipoPortalP6,forcar=
   const atual=anterior?.identidade===identidade?anterior:undefined
   if(!r.nomeCompleto?.trim()||atual?.unidade!==triagem.unidade||atual?.solicitadoEm!==triagem.solicitadoEm)return null
  }
- if(mesmo){
+ if(mesmo&&(a.setor!=='Sala Vermelha'||anterior.versaoLeitor===VERSAO_SALA)){
   if(emAndamento(anterior,Date.now()))return anterior
   if(!forcar&&!elegivel(anterior,tipo,a.unidade,anterior.aviso===SEM_CONTA,Date.now()))return anterior
   if(anterior.estado==='fila'&&!leituraLaboratorioAntiga(anterior,tipo)){
@@ -131,7 +137,7 @@ export async function solicitarExamesP6(a:AlvoExamesP6,tipo:TipoPortalP6,forcar=
   }
  }
  const retomar=!!(mesmo&&!leituraLaboratorioAntiga(anterior,tipo)&&['parcial','erro','consultando'].includes(anterior.estado))
- const consulta:ConsultaAutomaticaP6={identidade,unidade:a.unidade,estado:pacienteValido(r)?'fila':'identificacao',solicitadoEm:Date.now(),tentativas:mesmo?anterior.tentativas:0,retomar,...(tipo==='laboratorio'?{versaoLeitor:VERSAO_LEITOR_LAB_P6}:{}),...(mesmo?{laboratorio:anterior.laboratorio,imagens:anterior.imagens,concluidos:anterior.concluidos,...(tipo==='laboratorio'?{unidadeConsultada:leituraLaboratorioAntiga(anterior,tipo)?undefined:anterior.unidadeConsultada,unidadesTentadas:retomar?anterior.unidadesTentadas:[]}:{} )}:{})}
+ const consulta:ConsultaAutomaticaP6={identidade,unidade:a.unidade,estado:pacienteValido(r)?'fila':'identificacao',solicitadoEm:Date.now(),tentativas:mesmo?anterior.tentativas:0,retomar,...(tipo==='laboratorio'||a.setor==='Sala Vermelha'?{versaoLeitor:versaoLeitor(a.setor)}:{}),...(mesmo?{laboratorio:anterior.laboratorio,imagens:anterior.imagens,concluidos:anterior.concluidos,...(tipo==='laboratorio'?{unidadeConsultada:leituraLaboratorioAntiga(anterior,tipo)?undefined:anterior.unidadeConsultada,unidadesTentadas:retomar?anterior.unidadesTentadas:[]}:{} )}:{})}
  consulta.prioridade=!!(forcar&&!identidadeEsperada||retomar&&anterior?.prioridade)
  if(consulta.estado==='identificacao')consulta.aviso='Confira nome completo e data de nascimento na identificação do paciente.'
  return await gravarConsulta(a,tipo,consulta,anterior)?consulta:estadoExamesP6(a,tipo)
@@ -160,11 +166,11 @@ async function liberarConta(reserva:{conta:string;token:string},sessao?:unknown,
  })
 }
 async function outroLeitoAguardaContaP6(a:AlvoExamesP6,tipo:TipoPortalP6,consulta:{unidade:string;unidadeConsultada?:UnidadeImagem}){
- const conta=chaveConta(tipo,tipo==='laboratorio'?consulta.unidadeConsultada||a.unidade:a.unidade)
+ const conta=chaveConta(tipo,unidadeDaConta({unidadeConsultada:consulta.unidadeConsultada,versaoLeitor:versaoLeitor(a.setor)},tipo,a.unidade))
  const {fila}=await lerTriagem()
  return fila.some(c=>c.tipo===tipo&&c.estado==='fila'&&c.unidade&&
   !(c.setor===a.setor&&c.numero===a.numero)&&(!c.tentarEm||c.tentarEm<=Date.now())&&
-  chaveConta(tipo,unidadeDaConta(c,tipo,c.unidade))===conta)
+  chaveConta(tipo,unidadeDaConta(c,tipo,c.setor==='Sala Vermelha'&&c.versaoLeitor!==VERSAO_SALA?CNES_MACEDO_P6:c.unidade))===conta)
 }
 type ReservaInicial={unidade:UnidadeImagem;reserva:Awaited<ReturnType<typeof reservarConta>>}
 export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGlobal=Date.now()+260000,inicial?:ReservaInicial){
@@ -180,6 +186,8 @@ export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGl
   if(!inicio||!consulta||consulta.identidade!==identidadePortal(inicio)||consulta.unidade!==a.unidade||
    consulta.estado!=='fila'||(consulta.tentarEm||0)>Date.now()||!pacienteValido(inicio))return
   const unidadeConta=unidadeDaConta(consulta,tipo,a.unidade)
+  const medmais=unidadeConta===CNES_MACEDO_P6
+  if(medmais&&tipo==='imagem'||a.setor==='Sala Vermelha'&&consulta.versaoLeitor!==VERSAO_SALA)return
   const acesso=credencial(tipo,unidadeConta)
   const {INTERVALO_EXAMES_P6}=await import('./exames-automaticos-p6')
   if(!acesso){await gravarConsulta(a,tipo,{...consulta,estado:'erro',aviso:SEM_CONTA,tentarEm:Date.now()+INTERVALO_EXAMES_P6},consulta);return}
@@ -195,18 +203,17 @@ export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGl
   const fingerprint=createHash('sha256').update(acesso.usuario+'\0'+acesso.senha).digest('hex')
   const salvo=reserva.estado?abrirSessaoPortalP6(reserva.estado):null
   const estado=salvo?.fingerprint===fingerprint?salvo.browser:undefined
-  const progresso={...consulta,...(tipo==='laboratorio'?{unidadeConsultada:unidadeConta,versaoLeitor:VERSAO_LEITOR_LAB_P6}:{}),estado:'consultando' as const,solicitadoEm:Date.now(),terminadoEm:undefined,tentarEm:undefined,aviso:tipo==='laboratorio'?'Consultando o laboratório de '+rotuloUnidadeLaboratorioP6(unidadeConta)+'.':'Consultando o portal.',tentativas:consulta.tentativas+1}
+  const progresso={...consulta,...(tipo==='laboratorio'?{unidadeConsultada:unidadeConta,versaoLeitor:versaoLeitor(a.setor)}:{}),estado:'consultando' as const,solicitadoEm:Date.now(),terminadoEm:undefined,tentarEm:undefined,aviso:tipo==='laboratorio'?'Consultando o laboratório de '+rotuloUnidadeLaboratorioP6(unidadeConta)+'.':'Consultando o portal.',tentativas:consulta.tentativas+1}
   try{
    // Revalidar a fila após a reserva compartilhada e antes de abrir o navegador.
    if(!await gravarConsulta(a,tipo,progresso,consulta))return
    const {abrirPortal}=await import('./mobilemed-server')
-   portal=await abrirPortal(tipo==='laboratorio'?'dgs.shiftcloud.com.br':'laudos.mobilemed.com.br',e=>{etapa=e},estado)
+   portal=await abrirPortal(medmais?'medmaispara.uniexames.com.br':tipo==='laboratorio'?'dgs.shiftcloud.com.br':'laudos.mobilemed.com.br',e=>{etapa=e},estado)
    watchdog=setTimeout(()=>{void portal?.fechar()},Math.max(5000,Math.min(240000,limiteGlobal-Date.now()-5000)))
    const fim=Math.min(Date.now()+210000,limiteGlobal-10000)
    let final:ConsultaAutomaticaP6
    if(tipo==='laboratorio'){
     const ctx:RevisaoPortal={falhas:new Set(),conferidos:consulta.retomar?(consulta.laboratorio||[]).map(b=>({...b,horaColeta:b.horaColeta,rotulos:b.rotulos,pendencias:b.pendencias,gasometrias:b.gasometrias?.map((g,i)=>({...g,id:g.id||b.id+':g:'+i}))})):[],anteriores:new Set(consulta.retomar?consulta.concluidos||[]:[]),concluidos:new Set(consulta.retomar?consulta.concluidos||[]:[]),limite:fim,entrada:estado?.entrada}
-    const {lerDiagnogest}=await import('./diagnogest-server')
     let ultimaPublicacao=0
     ctx.publicar=async()=>{
      laboratorioParcial=resultadosDisponiveisLaboratorioP6(ctx.conferidos||[])
@@ -215,11 +222,23 @@ export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGl
      await gravarConsulta(a,tipo,{...progresso,laboratorio:laboratorioParcial,concluidos:[...(ctx.concluidos||[])]},progresso).catch(()=>{})
     }
     if(metrica){metrica.laboratorio++;if(estado)metrica.comSessao++}
-    const r=await lerDiagnogest(portal.page,acesso,inicio,unidadeConta,e=>{etapa=e},ctx)
+    const r=medmais
+     ?await (await import('./medmais-server-p6')).lerMedmaisP6(portal.page,acesso,inicio,e=>{etapa=e},ctx)
+     :await (await import('./diagnogest-server')).lerDiagnogest(portal.page,acesso,inicio,unidadeConta,e=>{etapa=e},ctx)
     const blocos=resultadosDisponiveisLaboratorioP6([...new Map([...(ctx.conferidos||[]),...(r.blocos||[])].map(b=>[b.id,b])).values()])
     const parcial=!!ctx.falhas.size||('historicoParcial' in r&&!!r.historicoParcial)||('incompletos' in r&&!!r.incompletos)
     const errado=['nome','nascimento','cabecalho','nomeCadastro','nascimentoCadastro','duplicado','unidade'].includes(r.estado)
-    if(r.estado==='cadastro-ausente'){
+    if(medmais){
+     const pendentes='pendentes' in r&&!!r.pendentes
+     const revisar='revisar' in r&&r.revisar||blocos.some(b=>b.pendencias?.some(x=>!x.endsWith(' (contagem absoluta)')))
+     const aviso=errado?'Confira nome, nascimento e pedido no MED+.':parcial?'O MED+ ainda tem laudos para ler. A consulta será retomada.':
+      revisar?'Há resultados para conferir no MED+.':blocos.length?'Resultados recebidos do MED+ · HPS Roberto Macedo.':
+      pendentes?'Aguardando liberação no MED+.':'Nenhum resultado liberado encontrado no MED+ para esta internação.'
+     final={...progresso,laboratorio:blocos,concluidos:[...(ctx.concluidos||[])],
+      estado:estadoFinalLaboratorioP6({identificacao:errado,parcial,resultados:blocos.length,pendentes:Number(pendentes),estado:r.estado}),
+      aviso:aviso+(pendentes&&blocos.length?' Há exames aguardando liberação.':'')}
+     if(parcial)final.tentarEm=Date.now()+60000
+    }else if(r.estado==='cadastro-ausente'){
      const tentativa=proximaUnidadeLaboratorioP6(r.estado,unidadeConta,consulta.unidadesTentadas)
      final={...progresso,laboratorio:[],concluidos:[],unidadesTentadas:tentativa.tentadas,unidadeConsultada:tentativa.proxima||unidadeConta,estado:tentativa.proxima?'parcial':'sem-exames',aviso:tentativa.proxima?'Cadastro não localizado em '+rotuloUnidadeLaboratorioP6(unidadeConta)+'. Conferindo '+rotuloUnidadeLaboratorioP6(tentativa.proxima)+'.':'O cadastro não foi localizado nas duas unidades do DGS. Confira nome completo e nascimento.'}
     }else{
@@ -241,9 +260,9 @@ export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGl
    await gravarConsulta(a,tipo,final,progresso)
    const storage=await portal.page.context().storageState({indexedDB:true}),session:Record<string,Record<string,string>>={}
    for(const frame of portal.page.frames()){
-    try{const url=new URL(frame.url());if(url.protocol==='https:'&&['dgs.shiftcloud.com.br','laudos.mobilemed.com.br'].includes(url.hostname))session[url.origin]=await frame.evaluate(()=>Object.fromEntries(Object.entries(sessionStorage)))}catch{}
+    try{const url=new URL(frame.url());if(url.protocol==='https:'&&['dgs.shiftcloud.com.br','laudos.mobilemed.com.br','medmaispara.uniexames.com.br'].includes(url.hostname))session[url.origin]=await frame.evaluate(()=>Object.fromEntries(Object.entries(sessionStorage)))}catch{}
    }
-   sessaoNova={fingerprint,testadoEm:salvo?.testadoEm||Date.now(),browser:{storage,session,entrada:portal.page.url()}}
+   sessaoNova={fingerprint,testadoEm:salvo?.testadoEm||Date.now(),browser:{storage,session,entrada:medmais?'https://medmaispara.uniexames.com.br/pedidos':portal.page.url()}}
   }catch(e){
    if(metrica)metrica.falhas++
    const {falhaPortal}=await import('./mobilemed-server')
@@ -270,11 +289,14 @@ function planejarFila(triagem:Triagem,agora:number){
  const unidade=unidadePlantao(triagem.hospital||'')
  const jobs:Record<TipoPortalP6,Trabalho[]>={laboratorio:[],imagem:[]}
  const conferir:Trabalho[]=[]
+ const locaisSala=new Map(triagem.fila.filter(l=>l.setor==='Sala Vermelha'&&l.tipo==='laboratorio'&&l.versaoLeitor===VERSAO_SALA).map(l=>[l.numero,l.unidade]))
  for(const linha of triagem.fila){
   const {tipo,setor,numero}=linha
   // A triagem só retorna a unidade anterior se ainda for o mesmo paciente.
-  const cnes=setor.startsWith('UTI privada:')?linha.unidade:unidade||linha.unidade
-  if(!cnes||!HOSPITAIS_DOCUMENTOS.some(h=>h.cnes===cnes))continue
+  const cnes=setor==='Sala Vermelha'?locaisSala.get(numero)||CNES_MACEDO_P6:
+   setor.startsWith('UTI privada:')||linha.unidade===CNES_MACEDO_P6?linha.unidade:unidade||linha.unidade
+  if(cnes===CNES_MACEDO_P6&&tipo==='imagem')continue
+  if(!cnes||!LOCAIS_PLANTAO_P6.some(h=>h.cnes===cnes))continue
   const mesmo=cnes===linha.unidade
   const estado=mesmo&&linha.estado?{estado:linha.estado,prioridade:linha.prioridade,terminadoEm:linha.terminadoEm}:undefined
   const job={alvo:{setor,numero,unidade:cnes},linha,estado}

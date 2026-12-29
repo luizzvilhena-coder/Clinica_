@@ -7,7 +7,7 @@ import type {Page,Frame,Locator} from 'playwright-core'
 import {laudoProvisorio,textoParaAdicionar,dataValida,extrairConclusao,normalizar,type PacientePortal,type Estudo,type UnidadeImagem} from './portal-imagem'
 
 export const origem='https://laudos.mobilemed.com.br'
-const unidades={'2694778':'HPSM GUAMA HUMBERTO MARADEI','2337339':'HPSM14 MARIO PINOTTI'}
+const unidades:Partial<Record<UnidadeImagem,string>>={'2694778':'HPSM GUAMA HUMBERTO MARADEI','2337339':'HPSM14 MARIO PINOTTI'}
 export type AcessoPortal={usuario:string;senha:string}
 type Linha={identificador?:string;nome:string;nascimento:string;unidade:string;data:string;tipo:string}
 export function conferirLinha(l:Linha,p:PacientePortal,cnes:UnidadeImagem,hoje:string){

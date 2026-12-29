@@ -948,7 +948,7 @@ export function Painel({ setor }: { setor: string }) {
     window.addEventListener('focus',atualizarRelogio)
     document.addEventListener('visibilitychange',atualizarRelogio)
     window.addEventListener('uti:relogio-plantao',atualizarRelogio)
-    const atualizarLocal=()=>{if(document.documentElement.dataset.p6ResumoPausado!=='true')setHospital(lerLocalPlantao(localStorage,sessionStorage))}
+    const atualizarLocal=()=>{if(document.documentElement.dataset.p6ResumoPausado!=='true')setHospital(lerLocalPlantao(localStorage,sessionStorage,setor))}
     atualizarLocal()
     window.addEventListener('focus',atualizarLocal)
     window.addEventListener('pageshow',atualizarLocal)
@@ -988,7 +988,7 @@ export function Painel({ setor }: { setor: string }) {
         if(!active||document.documentElement.dataset.p6ResumoPausado==='true')return
         if(json.dados){
           const d=json.dados
-          setHospital(lerLocalPlantao(localStorage,sessionStorage))
+          setHospital(lerLocalPlantao(localStorage,sessionStorage,setor))
           // Setor é uma escolha local por dispositivo, não sobrescrever com metadados globais.
           if(d.plantao){
              // A data do banco pode ser de um plantão anterior; o PC determina o dia civil.

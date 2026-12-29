@@ -7,7 +7,7 @@ const {identidadePortal}=load('lib/portal-imagem')
 const {VERSAO_LEITOR_LAB_P6:versaoLeitor}=load('lib/unidade-consulta-laboratorio-p6')
 const fonte=readFileSync('lib/exames-automaticos-server-p6.ts','utf8')+'\nexport {planejarFila,chaveConta};'
 const js=ts.transpileModule(fonte,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
-const alvo={setor:'Sala Vermelha',numero:3,unidade:'2694778'}
+const alvo={setor:'Sala Amarela',numero:3,unidade:'2694778'}
 const paciente={nomeCompleto:'Paciente Fictício',prontuario:'TESTE',dataNascimento:'1970-02-01',admissaoHospital:''}
 const identidade=identidadePortal(paciente)
 const hoje=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Belem'}).format(new Date())
@@ -29,7 +29,7 @@ function simular(consulta=fila){
    const q={
     select(v){campos=v;return q},eq(k,v){filtros[k]=v;return q},update(v){novo=v;return q},
     async maybeSingle(){
-     assert.equal(filtros.setor,alvo.setor);assert.equal(filtros.numero,3)
+     assert.equal(filtros.setor,sim.setor||alvo.setor);assert.equal(filtros.numero,3)
      sim.leituras++
      const d=sim.dados
      if(campos.startsWith('dados,')){sim.completos++;return {data:structuredClone({dados:d,versao:sim.versao})}}
@@ -48,7 +48,8 @@ function simular(consulta=fila){
  }
  const meta={CHAVE_PORTAIS:'privado',bancoPortaisP6:()=>db,abrirSessaoPortalP6:x=>x,guardarSessaoPortalP6:x=>x,
   mudarMetadadosP6:async fn=>{sim.meta=fn(sim.meta);if(sim.aposReserva)sim.aposReserva();return sim.meta}}
- const browser={abrirPortal:async()=>{
+ const browser={abrirPortal:async host=>{
+  sim.host=host
   sim.aberturas++
   return {page:{context:()=>({storageState:async()=>({})}),frames:()=>[],url:()=>''},fechar:async()=>{}}
  },falhaPortal:()=>({codigo:'erro_sintetico'})}
@@ -60,6 +61,10 @@ function simular(consulta=fila){
  sim.instancia=()=>{
   const m={exports:{}}
   const req=p=>{
+   if(p==='./medmais-server-p6')return {lerMedmaisP6:async(page,acesso,paciente,etapa,ctx)=>{
+    sim.medmais=true;sim.retomados=Array.from(ctx.anteriores)
+    return {estado:'liberado',blocos:[bloco],pendentes:1}
+   }}
    if(p==='./metadados-portais-server-p6')return meta
    if(p==='./mobilemed-server'||p==='./diagnogest-server'){sim.carregouPortal=true;return p==='./mobilemed-server'?browser:lab}
    return p.startsWith('./')?load('lib/'+p.slice(2)):require(p)
@@ -138,4 +143,23 @@ test('conta ocupada após a triagem adia o lote antes de ler prontuários',async
  assert.equal(s.leituras,0);assert.equal(s.gravacoes,0);assert.equal(s.aberturas,0)
  assert.equal(s.metricas[0].adiadas,3);assert.equal(s.metricas[0].falhas,0)
  assert.equal(s.meta.privado.contas[conta].token,'outra-instancia')
+})
+test('Sala Vermelha troca a fila antiga pelo MED+ e respeita uma escolha nova',async()=>{
+ process.env.ECLINIC_LAB_MACEDO_USUARIO='CONTA SINTETICA'
+ process.env.ECLINIC_LAB_MACEDO_SENHA='SENHA SINTETICA'
+ const s=simular({...fila,unidadeConsultada:'2337339',concluidos:['antigo']})
+ s.setor='Sala Vermelha'
+ const velha={...linha,setor:s.setor,unidadeConsultada:'2337339',reconciliar:true}
+ const f=s.instancia()
+ s.triagem={hospital:'Guamá',bloqueios:{},fila:[velha,{...velha,tipo:'imagem'}]}
+ const tarefas=f.planejarFila(s.triagem,Date.now())
+ assert.equal(tarefas.jobs.imagem.length,0);assert.equal(tarefas.conferir.length,0)
+ await f.processarFilaExamesP6()
+ const c=s.dados.examesAutomaticosP6.laboratorio
+ assert.equal(s.host,'medmaispara.uniexames.com.br');assert(s.medmais);assert(!s.unidade)
+ assert.equal(c.unidade,'4635612');assert.equal(c.unidadeConsultada,c.unidade)
+ assert.equal(c.estado,'atualizado');assert.deepEqual(s.retomados,[]);assert.equal(s.dados.labHistory.length,1)
+ const planos=f.planejarFila({...s.triagem,fila:[{setor:s.setor,numero:1,tipo:'laboratorio'},
+  {...velha,numero:2,versaoLeitor:c.versaoLeitor},{...velha,numero:3,...c}]},Date.now())
+ assert.deepEqual(planos.jobs.laboratorio.map(j=>[j.alvo.numero,j.alvo.unidade]).sort(),[[1,'4635612'],[2,'2694778']])
 })

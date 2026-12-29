@@ -4,6 +4,7 @@ import {filaExamesAbaP6} from '@/lib/consultas-exames-cliente-p6'
 import {consultaPedeRetomadaP6} from '@/lib/continuidade-exames-p6'
 import {rotuloUnidadeLaboratorioP6} from '@/lib/unidade-consulta-laboratorio-p6'
 import {ultimaDataResultadoLaboratorioP6} from '@/lib/datas-disponiveis-laboratorio-p6'
+import {CNES_MACEDO_P6} from '@/lib/hospitais-documentos-p6'
 import {identidadePortal,pacienteValido,unidadePlantao} from '@/lib/portal-imagem'
 import type {ConsultaAutomaticaP6,TipoPortalP6} from '@/lib/exames-automaticos-p6'
 import {rotaSetor} from '@/lib/setores-p6'
@@ -15,7 +16,7 @@ export function ExamesAutomaticosP6({s,numero,setor='UTI',hospital,tipo}:Pick<Se
  const chave=JSON.stringify([setor,numero,unidade,identidade,tipo])
  useEffect(()=>{
   setConsulta(null);setAviso('')
-  if(!numero||!unidade||!pacienteValido(s)){setConsulta(null);return}
+  if(!numero||!unidade||!pacienteValido(s)||tipo==='imagem'&&unidade===CNES_MACEDO_P6){setConsulta(null);return}
   vivo.current=chave;let ativo=true,emCurso=false,manualPendente=false,ultimaRetomada=0,timer:ReturnType<typeof setTimeout>|undefined
   let atual:ConsultaAutomaticaP6|null=null
   const aceitar=(r:any)=>{
@@ -59,7 +60,7 @@ export function ExamesAutomaticosP6({s,numero,setor='UTI',hospital,tipo}:Pick<Se
    emCurso=true;manualPendente=false;setSolicitando(true)
    if(timer)clearTimeout(timer)
    try{
-    const r=await filaExamesAbaP6.executar(visivel,()=>fetch(base,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({numero,unidade,tipo,forcar}),signal:AbortSignal.timeout(12000)}),forcar)
+    const r=await filaExamesAbaP6.executar(visivel,()=>fetch(base,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({numero,unidade,tipo,forcar,localPlantao:true}),signal:AbortSignal.timeout(12000)}),forcar)
     if(!r?.ok){falhou();return}
     ultimaRetomada=Date.now()
     aceitar(await r.json())
@@ -82,6 +83,10 @@ export function ExamesAutomaticosP6({s,numero,setor='UTI',hospital,tipo}:Pick<Se
   }
  },[chave])
  if(!numero||!unidade)return null
+ if(tipo==='imagem'&&unidade===CNES_MACEDO_P6)return <section className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/30 bg-primary/5 p-2 text-xs">
+  <strong>Imagem · Medcloud</strong>
+  <a href="https://medcloud.co/app/do/guest" target="_blank" rel="noopener noreferrer" className="font-semibold underline">Abrir Medcloud</a>
+ </section>
  const valido=pacienteValido(s),ocupado=solicitando||consulta?.estado==='consultando'
  const ultimaColeta=tipo==='laboratorio'?ultimaDataResultadoLaboratorioP6((s.labHistory||[]).filter(b=>Object.values(b.values||{}).some(v=>String(v??'').trim()))):''
  const rotulo=consulta?.estado==='sem-exames'&&ultimaColeta?'Sem novos resultados':consulta?rotulos[consulta.estado]:''
@@ -89,7 +94,7 @@ export function ExamesAutomaticosP6({s,numero,setor='UTI',hospital,tipo}:Pick<Se
  const horario=instante?new Date(instante).toLocaleTimeString('pt-BR',{timeZone:'America/Belem',hour:'2-digit',minute:'2-digit'}):''
  return <section className="space-y-2 rounded-md border border-primary/30 bg-primary/5 p-2 text-xs" aria-label={tipo==='laboratorio'?'Consulta automática do laboratório':'Consulta automática de imagem'}>
   <div className="flex flex-wrap items-center justify-between gap-2">
-   <strong>{tipo==='laboratorio'?'Laboratório DGS · resultados por coleta':'Imagem · MobileMed'}</strong>
+   <strong>{tipo==='laboratorio'?'Laboratório '+(unidade===CNES_MACEDO_P6?'MED+ · UniExames':'DGS')+' · resultados por coleta':'Imagem · MobileMed'}</strong>
    <button type="button" data-p6-acao="secundaria" disabled={!valido||ocupado} onClick={()=>void requisicao.current?.(true)}>Atualizar</button>
   </div>
   <p role="status">{!valido?'Informe nome completo e data de nascimento para conferir os resultados.':aviso||consulta?aviso||rotulo: 'Preparando consulta automática.'}{horario?' · '+horario:''}</p>

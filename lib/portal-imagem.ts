@@ -1,13 +1,16 @@
 import type {LeitoState} from './uti'
-import {HOSPITAIS_DOCUMENTOS} from './hospitais-documentos-p6'
+import {CNES_MACEDO_P6,LOCAIS_PLANTAO_P6} from './hospitais-documentos-p6'
 
-export type UnidadeImagem='2694778'|'2337339'
+export type UnidadeImagem=typeof LOCAIS_PLANTAO_P6[number]['cnes']
+export function unidadeValidaP6(cnes:unknown):cnes is UnidadeImagem{
+ return LOCAIS_PLANTAO_P6.some(h=>h.cnes===cnes)
+}
 export type PacientePortal=Pick<LeitoState,'nomeCompleto'|'dataNascimento'|'admissaoHospital'|'prontuario'>
 export type Estudo={id:string;linhaId?:string;referencia?:string;data:string;hora:string;tipo:string;estado:'pendente'|'liberado'|'conferir';conclusao?:string;leitura?:string;motivo?:string}
 export const normalizar=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim().replace(/\s+/g,' ')
 export function unidadePlantao(nome:string){
  const n=normalizar(nome)
- return HOSPITAIS_DOCUMENTOS.find(h=>[h.nome,h.rotulo,h.cnes,...(h.cnes==='2694778'?['PS do Guamá','PS Guamá','PSM Guamá','HPSM Guamá','Guamá','Humberto Maradei Pereira (Guamá)']:['Mário Pinotti','HPSM Mário Pinotti','PS da 14','PS 14','PSM 14','HPSM 14','PS da 14 de Março','PSM da 14','HPSM da 14','PS Mário Pinotti'])].some(v=>normalizar(v)===n))?.cnes
+ return LOCAIS_PLANTAO_P6.find(h=>[h.nome,h.rotulo,h.local,h.cnes,...(h.cnes===CNES_MACEDO_P6?['Roberto Macedo','Dr. Roberto Macedo','HPSRM','PSRM','HPS Dr. Roberto Macedo']:h.cnes==='2694778'?['PS do Guamá','PS Guamá','PSM Guamá','HPSM Guamá','Guamá','Humberto Maradei Pereira (Guamá)']:['Mário Pinotti','HPSM Mário Pinotti','PS da 14','PS 14','PSM 14','HPSM 14','PS da 14 de Março','PSM da 14','HPSM da 14','PS Mário Pinotti'])].some(v=>normalizar(v)===n))?.cnes
 }
 export function dataValida(data:string){
  return /^\d{4}-\d{2}-\d{2}$/.test(data)&&Number.isFinite(Date.parse(data))&&new Date(data).toISOString().slice(0,10)===data

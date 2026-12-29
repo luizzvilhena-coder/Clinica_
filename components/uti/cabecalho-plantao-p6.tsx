@@ -4,7 +4,7 @@ import {useEffect,useRef,useState,type ReactNode} from 'react'
 import {Activity, ChevronDown, Moon, Sun} from 'lucide-react'
 import {CONFIG_PROFISSIONAL} from '@/lib/config-profissional'
 import {gravarLocalPlantao} from '@/lib/local-plantao'
-import {HOSPITAIS_DOCUMENTOS,hospitalDocumento} from '@/lib/hospitais-documentos-p6'
+import {LOCAIS_PLANTAO_P6,localPlantaoP6} from '@/lib/hospitais-documentos-p6'
 import {ControleZoom} from './controle-zoom'
 import './opcoes-plantao-p6.css'
 
@@ -59,7 +59,7 @@ export function CabecalhoPlantaoP6({hospital,setor,profissional,data,turno,hora,
   if(!editavel)return
   try{
    const nome=valor.trim()
-   gravarLocalPlantao(localStorage,sessionStorage,nome)
+   gravarLocalPlantao(localStorage,sessionStorage,nome,setor)
    onLocal(nome);setErro('');setAberto(false);botao.current?.focus({preventScroll:true})
   }catch{setErro('Não foi possível salvar o local neste navegador.')}
  }
@@ -81,7 +81,7 @@ export function CabecalhoPlantaoP6({hospital,setor,profissional,data,turno,hora,
     <p className="mb-3 text-xs text-muted-foreground">{data?data.split('-').reverse().join('/'):'—'} · {turno||'—'} · {hora||'—'}</p>
     <label className="block text-xs font-semibold">Setor do plantão<select className="mt-1 block min-h-9 w-full min-w-0 rounded border bg-background px-2 text-sm" value={setor} onChange={e=>{onSetor(e.target.value);setAberto(false);botao.current?.focus({preventScroll:true})}}>{setores}</select></label>
     {editavel?<div className="mt-3 space-y-2">
-     <label className="block text-xs font-semibold">Local do plantão<select aria-label="Local do plantão" value={hospitalDocumento(rascunho)?.nome||''} onChange={e=>{setRascunho(e.target.value);salvar(e.target.value)}} className="mt-1 block min-h-9 w-full min-w-0 rounded border bg-background px-2 text-sm"><option value="" disabled>Selecione o local</option>{HOSPITAIS_DOCUMENTOS.map((h,i)=><option key={h.cnes} value={h.nome}>{i===0?'Mário Pinotti':'Humberto Maradei Pereira (Guamá)'}</option>)}</select></label>
+     <label className="block text-xs font-semibold">Local do plantão<select aria-label="Local do plantão" value={localPlantaoP6(rascunho)?.nome||''} onChange={e=>{setRascunho(e.target.value);salvar(e.target.value)}} className="mt-1 block min-h-9 w-full min-w-0 rounded border bg-background px-2 text-sm"><option value="" disabled>Selecione o local</option>{LOCAIS_PLANTAO_P6.map(h=><option key={h.cnes} value={h.nome}>{h.local}</option>)}</select></label>
      {erro&&<p role="alert" className="text-xs text-destructive">{erro}</p>}
     </div>:<p className="mt-3 text-xs"><b>Local:</b> {hospital||'Não informado'}</p>}
    </div>}

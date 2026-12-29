@@ -7,8 +7,8 @@ const {assinarAcesso}=load('lib/acesso-assinado.ts');
 const envKeys=['PREMIUM_PASSWORD','CLINICA_SESSION_SECRET','NODE_ENV'],previous=Object.fromEntries(envKeys.map(k=>[k,process.env[k]]));
 let active=true,registered=true,confirmed=true,credentialOK=true,authCalls=0;
 const user={id:'id-sintetico',email:'teste@example.invalid',email_confirmed_at:'2026-11-27'},session={access_token:'acesso-sintetico',refresh_token:'renovacao-sintetica',expires_in:3600};
-const db={auth:{signInWithPassword:async()=>{authCalls++;return credentialOK?{data:{user:{...user,email_confirmed_at:confirmed?user.email_confirmed_at:null},session},error:null}:{data:{},error:Error('inválido')}},setSession:async()=>({data:{session},error:null})},from(){return{select(){return this},eq(){return this},maybeSingle:async()=>({data:registered?{id:user.id,ativo:active}:null,error:null})}}};
-const profissional={clienteAutenticacao:()=>db,COOKIES_PROFISSIONAL:{cadastro:'clinica_cadastro'},gravarSessao:r=>r.cookies.set('clinica_access','sessao-sintetica',{httpOnly:true}),cookieCadastro:(r,v)=>r.cookies.set('clinica_cadastro',v),perfilDaLinha:x=>x,sessaoProfissional:async()=>null};
+const db={auth:{signInWithPassword:async()=>{authCalls++;return credentialOK?{data:{user:{...user,email_confirmed_at:confirmed?user.email_confirmed_at:null},session},error:null}:{data:{},error:Object.assign(Error('inválido'),{status:400})}},setSession:async()=>({data:{session},error:null})},from(){return{select(){return this},eq(){return this},maybeSingle:async()=>({data:registered?{id:user.id,ativo:active}:null,error:null})}}};
+const profissional={falhaTemporariaAuth:load('lib/autenticacao-profissional').falhaTemporariaAuth,clienteAutenticacao:()=>db,COOKIES_PROFISSIONAL:{cadastro:'clinica_cadastro'},gravarSessao:r=>r.cookies.set('clinica_access','sessao-sintetica',{httpOnly:true}),cookieCadastro:(r,v)=>r.cookies.set('clinica_cadastro',v),perfilDaLinha:x=>x,sessaoProfissional:async()=>null};
 function req(body,origin='https://app.test'){return new NextRequest('https://app.test/api/auth',{method:'POST',headers:{origin,'Content-Type':'application/json'},body:JSON.stringify(body)});}
 function treeNodes(node){if(!node||typeof node!=='object')return[];if(Array.isArray(node))return node.flatMap(treeNodes);return[node,...treeNodes(node.props?.children)];}
 function textOf(node){if(node==null||typeof node==='boolean')return'';if(typeof node!=='object')return String(node);if(Array.isArray(node))return node.map(textOf).join('');return textOf(node.props?.children);}
@@ -46,7 +46,9 @@ function textOf(node){if(node==null||typeof node==='boolean')return'';if(typeof 
  const setField=(node,label,value)=>{const l=treeNodes(node).find(x=>x.type==='label'&&textOf(x).startsWith(label));assert.ok(l,label);const campo=l.props.htmlFor?treeNodes(node).find(x=>x.type==='input'&&x.props.id===l.props.htmlFor):treeNodes(l).find(x=>x.type==='input'||x.type==='select');assert.ok(campo,label);campo.props.onChange({target:{value}});};
  let ui=render(),nav=treeNodes(ui).find(x=>x.type==='nav'&&x.props['aria-label']==='Opções de acesso');assert.deepEqual(treeNodes(nav).filter(x=>x.type==='button').map(textOf),['Criar nova conta','Já recebi o e-mail','Recuperar senha','Entrar na área Premium']);
  button(ui,'Entrar na área Premium').props.onClick();ui=render();assert.ok(button(ui,'Entrar no aplicativo + Premium'));
- const local=load('lib/hospitais-documentos-p6').HOSPITAIS_DOCUMENTOS[0].nome;
+ const locais=treeNodes(ui).filter(x=>x.type==='option').map(textOf)
+ for(const nome of ['Mário Pinotti','Humberto Maradei Pereira (Guamá)','HPS Roberto Macedo'])assert.ok(locais.includes(nome))
+ const local=load('lib/hospitais-documentos-p6').LOCAIS_PLANTAO_P6[2].nome;
  const manter=treeNodes(ui).find(x=>x.type==='input'&&x.props.type==='checkbox');
  assert.equal(manter.props.checked,false);manter.props.onChange({target:{checked:true}});
  setField(ui,'E-mail',user.email);setField(ui,'Local do plantão',local);setField(ui,'Senha da sua conta no aplicativo','conta-ficticia');setField(ui,'Senha da área Premium','premium-ficticio');ui=render();

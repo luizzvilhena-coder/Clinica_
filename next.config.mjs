@@ -5,7 +5,7 @@ const arquivosNavegador = [
 ]
 const nextConfig = {
  images: {unoptimized: true},
- serverExternalPackages: ['@sparticuz/chromium', 'playwright-core'],
+ serverExternalPackages: ['@sparticuz/chromium', 'playwright-core', 'unpdf'],
  outputFileTracingIncludes: {
   '/api/exames-automaticos': arquivosNavegador,
   '/api/cron/exames-automaticos': arquivosNavegador

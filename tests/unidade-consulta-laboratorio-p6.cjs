@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict')
 const {test}=require('node:test')
-const {proximaUnidadeLaboratorioP6:proxima}=require('../lib/unidade-consulta-laboratorio-p6.ts')
+const {proximaUnidadeLaboratorioP6:proxima}=require('./helpers/carregar-ts.cjs')()('lib/unidade-consulta-laboratorio-p6')
 const {manterConsultaAtivaP6}=require('../lib/continuidade-exames-p6.ts')
 test('cadastro ausente no Pinotti tenta Guamá uma única vez',()=>{
  const primeira=proxima('cadastro-ausente','2337339')
