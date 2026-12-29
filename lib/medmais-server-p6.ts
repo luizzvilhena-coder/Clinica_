@@ -65,6 +65,14 @@ function urlPortal(link:string,caminho:string){
  if(url.origin!==origem||url.username||url.password||url.pathname!==caminho)throw Error('origem')
  return url
 }
+// O formulário pesquisa em /pedidos/index, mas as páginas seguintes usam /pedidos.
+export function paginaMedmaisP6(link:string,nome:string){
+ const url=new URL(link,origem)
+ urlPortal(link,url.pathname==='/pedidos'?'/pedidos':'/pedidos/index')
+ const pagina=url.searchParams.get('page')
+ if(url.searchParams.get('OrderSearch[CNOMEPACI]')!==nome||!pagina||!/^\d+$/.test(pagina)||Number(pagina)<2)throw Error('origem')
+ return url
+}
 async function abrir(page:Page,url:string){
  const r=await page.goto(url,{waitUntil:'domcontentloaded',timeout:35000})
  if(!r?.ok()||new URL(page.url()).origin!==origem)throw Error('painel')
@@ -188,8 +196,7 @@ export async function lerMedmaisP6(page:Page,acesso:AcessoPortal,p:PacientePorta
     finally{await detalhe.close().catch(()=>{})}
    }
    if(!proxima||anteriores&&achou)break
-   const url=urlPortal(proxima,'/pedidos/index')
-   if(url.searchParams.get('OrderSearch[CNOMEPACI]')!==nome)throw Error('origem')
+   const url=paginaMedmaisP6(proxima,nome)
    if(ctx.limite&&Date.now()>ctx.limite-30000){ctx.falhas.add('tempo');break}
    await abrir(page,url.href)
    await validarPosto(page)

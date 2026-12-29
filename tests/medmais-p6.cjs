@@ -48,3 +48,10 @@ test('cabeçalho permite escolher o Roberto Macedo na Sala Vermelha',()=>{
  seletor.props.onChange({target:{value:opcoes.find(e=>e.props.children==='HPS Roberto Macedo').props.value}})
  assert.equal(unidadePlantao(hospital),CNES_MACEDO_P6)
 })
+test('a segunda página conserva a origem, a rota dos pedidos e o filtro de nome',()=>{
+ const {paginaMedmaisP6}=load('lib/medmais-server-p6')
+ const filtro='?OrderSearch%5BCNOMEPACI%5D=TESTE&page=2'
+ for(const rota of ['/pedidos','/pedidos/index'])assert.equal(paginaMedmaisP6(rota+filtro,'TESTE').pathname,rota)
+ for(const rota of ['https://example.invalid/pedidos','/pedidos/view','/logins/login'])assert.throws(()=>paginaMedmaisP6(rota+filtro,'TESTE'))
+ assert.throws(()=>paginaMedmaisP6('/pedidos'+filtro,'OUTRO'))
+})
