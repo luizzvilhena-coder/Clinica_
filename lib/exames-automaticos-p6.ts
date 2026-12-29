@@ -18,11 +18,14 @@ export function ultimasDuasDatasLaboratorioP6<T extends {date:string}>(blocos:T[
  const ontem=anterior.toISOString().slice(0,10)
  return blocos.filter(b=>b.date===hoje||b.date===ontem).sort((a,b)=>b.date.localeCompare(a.date))
 }
+export function resultadosPorSalvarP6(atual:Pick<DadosExamesP6,'labHistory'|'gasometriasP6'>,consulta:ConsultaAutomaticaP6){
+ return resultadosDisponiveisLaboratorioP6(consulta.laboratorio||[]).filter(b=>!b.pendencias?.some(p=>!p.endsWith(' (contagem absoluta)'))&&!labGasoSalvoP6(atual,b))
+}
 export function importarExamesAutomaticosP6(atual:DadosExamesP6,tipo:TipoPortalP6,consulta:ConsultaAutomaticaP6):DadosExamesP6{
  if(identidadePortal(atual)!==consulta.identidade)return atual
  let resultado=atual
  if(tipo==='laboratorio'){
-  const novos=resultadosDisponiveisLaboratorioP6(consulta.laboratorio||[]).filter(b=>!b.pendencias?.some(p=>!p.endsWith(' (contagem absoluta)'))&&!labGasoSalvoP6(atual,b))
+  const novos=resultadosPorSalvarP6(atual,consulta)
   if(novos.length)resultado=salvarLabGasoP6(atual,novos) as DadosExamesP6
  }else{
   const imagens=[...(atual.examesImagem||[])]

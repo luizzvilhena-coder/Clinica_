@@ -59,7 +59,10 @@ export async function abrirPortal(host:string,etapa:EtapaPortal=()=>{},estado?:E
  const iniciar=async()=>{
   const executablePath=process.env.P6_BROWSER_EXECUTABLE||await binario.executablePath()
   const env=Object.fromEntries(Object.entries(process.env).filter(([k,v])=>v&&['PATH','LD_LIBRARY_PATH','HOME','TMPDIR','FONTCONFIG_PATH','LANG','TZ','SSL_CERT_FILE','SSL_CERT_DIR'].includes(k))) as Record<string,string>
-  return chromium.launch({executablePath,args:[...binario.args,'--disable-webgl','--disable-gpu','--no-sandbox','--disable-setuid-sandbox','--disable-dev-shm-usage'],headless:true,env,timeout:25000})
+  // Em processo único o Chromium pode encerrar ao fechar o primeiro contexto.
+  // Reutilizar o navegador mantendo cookies e páginas isolados por consulta.
+  const args=binario.args.filter(arg=>arg!=='--single-process')
+  return chromium.launch({executablePath,args:[...args,'--disable-webgl','--disable-gpu','--no-sandbox','--disable-setuid-sandbox','--disable-dev-shm-usage'],headless:true,env,timeout:25000})
  }
  let browser=await(compartilhado??=iniciar().catch(e=>{compartilhado=undefined;throw e}))
  if(!browser.isConnected()){compartilhado=undefined;browser=await(compartilhado=iniciar())}

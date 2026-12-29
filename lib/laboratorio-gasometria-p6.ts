@@ -227,7 +227,7 @@ export function salvarLabGasoP6(s:LeitoState,blocos:BlocoLabGasoP6[]){
  }
  return novos.size?{...st,labHistory:salvarPaineis(st.labHistory||[],novos)}:st
 }
-export function labGasoSalvoP6(s:LeitoState,b:BlocoLabGasoP6){
+export function labGasoSalvoP6(s:Pick<LeitoState,'labHistory'|'gasometriasP6'>,b:BlocoLabGasoP6){
  if(b.horaColeta&&Object.keys(b.values).length&&!b.gasometrias?.length){
   const nome=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase()
   const repetido=(s.labHistory||[]).flatMap(paineisDe).some(p=>p.date===b.date&&p.horaColeta===b.horaColeta&&Object.entries(b.values).every(([k,v])=>k==='outrosExames'?(b.values.outrosExames||[]).every(e=>p.values.outrosExames?.some(x=>nome(x.nome)===nome(e.nome)&&mesmoResultadoLabP6('extra:'+nome(e.nome),x.valor,e.valor))):mesmoResultadoLabP6(k,p.values[k as keyof typeof p.values],v)))
