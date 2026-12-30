@@ -1,7 +1,7 @@
 import {createClient} from '@supabase/supabase-js'
 import {createHash,randomUUID} from 'node:crypto'
 import {isDeepStrictEqual} from 'node:util'
-import {PLANILHA_CLINICA_ID,PLANILHA_CLINICA_GID,lerCsvPlanilha,lerFontePlanilha,planejarSincronizacaoPlanilha,type OperacaoPlanilha,type LeitoPlanilha} from './planilha-clinica'
+import {PLANILHA_CLINICA_ID,PLANILHA_CLINICA_GID,lerCsvPlanilha,lerFontePlanilha,planejarSincronizacaoPlanilha,localizarPacientePlanilha,complementarPacientePlanilha,type OperacaoPlanilha,type LeitoPlanilha,type PacienteFonte} from './planilha-clinica'
 import {guardarHistoricoUnico} from './historico-unico'
 
 function cliente(){
@@ -37,13 +37,13 @@ export async function sincronizarPlanilhaClinica(aplicar=false,hashEsperado?:str
  const geracao=Number(estado.data?.geracao)
  const hospital=meta.data?.dados?.hospital||''
  const plano=planejarSincronizacaoPlanilha(fonte.pacientes,leitos)
- const resultado=aplicar?await executarPlanoPlanilha(db,plano,geracao,hospital):{gravados:0,substituidos:0,transferidos:0}
+ const resultado=aplicar?await executarPlanoPlanilha(db,plano,geracao,hospital,fonte.pacientes):{gravados:0,substituidos:0,transferidos:0}
  return {ok:true,modo:aplicar?'aplicar':'comparar',fonteHash:fonte.hash,pacientesNaPlanilha:fonte.pacientes.length,leitosAtuais:leitos.filter(l=>l.dados?.nomeCompleto).length,...resultado,semAlteracao:plano.detalhes.filter(d=>d.situacao==='sem_alteracao').length,detalhes:plano.detalhes}
 }
 
 const conteudo=(d:any)=>Object.fromEntries(Object.entries(d||{}).filter(([k])=>k!=='_edicaoCondutasP6'&&k!=='_historicoCondutasP6'))
 
-export async function executarPlanoPlanilha(db:any,plano:{operacoes:OperacaoPlanilha[];detalhes:any[]},geracao:number,hospital:string){
+export async function executarPlanoPlanilha(db:any,plano:{operacoes:OperacaoPlanilha[];detalhes:any[]},geracao:number,hospital:string,pacientes:PacienteFonte[]=[]){
  // Validate the whole plan before the first archive or write.
  if(plano.operacoes.some(op=>op.destino.setor!=='UTI'||op.tipo==='troca'&&op.origem.setor!=='UTI'))throw Error('A sincronização é exclusiva da UTI principal.')
  let gravados=0,substituidos=0,transferidos=0
@@ -64,18 +64,40 @@ export async function executarPlanoPlanilha(db:any,plano:{operacoes:OperacaoPlan
    const h=await db.from('uti_historico').select('dados').eq('id',a.data).single()
    if(h.error||!isDeepStrictEqual(h.data?.dados,l.dados))throw Error('A cópia do ocupante anterior não foi confirmada. A substituição foi interrompida.')
   }
-  if(!op.substituicao&&!isDeepStrictEqual(l.dados?.condutas,op.dados.condutas)){
-   const d=op.dados as any;d._edicaoCondutasP6={nonce:randomUUID(),contexto:{numero:l.numero,setor:'UTI',paciente:[d.nomeCompleto||d.iniciais,d.dataNascimento,d.prontuario,d.admissaoHospital].map(v=>String(v||'').trim().toUpperCase())}}
+  const detalhe=plano.detalhes.find(d=>d.destino==='UTI '+l.numero)
+  const gravar=(base:LeitoPlanilha,dados:LeitoPlanilha['dados'])=>{
+   if(!op.substituicao&&!isDeepStrictEqual(base.dados?.condutas,dados.condutas)){
+    const d=dados as any;d._edicaoCondutasP6={nonce:randomUUID(),contexto:{numero:l.numero,setor:'UTI',paciente:[d.nomeCompleto||d.iniciais,d.dataNascimento,d.prontuario,d.admissaoHospital].map(v=>String(v||'').trim().toUpperCase())}}
+   }
+   return db.rpc('p6_salvar_leito',{p_numero:l.numero,p_dados:dados,p_saved_at:Date.now(),p_versao:Number(base.versao),p_geracao:geracao})
   }
-  const r=await db.rpc('p6_salvar_leito',{p_numero:l.numero,p_dados:op.dados,p_saved_at:Date.now(),p_versao:Number(l.versao),p_geracao:geracao})
+  let dados=op.dados,r=await gravar(l,dados)
+  // Somente um conflito explícito garante que a gravação não ocorreu.
+  // Nunca repetir trocas, substituições, erros de rede ou uma geração antiga.
+  if(!r.error&&r.data?.error==='conflito'&&!op.substituicao&&detalhe?.acao==='complementar'){
+   const paciente=pacientes.find(p=>p.linha===detalhe.linha)
+   if(paciente&&localizarPacientePlanilha(paciente,[l]).leito){
+    const leitura=await db.from('uti_leitos').select('numero,dados,versao,saved_at').eq('numero',l.numero).single()
+    if(leitura.error||!leitura.data?.dados||leitura.data.numero!==l.numero)throw Error('Não foi possível conferir a edição concorrente.')
+    const recente:LeitoPlanilha={...leitura.data,setor:'UTI'}
+    if(!localizarPacientePlanilha(paciente,[recente]).leito){detalhe.situacao='alteracao_concorrente';continue}
+    const novo=complementarPacientePlanilha(recente.dados,paciente)
+    detalhe.divergencias=novo.divergencias
+    detalhe.adicionados=novo.adicionados
+    if(!novo.alterado){detalhe.situacao='sem_alteracao';continue}
+    dados=novo.dados
+    r=await gravar(recente,dados)
+    if(!r.error&&r.data?.error==='conflito'){detalhe.situacao='alteracao_concorrente';continue}
+   }
+  }
   if(r.error||!r.data||r.data.error)throw Error('Um leito mudou durante a sincronização. A rotina parou para preservar a edição mais recente.')
   // Ler a versão gravada também confirma que nenhum dado do antigo paciente
   // foi mantido por engano por um gatilho do banco.
   const atual=await db.from('uti_leitos').select('dados,versao').eq('numero',l.numero).single()
-  if(atual.error||Number(atual.data?.versao)!==Number(r.data.versao)||!isDeepStrictEqual(conteudo(atual.data?.dados),conteudo(op.dados)))throw Error('A confirmação do leito mudou. A rotina parou para conferir novamente.')
+  if(atual.error||Number(atual.data?.versao)!==Number(r.data.versao)||!isDeepStrictEqual(conteudo(atual.data?.dados),conteudo(dados)))throw Error('A confirmação do leito mudou. A rotina parou para conferir novamente.')
   gravados++;if(op.substituicao)substituidos++
-  const detalhe=plano.detalhes.find(d=>d.destino==='UTI '+l.numero);if(detalhe)detalhe.situacao='gravado'
-  await guardarHistoricoUnico(db,l.numero,op.dados,hospital,hoje,'').catch(()=>{detalhe?.divergencias.push('Histórico aguardando sincronização')})
+  if(detalhe)detalhe.situacao='gravado'
+  await guardarHistoricoUnico(db,l.numero,dados,hospital,hoje,'').catch(()=>{detalhe?.divergencias.push('Histórico aguardando sincronização')})
  }
  return {gravados,substituidos,transferidos}
 }

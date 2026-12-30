@@ -36,15 +36,23 @@ export async function guardarHistoricoUnico(
 ) {
   const agora = new Date().toISOString()
   const expiraEm = new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString()
-  const { data: linhas, error: leituraError } = await db
+  // A localização usa apenas a identidade, inclusive quando o leito mudou.
+  // Trazer os prontuários completos só para preservar os registros coincidentes.
+  const { data: identidades, error: leituraError } = await db
     .from('uti_historico')
-    .select('id,numero,dados,salvo_em')
+    .select('id,nomeCompleto:dados->nomeCompleto,dataNascimento:dados->dataNascimento,prontuario:dados->prontuario')
     .gt('expira_em', agora)
     .order('salvo_em', { ascending: false })
     .limit(500)
   if (leituraError) throw leituraError
 
+  const ids=(identidades||[]).filter((linha:any)=>mesmaFicha(linha,dados)).map((linha:any)=>linha.id)
+  const {data:linhas,error:erroFichas}=ids.length?await db.from('uti_historico')
+    .select('id,numero,dados,salvo_em').in('id',ids).gt('expira_em',agora)
+    .order('salvo_em',{ascending:false}):{data:[],error:null}
+  if(erroFichas)throw erroFichas
   const coincidentes = (linhas || []).filter((linha: any) => linha?.dados && mesmaFicha(linha.dados, dados))
+  if(coincidentes.length!==ids.length)throw Error('O histórico mudou durante a leitura.')
   const atual = coincidentes[0]
   const preservados=coincidentes.reduce((novo:PatientData,linha:any)=>preservarRegistrosMedicosP6(linha.dados,novo),dados)
   const payload = {

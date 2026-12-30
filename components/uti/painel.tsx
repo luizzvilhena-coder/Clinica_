@@ -370,18 +370,31 @@ function evolucaoResumoSemProfilaxias(dados:LeitoState|undefined):LeitoState|und
  })
  return {...dados,evolucoesEstruturadasP6} as LeitoState
 }
-function AvisoLeituraLeitosP6({setor}:{setor:string}){
-  const [aviso,setAviso]=useState('')
-  useEffect(()=>observarLeituraLeitosP6(rotaSetor('/api/leito?todos=1',setor),setAviso),[setor])
-  if(!aviso)return null
+function useAvisoLeituraLeitosP6(setor:string,ativo:boolean){
+  const [estado,setEstado]=useState({setor,aviso:'',recolhido:false})
+  useEffect(()=>{
+    if(!ativo)return
+    return observarLeituraLeitosP6(rotaSetor('/api/leito?todos=1',setor),aviso=>{
+      // Repetir a mesma falha não reabre o aviso que o usuário recolheu.
+      setEstado(atual=>atual.setor===setor&&atual.aviso===aviso?atual:{setor,aviso,recolhido:false})
+    })
+  },[setor,ativo])
+  if(!ativo||estado.setor!==setor||!estado.aviso)return null
+  const recolher=(recolhido:boolean)=>setEstado(atual=>({...atual,recolhido}))
   const tentar=()=>{
     invalidarLeitosEmLoteP6()
     window.dispatchEvent(new CustomEvent('uti:reler-setor',{detail:setor}))
   }
-  return createPortal(<aside role="alert" className="fixed left-1/2 z-[15500] flex w-[96vw] max-w-xl -translate-x-1/2 items-center gap-2 rounded-lg border border-amber-600 bg-amber-50 p-2 text-xs text-amber-950 shadow-lg" style={{top:'max(6px, env(safe-area-inset-top))'}}>
-    <span><strong>Os dados podem estar desatualizados.</strong> {aviso}</span>
-    <button type="button" className="shrink-0 rounded border border-amber-700 px-2 py-1 font-semibold" onClick={tentar}>Tentar de novo</button>
-  </aside>,document.body)
+  if(estado.recolhido)return <div data-p6-aviso-leitura className="mt-1 flex shrink-0 justify-end">
+    <button type="button" aria-expanded={false} className="rounded-md border border-amber-500 bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-950" onClick={()=>recolher(false)}>Sincronização pendente · Ver aviso</button>
+  </div>
+  return <aside data-p6-aviso-leitura role="alert" className="mt-1 flex w-full shrink-0 flex-wrap items-center gap-2 rounded-lg border border-amber-600 bg-amber-50 p-2 text-xs text-amber-950">
+    <span className="min-w-0 flex-1 basis-48"><strong>Os dados podem estar desatualizados.</strong> {estado.aviso}</span>
+    <div className="ml-auto flex shrink-0 items-center gap-2">
+      <button type="button" className="min-h-10 rounded border border-amber-700 px-3 py-1 font-semibold" onClick={tentar}>Tentar de novo</button>
+      <button type="button" aria-label="Recolher aviso de sincronização" title="Recolher aviso" className="flex size-11 items-center justify-center rounded-md border border-red-600 bg-white text-2xl font-bold leading-none text-red-700" onClick={()=>recolher(true)}>×</button>
+    </div>
+  </aside>
 }
 
 export function Painel({ setor }: { setor: string }) {
@@ -591,6 +604,7 @@ export function Painel({ setor }: { setor: string }) {
   const atalhosMoveis=leitosIdentificados
   const [datasSalvamentoLeitos,setDatasSalvamentoLeitos]=useState<Record<number,number>>({})
   const [leitosCarregados,setLeitosCarregados]=useState(false)
+  const avisoLeitura=useAvisoLeituraLeitosP6(setor,popupMounted&&leitosCarregados)
   const [erroCarregamentoLeitos,setErroCarregamentoLeitos]=useState('')
   const [tentativaCarregamento,setTentativaCarregamento]=useState(0)
   const [guiaAberta,setGuiaAberta]=useState(false)
@@ -1658,7 +1672,6 @@ setorTemPrescricaoP6(setor)&&<CartaoRecolhivelResumoP6 titulo="Prescrição — 
   const estiloShell={paddingTop:alturaDiaria/(escala/100),zoom:`${escala}%`,'--p6-interface-escala':escala/100,'--p6-aside-bottom':`${reservaRodape}px`,'--p6-effective-height':`${10000/escala}dvh`,'--p6-aside-top':`${alturaCabecalho+alturaBarraLeitos+8}px`} as CSSProperties
   return (
     <div className={`p6-nextpep-shell min-h-dvh bg-background ${setor==='Enfermaria'?'p6-enfermaria-view':''} ${setor==='Pediatria'?'p6-pediatria-view':''} ${paleta==='azul'?'p6-classic-blue':''}`} style={estiloShell} data-p6-resumo-aberto={navegador&&popupMounted?'true':undefined} data-p6-diaria-aberta={alturaDiaria>0}>
-      {popupMounted&&leitosCarregados&&<AvisoLeituraLeitosP6 key={setor} setor={setor}/>}
       <AvisosAberturaP6 setor={setor} profissional={profissional} onSelecionar={alterarSetor} disponiveis={preferenciaSetores?.disponiveis}/><FotosResumoPersistentes setor={setor} leito={leitoSelecionado??leitoAtivo}/>
       <EvolucaoDiariaPainel leitoAtual={navegador?leitoSelecionado:leitoAtivo} onSelecionarLeito={irParaLeito} hospital={hospital} profissional={profissional} setor={setor} estados={estadosLeitos} hoje={hoje} premium={premium} somenteLeitura={somenteLeitura} onAltura={setAlturaDiaria}/>
       <ConfirmacaoPlantaoP6 profissional={profissional} somenteLeitura={somenteLeitura} onConfirmar={nome=>setProfissional(rotuloProfissionalDaSessaoP6(nome))} onSair={()=>void sair()}/>
@@ -1788,6 +1801,7 @@ setorTemPrescricaoP6(setor)&&<CartaoRecolhivelResumoP6 titulo="Prescrição — 
                 {setorVisivel('Enfermaria')&&<option value="Enfermaria">Enfermaria — 10 leitos</option>}
                 {setorVisivel('Pediatria')&&<option value="Pediatria">Pediatria — 10 leitos</option>}{setorAtualOculto&&<option value={setor} disabled>{nomeSetorP6(setor)} (atual)</option>}{opcoesPaineis}
             </>}/>
+          {!navegador&&avisoLeitura}
           {avisoSalvamento&&<p role="status" aria-live="polite" className="mt-1 text-[10px] font-bold text-amber-100">{avisoSalvamento}</p>}
           {dbStatus==='erro'&&<p role="status" className="mt-1 text-[10px] text-amber-100">Sem conexão com o banco nesta prévia.</p>}
         </div>
@@ -1891,6 +1905,7 @@ setorTemPrescricaoP6(setor)&&<CartaoRecolhivelResumoP6 titulo="Prescrição — 
           <div className="p6-shortcut-panel p6-resumo-popup relative flex h-full min-h-0 w-full max-w-none flex-col overflow-hidden rounded-none bg-card p-2 shadow-2xl lg:p-2 sm:max-w-none sm:rounded-none" style={{'--p6-resumo-escala':escala/100,'--p6-resumo-fonte':`${Math.max(9,Math.round(18*escala/100))}px`,'--p6-resumo-condutas-fonte':`${Math.max(8,Math.round(14*escala/100))}px`,'--p6-resumo-conteudo-fonte':`${Math.max(8,Math.round(14*escala/100))}px`,'--p6-resumo-titulo':`${Math.max(11,Math.round(21*escala/100))}px`,'--p6-resumo-espaco':`${Math.max(3,Math.round(9*escala/100))}px`,'--p6-resumo-padding':`${Math.max(3,Math.round(8*escala/100))}px`,'--p6-resumo-titulo-card':`${Math.max(9,Math.round(16*escala/100))}px`,'--p6-resumo-identidade-titulo':`${Math.max(9,Math.round(15*escala/100))}px`,'--p6-resumo-secao-titulo':`${Math.max(8,Math.round(13*escala/100))}px`,'--p6-resumo-rx-fonte':`${Math.max(9,Math.round(16*escala/100))}px`,'--p6-shortcut-font':`${Math.round(14*escala/100)}px`,'--p6-shortcut-title':`${Math.round(16*escala/100)}px`} as CSSProperties} onClick={e=>e.stopPropagation()} onTouchStartCapture={iniciarGestoEvolucao} onTouchEndCapture={finalizarGestoEvolucao}>
             
             <CabecalhoResumo identidade={'LEITO '+(leitoSelecionado?rotuloLeitoP6(setor,leitoSelecionado):'—')+((resumo?.nomeCompleto||resumo?.iniciais)?' — '+(resumo.nomeCompleto||resumo.iniciais):'')} diagnostico={resumo?.diag} zoom={resumoBundleLeito!==null&&!resumoTelaMobile?escalaBundle:escalaResumo} onZoom={resumoBundleLeito!==null&&!resumoTelaMobile?setEscalaBundle:setEscalaResumo} padrao={resumoBundleLeito!==null&&!resumoTelaMobile?padraoBundle:padraoResumo} onEditarIdentificacao={!somenteLeitura&&leitoSelecionado&&resumo?()=>{window.dispatchEvent(new Event('uti:flush-evolucao-completa'));window.dispatchEvent(new CustomEvent('uti:editar-identificacao-resumo',{detail:{numero:leitoSelecionado,setor,escala:escalaResumo,identidade:identidadeCondutas(leitoSelecionado,setor,resumo)}}))}:undefined} acoes={bundleDisponivel&&leitoSelecionado&&resumo?<AvisoGlicemicoLeito s={resumo} numero={leitoSelecionado} onAbrir={()=>{const n=leitoSelecionado;fecharNavegador();setEvolucaoMobile(false);abrirTopicoLateral('bundle-glicemia',undefined,true,n)}}/>:undefined} area="resumo" onClose={retornarAppDaComparacao} alerta={resumo?Object.keys(alertasTopicosP6(resumo)).length>0:false}/>
+            {avisoLeitura}
             <div className={'p6-resumo-workspace p6-resumo-sem-condutas min-h-0 flex-1 '+(!resumoTelaMobile?'p6-resumo-com-evolucao':'')} data-p6-comparando={comparandoAdmissao} data-p6-largura-ajustavel={!resumoTelaMobile&&!comparandoAdmissao&&!!leitoSelecionado&&!!resumo?true:undefined} style={comparandoAdmissao?{gridTemplateColumns:'minmax(0,1fr) minmax(0,1fr)'}:undefined}>
             <div className="p6-resumo-coluna-com-atalhos flex min-h-0 min-w-0 flex-col overflow-hidden">
             {comparandoAdmissao&&resumo&&comparacaoAdmissao?<TextoComparativoP6 atalhoResumo={false} s={resumo} id={comparacaoAdmissao.id} onSelecionar={id=>setComparacaoAdmissao(a=>a?{...a,id}:null)} onFechar={retornarAppDaComparacao}/>:<>
