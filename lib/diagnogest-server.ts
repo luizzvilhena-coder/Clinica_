@@ -528,7 +528,18 @@ async function lerOrdensShift(tela:Frame,p:PacientePortal,hoje:string,etapa:Etap
    if(modal||atual.ativa!==os.codigo){
     const alvo=tela.locator('[data-eclinic-os="'+os.codigo+'"]')
     if(await alvo.count()!==1)throw Error('troca')
-    await alvo.click({timeout:2000})
+    if(busca&&modal){
+     // O carrossel do Shift mantém links fora da área visível. Acionar
+     // o próprio link habilitado, sem clicar nas setas sobrepostas.
+     const aberto=await alvo.evaluate((a,codigo)=>{
+      if(!(a instanceof HTMLAnchorElement)||!a.isConnected||a.getAttribute('data-eclinic-os')!==codigo||
+       !a.id.startsWith('campo_')||!a.getClientRects().length||a.matches('[aria-disabled=true],.disabled,[disabled]')||
+       a.closest('[inert],[hidden]')||getComputedStyle(a).visibility==='hidden')return false
+      a.click()
+      return true
+     },os.codigo,{timeout:1800})
+     if(!aberto)throw Error('troca')
+    }else await alvo.click({timeout:2000})
    }
    const ate=Math.min(limite,Date.now()+4000)
    passo='aguardar-grade-da-ordem'
@@ -1562,7 +1573,7 @@ export async function lerCulturasDaFicha(tela:Frame,p:PacientePortal,etapa:Etapa
    // Sem mensagem de lista vazia, confirmar nas grades. Não declarar ausência
    // se alguma OS ficou de fora ou não foi possível validar a ficha.
    const noPeriodo=originais.filter(o=>o.ordem.slice(0,10)<=hoje&&(!p.admissaoHospital||o.ordem.slice(0,10)>=p.admissaoHospital))
-   if(noPeriodo.length&&noPeriodo.length<=12){
+   if(noPeriodo.length&&noPeriodo.length<=15){
     const confirmada=await naListaOriginal(noPeriodo)
     if(confirmada)return confirmada
    }
@@ -1654,7 +1665,9 @@ export async function consultarCulturasGuamaP6(tela:Frame,p:PacientePortal,limit
   culturas.continuacao={inicio:lote?.inicio||inicio,concluidos:[...ctx.concluidos]}
  }
  const falha=['abrirFiltros','campoProcedimento','valorProcedimento','envioProcedimento','retornoProcedimento','abertura','leitura','tempo','troca','consulta','lista'].find(c=>ctx.falhas.has(c))
- console.info(JSON.stringify({evento:'p6-culturas',naRotina:rotina?.amostras.size||0,...metricasCulturas,filtro:busca.filtro,lista:busca.listaVisivel,limpo,parcial,
+ const etapas=['fechar-modal-anterior','selecionar-ordem','aguardar-grade-da-ordem','conferir-identificacao','marcar-procedimentos','clicar-visualizar-resultados','aguardar-laudo','conferir-ordem-do-laudo','ler-documento']
+ const etapa=etapas.find(e=>ctx.errosNavegacao?.some(a=>a.etapa===e))||''
+ console.info(JSON.stringify({evento:'p6-culturas',etapa,naRotina:rotina?.amostras.size||0,...metricasCulturas,filtro:busca.filtro,lista:busca.listaVisivel,limpo,parcial,
   falha:divergencia?'identificacao':falha||'',liberadas:novos.filter(a=>a.estado==='Resultado disponível').length,
   pendentes:novos.filter(a=>a.estado==='Pendente').length,conferir:novos.filter(a=>a.estado==='Conferir').length,duracaoMs:consultadoEm-inicio}))
  return {culturas,limpo:limpo&&!divergencia&&!tela.isDetached()}

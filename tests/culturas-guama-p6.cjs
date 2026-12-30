@@ -122,7 +122,7 @@ test('a ficha com links de OS lê o laboratório e depois culturas sem realce da
  assert.equal(semCulturas.culturas.parcial,false)
  assert.deepEqual(semCulturas.culturas.itens,[])
  const indice=body.replace("os.hidden=false;teste.innerText='Urocultura'","throw Error('O índice não abre laudos');teste.innerText='Urocultura'")
-  .replace('<div id="rotina">',`<div id="rotina"><a id="campo_3" onclick="this.className='osMarcada';os.hidden=false;teste.innerText='EMO 02'">241-11223-001 02/04/24</a>`)
+  .replace('<div id="rotina">',`<div id="rotina"><a id="campo_3" style="position:absolute;left:-1000px" onclick="this.className='osMarcada';os.hidden=false;teste.innerText='EMO 02'">241-11223-001 02/04/24</a>`)
  await page.route('**/*',r=>r.fulfill({contentType:'text/html; charset=utf-8',body:indice}))
  await page.goto('https://dgs.shiftcloud.com.br/sintetico')
  await page.locator('#input_97').press('Enter')
