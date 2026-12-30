@@ -18,6 +18,26 @@ assert(!localizarPacientePlanilha(p,[leito(1,{...base,admissaoHospital:'2026-11-
 assert(!localizarPacientePlanilha(p,[leito(1),leito(7)]).leito,'Paciente duplicado exige conferência');
 assert(!localizarPacientePlanilha(p,[leito(1,{...base,nomeCompleto:'Outra Pessoa'})]).leito);
 const primeira=complementarPacientePlanilha(base,p,'2026-12-19T18:00:00Z');assert(primeira.alterado);
+assert.equal(primeira.dados.idade,'56');
+// A data de nascimento é suficiente, mesmo sem uma coluna de idade preenchida.
+const aniversario=fonte({3:'20/12/1970',4:''}).p;
+const antes=complementarPacientePlanilha(createLeito(),aniversario,'2026-12-20T02:59:59Z',true);
+assert.equal(antes.dados.idade,'55','Em Belém ainda é dia 19');
+const depois=complementarPacientePlanilha(antes.dados,aniversario,'2026-12-20T03:00:00Z');
+assert.equal(depois.dados.idade,'56','A idade acompanha o aniversário sem mudança na planilha');
+assert.deepEqual(depois.adicionados,['idade']);
+assert.equal(complementarPacientePlanilha(depois.dados,aniversario,'2026-12-20T21:00:00Z').alterado,false);
+const antiga=structuredClone(antes.dados);
+delete antiga.planilhaClinicaP6.idadeCalculada;
+antiga.idade='';antiga.hdaP6='';antiga.condutas=['ANOTAÇÃO MANUAL'];
+const preenchida=complementarPacientePlanilha(antiga,aniversario,'2026-12-20T09:00:00Z');
+assert(preenchida.alterado);assert.equal(preenchida.dados.idade,'56');assert.equal(antiga.idade,'');
+assert.deepEqual(preenchida.adicionados,['idade']);assert.equal(preenchida.dados.hdaP6,'');
+assert.deepEqual(preenchida.dados.condutas,antiga.condutas);
+assert.equal(complementarPacientePlanilha({...antes.dados,idade:'61'},aniversario,'2026-12-20T09:00:00Z').alterado,false,'Preserva idade editada manualmente');
+assert.equal(complementarPacientePlanilha({...antiga,dataNascimento:'1971-12-20'},aniversario,'2026-12-20T09:00:00Z').dados.idade,'');
+const bebe=fonte({3:'2026-01-01'}).p;
+assert.equal(complementarPacientePlanilha(createLeito(),bebe,'2026-12-19T18:00:00Z',true).dados.idade,'0');
 assert.equal(primeira.dados.hdaP6,'HDA DOCUMENTADA');assert.equal(primeira.dados.admissoesP6[0].texto,p.celulas[110]);
 assert.equal(primeira.dados.labHistory[0].values.hb,'9,8');assert.equal(primeira.dados.examesImagem[0].laudo,'LAUDO DOCUMENTADO');
 assert.equal(primeira.dados.avaliacoesEspecialistasP6[0].conduta,'PARECER DOCUMENTADO');assert(primeira.dados.condutas.includes('CONDUTA DOCUMENTADA'));

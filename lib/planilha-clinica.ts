@@ -11,7 +11,7 @@ export const PLANILHA_CLINICA_GID=process.env.ECLINIC_PLANILHA_ABA_ID||''
 export const PLANILHA_CLINICA_URL=`https://docs.google.com/spreadsheets/d/${PLANILHA_CLINICA_ID}/edit#gid=${PLANILHA_CLINICA_GID}`
 export type RegistroPlanilha={id:string;celula:string;grupo:string;rotulo:string;valor:string}
 export const VERSAO_MAPEAMENTO_PLANILHA=5
-export type PlanilhaPaciente={versaoMapeamento?:number;fonte:string;hash:string;sincronizadoEm:string;linha:number;leitoOrigem:string;registros:RegistroPlanilha[];atuais:string[];divergencias:string[]}
+export type PlanilhaPaciente={versaoMapeamento?:number;idadeCalculada?:string;fonte:string;hash:string;sincronizadoEm:string;linha:number;leitoOrigem:string;registros:RegistroPlanilha[];atuais:string[];divergencias:string[]}
 export type PacienteFonte={linha:number;leito:string;nome:string;nascimento:string;prontuario:string;admissao:string;celulas:string[];registros:RegistroPlanilha[];hash:string}
 export type LeitoPlanilha={setor:string;numero:number;dados:LeitoState;versao:number;saved_at?:number}
 type Dados=LeitoState&Record<string,any>&{planilhaClinicaP6?:PlanilhaPaciente}
@@ -99,6 +99,20 @@ export function localizarPacientePlanilha(p:PacienteFonte,leitos:LeitoPlanilha[]
  return {leito:candidatos.length===1?candidatos[0]:undefined,motivo:candidatos.length>1?'Identificação repetida em mais de um leito.':nomes.length&&!candidatos.length?'Identificação ou internação divergente.':!candidatos.length?'Paciente não localizado entre os leitos atuais.':''}
 }
 export function complementarPacientePlanilha(base:LeitoState,p:PacienteFonte,agora=new Date().toISOString(),novaFicha=false){
+ const plano=importarCamposPlanilha(base,p,agora,novaFicha)
+ const {dados}=plano,fonte=dados.planilhaClinicaP6
+ // A idade pode mudar sem nenhuma edição na planilha. Uma correção manual prevalece.
+ if(!fonte||(!vazio(dados.idade)&&dados.idade!==base.planilhaClinicaP6?.idadeCalculada))return plano
+ const nascimento=dataPlanilha(dados.dataNascimento||'')
+ const hoje=new Date(agora).toLocaleDateString('sv-SE',{timeZone:'America/Belem'})
+ if(!nascimento||nascimento!==p.nascimento||nascimento>hoje)return plano
+ const anos=Number(hoje.slice(0,4))-Number(nascimento.slice(0,4))
+ const idade=String(hoje.slice(5)<nascimento.slice(5)?anos-1:anos)
+ if(idade===dados.idade&&fonte.idadeCalculada===idade)return plano
+ return {...plano,alterado:true,adicionados:idade===dados.idade?plano.adicionados:[...plano.adicionados,'idade'],
+  dados:{...dados,idade,planilhaClinicaP6:{...fonte,idadeCalculada:idade,sincronizadoEm:agora}}}
+}
+function importarCamposPlanilha(base:LeitoState,p:PacienteFonte,agora:string,novaFicha:boolean){
  if(base.planilhaClinicaP6?.hash===p.hash&&base.planilhaClinicaP6.versaoMapeamento===VERSAO_MAPEAMENTO_PLANILHA)return {dados:base,adicionados:[] as string[],divergencias:base.planilhaClinicaP6.divergencias,alterado:false}
  // For an unchanged source, migrate only the classification. Previously
  // imported clinical fields or orders may have been deliberately cleared.
