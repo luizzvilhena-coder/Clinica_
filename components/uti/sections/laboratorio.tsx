@@ -1,7 +1,7 @@
 'use client'
 import {ExamesAutomaticosP6} from '../exames-automaticos-p6'
 import {InclusaoRegistroP6} from '../inclusao-registro-p6'
-import {iniciarSelecaoResumoLabP6,alterarSelecaoResumoLabP6,estadoSelecaoResumoLabP6,chaveExtraResumoLabP6,mesmaSelecaoResumoLabP6,type SelecaoResumoLabP6} from '@/lib/selecao-resumo-laboratorio-p6'
+import {selecaoVigenteResumoLabP6,iniciarSelecaoResumoLabP6,alterarSelecaoResumoLabP6,estadoSelecaoResumoLabP6,chaveExtraResumoLabP6,mesmaSelecaoResumoLabP6,type SelecaoResumoLabP6} from '@/lib/selecao-resumo-laboratorio-p6'
 import {FaixaCartoesP6} from '../faixa-cartoes-p6'
 import {LaboratorioManualRapidoP6} from '../laboratorio-manual-rapido-p6'
 import { Clock } from 'lucide-react'
@@ -68,6 +68,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
   const [culturaPersonalizada,setCulturaPersonalizada] = useState('')
   const valores=currentLab(s)
   const historico=s.labHistory||[]
+  const selecaoVigente=useMemo(()=>selecaoVigenteResumoLabP6(s.labHistory||[],s.laboratorioSelecaoResumoP6),[s.labHistory,s.laboratorioSelecaoResumoP6])
   const linhas=useMemo(()=>linhasHistoricoLabP6(s.labHistory||[]),[s.labHistory])
   const colunas=LAB_FIELDS.filter(([key])=>valores[key]||linhas.some(({item})=>item.values[key]))
     .sort(([a],[b])=>grupoColunaLabP6(a)-grupoColunaLabP6(b))
@@ -293,13 +294,13 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
           <strong className="min-w-0 text-sm text-primary">Laboratórios recentes</strong>
           <div className="flex flex-wrap justify-end gap-1" data-p6-acoes="linha">
             <button type="button" className={'rounded-md border px-3 py-2 text-sm font-bold '+(mostrarHistorico?'border-red-600 bg-red-600 text-white':'border-emerald-600 bg-emerald-600 text-white')} onClick={()=>setMostrarHistorico(v=>!v)} aria-expanded={mostrarHistorico} data-p6-acao="secundaria"><Clock aria-hidden="true" className="p6-historico-icone"/>{mostrarHistorico?'Fechar histórico':'Abrir histórico'}</button>
-            <button type="button" disabled={salvando||!linhas.length||!!selecao} onClick={()=>{setSelecao(iniciarSelecaoResumoLabP6(historico,s.laboratorioSelecaoResumoP6));setMostrarHistorico(true)}} data-p6-acao="secundaria">Selecionar</button>
+            <button type="button" disabled={salvando||!linhas.length||!!selecao} onClick={()=>{setSelecao(iniciarSelecaoResumoLabP6(historico,selecaoVigente));setMostrarHistorico(true)}} data-p6-acao="secundaria">Selecionar</button>
           </div>
         </div>
         {selecao?<div className="space-y-1 text-xs">
-          <p>Marque a linha inteira pela data ou escolha os exames individualmente. Só os confirmados aparecem no resumo; o histórico será preservado.</p>
+          <p>Marque a linha inteira pela data ou escolha os exames individualmente. Quando houver resultados de uma data mais recente, o resumo voltará ao automático.</p>
           <div className="flex flex-wrap justify-end gap-1" data-p6-acoes="linha"><button type="button" disabled={salvando} onClick={()=>setSelecao(null)} data-p6-acao="cancelar">Cancelar</button><button type="button" disabled={salvando} onClick={()=>void confirmarSelecao(null)} data-p6-acao="secundaria">Voltar ao automático</button><button type="button" disabled={salvando} onClick={()=>void confirmarSelecao(selecao)} data-p6-acao="principal">Confirmar seleção</button></div>
-        </div>:s.laboratorioSelecaoResumoP6&&<p className="text-xs text-muted-foreground">O resumo usa os exames selecionados manualmente. <button type="button" disabled={salvando} onClick={()=>void confirmarSelecao(null)} className="underline text-primary">Usar todos os exames da última data</button></p>}
+        </div>:selecaoVigente&&<p className="text-xs text-muted-foreground">O resumo usa os exames selecionados manualmente. <button type="button" disabled={salvando} onClick={()=>void confirmarSelecao(null)} className="underline text-primary">Usar todos os exames da última data</button></p>}
         {mostrarHistorico&&<div data-p6-frame="none" className="max-h-64 overflow-auto p-2 text-xs">{linhas.length?<table className="w-max min-w-full border-collapse text-left text-[11px]">
           <thead><tr className="sticky top-0 bg-card">
             <th className="sticky left-0 z-10 border-b bg-card px-2 py-1">{selecao&&<input type="checkbox" className="mr-1" aria-label="Selecionar todas as linhas" checked={totaisSelecao.total>0&&totaisSelecao.marcados===totaisSelecao.total} ref={el=>{if(el)el.indeterminate=totaisSelecao.marcados>0&&totaisSelecao.marcados<totaisSelecao.total}} disabled={salvando} onChange={evento=>{const ativo=evento.target.checked;setSelecao(atual=>atual?linhas.reduce((r,{item})=>alterarSelecaoResumoLabP6(r,item,ativo),atual):atual)}}/>}Data</th>

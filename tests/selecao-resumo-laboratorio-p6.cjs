@@ -77,3 +77,29 @@ test('cabeçalho com selecionar todos não é um procedimento pronto',()=>{
  assert.equal(cabecalho(['','Procedimento','Data/hora entrega','Status','Material']),true)
  assert.equal(cabecalho(['','Hemograma completo','24/12/2026','Não pronto','Sangue']),false)
 })
+test('uma seleção antiga de 23/12 cede lugar a todas as coletas de 29/12, mesmo fora de ordem',()=>{
+ const load=require('./helpers/carregar-ts.cjs')()
+ const {coletasUltimoDiaP6}=load('lib/laboratorio-gasometria-p6')
+ const {laboratorioResumoPorDataP6}=load('lib/laboratorio-resumo-por-data-p6')
+ const dia29=coleta('dia29','2026-12-29',{hb:'10,1'},'08:00')
+ const extra29=coleta('extra29','2026-12-29',{troponina:'0,03'},'16:00')
+ const h=[extra29,{...antiga,partesColeta:[antiga]},dia29]
+ const salva={versao:2,itens:{'id:anterior':['campo:hb']}}
+ const copia=JSON.stringify([h,salva])
+ const escolhidos=ler(h,salva)
+ assert.equal(escolhidos,null)
+ const linhas=laboratorioResumoPorDataP6(escolhidos??coletasUltimoDiaP6(h))
+ assert.deepEqual(linhas.map(l=>[l.date,l.values]),[['2026-12-29',{troponina:'0,03',hb:'10,1'}]])
+ assert.deepEqual(ler(h,iniciar(h,salva)).map(l=>l.id),['extra29','dia29'])
+ assert.equal(JSON.stringify([h,salva]),copia)
+})
+test('permite escolher uma data anterior de propósito e acompanha o próximo dia de coleta',()=>{
+ const h=[antiga,rotina]
+ let escolha=alterar(iniciar(h),rotina,false)
+ escolha=alterar(escolha,antiga,true,'campo:hb')
+ const salva=JSON.parse(JSON.stringify(escolha))
+ assert.deepEqual(ler(h,salva).map(p=>p.values),[{hb:'9,0'}])
+ assert.deepEqual(ler([...h,trop],salva).map(p=>p.values),[{hb:'9,0'}])
+ assert.equal(ler([...h,coleta('nova','2026-12-29',{hb:'11,0'})],salva),null)
+ assert.equal(mesma(salva,{...salva,dataReferencia:'2026-12-23'}),false)
+})

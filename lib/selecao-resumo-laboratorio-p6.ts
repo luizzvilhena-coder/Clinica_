@@ -1,6 +1,6 @@
 import type {LabSnapshot,LabValues,LabExtraValue} from './lab-history'
 
-export type SelecaoResumoLabP6={itens:Record<string,string[]>;versao?:2}
+export type SelecaoResumoLabP6={itens:Record<string,string[]>;versao?:2;dataReferencia?:string}
 const detalhesHemogramaResumo=new Set(['hemacias','blastos','promielocitos','mielocitos','metamielocitos','linfocitosAtipicos','neutrofilos','linfocitos','monocitos','eosinofilos','basofilos','bastonetes','reticulocitos','vcm','hcm','chcm','rdw','vpm','pdw','observacaoHemograma'])
 function extraPadraoResumoLabP6(nome:string){
  const n=nome.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,' ').trim()
@@ -20,7 +20,7 @@ export function valoresPadraoResumoLabP6(valores:LabValues):LabValues{
 }
 export function mesmaSelecaoResumoLabP6(a?:SelecaoResumoLabP6|null,b?:SelecaoResumoLabP6|null){
  const canonica=(s?:SelecaoResumoLabP6|null)=>s?JSON.stringify(Object.entries(s.itens).filter(([,v])=>v.length).sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>[k,[...new Set(v)].sort()])):'automatico'
- return canonica(a)===canonica(b)&&(!a||!b||a.versao===b.versao)
+ return canonica(a)===canonica(b)&&(!a||!b||a.versao===b.versao&&a.dataReferencia===b.dataReferencia)
 }
 const partes=(historico:LabSnapshot[])=>historico.flatMap(p=>p.partesColeta?.length?p.partesColeta:[p])
 export const chaveExtraResumoLabP6=(extra:LabExtraValue)=>'extra:'+JSON.stringify([extra.nome,extra.valor])
@@ -46,15 +46,32 @@ export function alterarSelecaoResumoLabP6(selecao:SelecaoResumoLabP6,item:LabSna
   for(const k of campos(p,padrao))if(!campo||campo===k){if(ativo)chaves.add(k);else chaves.delete(k)}
   if(chaves.size)itens[origem]=[...chaves];else delete itens[origem]
  }
- return {itens,versao:2}
+ return {...selecao,itens,versao:2}
+}
+function ultimaData(paineis:LabSnapshot[]){
+ return paineis.reduce((dia,p)=>p.date>dia&&/^\d{4}-\d{2}-\d{2}$/.test(p.date)&&campos(p).length?p.date:dia,'')
+}
+export function selecaoVigenteResumoLabP6(historico:LabSnapshot[],selecao?:SelecaoResumoLabP6|null){
+ if(!selecao)return null
+ if(!Object.keys(selecao.itens).length)return selecao
+ const paineis=partes(historico),dia=ultimaData(paineis)
+ // A referência é o último dia disponível quando o usuário fez a escolha.
+ // Ele pode selecionar exames mais antigos de propósito até chegar um novo dia.
+ if(selecao.dataReferencia)return dia>selecao.dataReferencia?null:selecao
+ // Seleções antigas não tinham referência. Preservar comparações entre datas
+ // e escolhas excluídas, mas não deixar uma única data antiga travar o resumo.
+ const datas=new Set(paineis.filter(p=>selecao.itens[chavePainelResumoLabP6(p)]?.length).map(p=>p.date).filter(Boolean))
+ return datas.size===1&&dia>[...datas][0]?null:selecao
 }
 export function iniciarSelecaoResumoLabP6(historico:LabSnapshot[],atual?:SelecaoResumoLabP6|null):SelecaoResumoLabP6{
- if(atual)return {itens:Object.fromEntries(Object.entries(atual.itens).map(([k,v])=>[k,v.filter(c=>atual.versao===2||chavePadraoResumoLabP6(c))])),versao:2}
- const paineis=partes(historico),dia=paineis.map(p=>p.date).sort().at(-1)
- return paineis.filter(p=>p.date===dia).reduce((s,p)=>alterarSelecaoResumoLabP6(s,p,true,undefined,true),{itens:{},versao:2} as SelecaoResumoLabP6)
+ const paineis=partes(historico),dataReferencia=ultimaData(paineis)
+ const vigente=selecaoVigenteResumoLabP6(historico,atual)
+ if(vigente)return {itens:Object.fromEntries(Object.entries(vigente.itens).map(([k,v])=>[k,v.filter(c=>vigente.versao===2||chavePadraoResumoLabP6(c))])),versao:2,dataReferencia}
+ return paineis.filter(p=>p.date===dataReferencia).reduce<SelecaoResumoLabP6>((s,p)=>alterarSelecaoResumoLabP6(s,p,true,undefined,true),{itens:{},versao:2,dataReferencia})
 }
 /** null = modo automático. [] = escolha manual vazia, sem recuperar resultados ocultos. */
-export function laboratoriosSelecionadosResumoP6(historico:LabSnapshot[],selecao?:SelecaoResumoLabP6|null):LabSnapshot[]|null{
+export function laboratoriosSelecionadosResumoP6(historico:LabSnapshot[],atual?:SelecaoResumoLabP6|null):LabSnapshot[]|null{
+ const selecao=selecaoVigenteResumoLabP6(historico,atual)
  if(!selecao)return null
  return partes(historico).flatMap(p=>{
   const escolhidos=new Set((selecao.itens[chavePainelResumoLabP6(p)]||[]).filter(k=>selecao.versao===2||chavePadraoResumoLabP6(k)))
