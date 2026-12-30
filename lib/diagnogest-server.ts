@@ -19,7 +19,7 @@ type Andamento={id:string;date:string;horaColeta:string;pedido:boolean;situacaoP
 type DiagnosticoBuscaP6={normalizada:boolean;campoConfere:boolean;linhas:number;vazio:boolean;ocupado:boolean;fichaNome:boolean;fichaNascimento:boolean;maximo:number}
 const naoPronto=/\b(?:n[aã]o pront[oa]s?|ainda n[aã]o (?:dispon[ií]vel|liberad[oa])|n[aã]o liberad[oa]|pendentes?|aguardando|em (?:processamento|andamento|an[aá]lise|incuba[cç][aã]o)|a liberar|a coletar|n[aã]o coletad[ao])\b/i
 type MetricasCulturas={ordens:number;listaMudou:boolean;selecionadas:number;grades:number;rotina:number;vazio:boolean}
-export type RevisaoPortal={metricasCulturas?:MetricasCulturas;pesquisas?:DiagnosticoBuscaP6[];entrada?:string;limite?:number;continuarCulturas?:boolean;naFicha?:(tela:Frame)=>Promise<boolean>;filtroAtivo?:Frame;publicar?:()=>Promise<void>;anteriores?:Set<string>;concluidos?:Set<string>;retomados?:number;andamentos?:Map<string,Andamento>;culturas?:BuscaCulturas;falhas:Set<string>;conferidos?:ColetaPortal[];cnes?:UnidadeImagem;errosNavegacao?:{etapa:string;erro:string;data:string}[]}
+export type RevisaoPortal={culturasRotina?:BuscaCulturas;metricasCulturas?:MetricasCulturas;pesquisas?:DiagnosticoBuscaP6[];entrada?:string;limite?:number;continuarCulturas?:boolean;naFicha?:(tela:Frame)=>Promise<boolean>;filtroAtivo?:Frame;publicar?:()=>Promise<void>;anteriores?:Set<string>;concluidos?:Set<string>;retomados?:number;andamentos?:Map<string,Andamento>;culturas?:BuscaCulturas;falhas:Set<string>;conferidos?:ColetaPortal[];cnes?:UnidadeImagem;errosNavegacao?:{etapa:string;erro:string;data:string}[]}
 export async function diagnosticoNavegacaoDgsP6(page:Page){
  const quadros=[]
  for(const frame of page.frames()){
@@ -243,7 +243,7 @@ async function filtrarCulturas(tela:Frame,ctx:RevisaoPortal){
  return ''
 }
 function nenhumProcedimento(tela:Frame){
- return tela.getByText(/^\s*(?:nada encontrado|nenhum(?:a)? (?:procedimento|exame|resultado|registro|solicitação|pedido|dado)(?:s)? (?:foi )?(?:encontrad[oa]s?|localizad[oa]s?|dispon[ií]ve(?:l|is))|sem resultados?)[.!]?\s*$/i).filter({visible:true}).first()
+ return tela.getByText(/^\s*(?:nada encontrado|(?:nenhuma|n[aã]o (?:h[aá]|existem?|foram? encontradas?)(?: nenhuma)?) (?:ordens? de servi[cç]o|ordem de servi[cç]o|o\.?\s*s\.?)(?: (?:encontradas?|localizadas?|dispon[ií]ve(?:l|is)))?(?: (?:no|para|com|neste) [^.!?]{1,90})?|nenhum(?:a)? (?:procedimento|exame|resultado|registro|solicitação|pedido|dado)(?:s)? (?:foi )?(?:encontrad[oa]s?|localizad[oa]s?|dispon[ií]ve(?:l|is))|sem resultados?)[.!]?\s*$/i).filter({visible:true}).first()
 }
 async function pedidosDaFicha(tela:Frame,p:PacientePortal,hoje:string,culturas=false,daOrdem=false,aposFiltro=false){
  const linhas=tela.locator('tr:visible,[role=row]:visible,.x-grid-row:visible,.ui-grid-row:visible,.ag-row:visible')
@@ -359,6 +359,17 @@ async function ordensShift(tela:Frame,culturas=false,apenasAtiva=false){
      const data=resto.match(/\b\d\d[./-]\d\d[./-](?:\d{4}|\d{2})(?!\d)(?:\s*(?:às|[-–])?\s*\d\d:\d\d)?/i)?.[0]
      if(data){cartoes.set(codigo,{el,data});break}
      diagnosticoOS.semData++
+    }
+   }
+   // Na exibição filtrada, a janela pode trazer o código da OS sem
+   // destacar o link. Exigir um cabeçalho único, sem marcações conflitantes.
+   if(culturas){
+    const partes=corpo.split(/informa[cç][oõ]es\s+da\s+ordem\s+de\s+servi[cç]o/i)
+    if(partes.length===2){
+     const cab=partes[1].slice(0,1200).split(/procedimentos?\b/i)[0]
+     const codigos=[...cab.matchAll(/\bO\.?\s*S\.?\s*[:#-]?\s*(\d+(?:[./-]\d+){0,4})\b/gi)].map(m=>m[1])
+     if(codigos.length===1&&cartoes.has(codigos[0])&&!marcados.length)ativa=codigos[0]
+     if(codigos.some(c=>c!==ativa))ativa=''
     }
    }
    diagnosticoOS.cartoes=cartoes.size
@@ -558,10 +569,12 @@ async function lerOrdensShift(tela:Frame,p:PacientePortal,hoje:string,etapa:Etap
     if(busca)busca.filtrados.add(os.codigo+'|'+item.id)
     if(!item.detalheStatus)continue
     pendentes++
-    if(busca&&item.pendencia){
-     busca.ler([item.pendencia],p,hoje,'',{pedido:os.codigo,solicitacao,codigoAmostra:item.codigoAmostra,
+    const culturas=busca||ctx.culturasRotina
+    if(culturas&&item.pendencia){
+     culturas.ler([item.pendencia],p,hoje,'',{pedido:os.codigo,solicitacao,codigoAmostra:item.codigoAmostra,
       amostraPendente:item.amostraPendente,situacao:item.detalheStatus,procedimento:item.procedimento})
-    }else if(!busca)andamento(ctx,p,hoje,item.momentoColeta||os.ordem,!item.momentoColeta,'pendente',item.rotulo,os.codigo+'|'+item.id)
+    }
+    if(!busca)andamento(ctx,p,hoje,item.momentoColeta||os.ordem,!item.momentoColeta,'pendente',item.rotulo,os.codigo+'|'+item.id)
    }
    const pendenciasLidas=!!busca&&busca.amostras.size-anterioresPendentes===lista.length-prontos.length
    if(lista.length>prontos.length){
@@ -920,7 +933,12 @@ async function extrairDocumento(tela:Frame,p:PacientePortal,hoje:string,ctx:Revi
   ctx.culturas.ler(grupos,p,hoje,cabecalho,referencia)
   return {estado:'conferir',blocos:[]}
  }
- return lerLaudoShift(cabecalho,grupos,p,hoje,ctx)
+ const resultado=lerLaudoShift(cabecalho,grupos,p,hoje,ctx)
+ if(ctx.culturasRotina&&referencia?.pedido&&!identidadeLaudo(cabecalho,p)){
+  const culturas=grupos.filter(g=>procedimentoCultura(g[0]?.join(' ')||''))
+  if(culturas.length)ctx.culturasRotina.ler(culturas,p,hoje,cabecalho,referencia)
+ }
+ return resultado
 }
 
 const tituloHistorico=/^(?:resultados anteriores|histórico(?: de (?:resultados|pedidos|atendimentos))?|todos os resultados|pedidos|atendimentos|lista de (?:pedidos|atendimentos))$/i
@@ -1468,7 +1486,7 @@ export async function lerCulturasDaFicha(tela:Frame,p:PacientePortal,etapa:Etapa
   let lista=painel
   let filtrados:Awaited<ReturnType<typeof pedidosDaFicha>>=[]
   let semRegistros=false
-  const inicioFiltro=Date.now()
+  const inicioFiltro=Date.now(),fimLista=Math.min(limite,inicioFiltro+7000)
   let estavel=''
   do{
    await page.waitForTimeout(125)
@@ -1512,7 +1530,7 @@ export async function lerCulturasDaFicha(tela:Frame,p:PacientePortal,etapa:Etapa
    if(filtrados.length&&estavel===marca)break
    if(vazioAtual&&!marca&&estavel==='vazio'&&Date.now()-inicioFiltro>=3000&&Date.now()<limite-500){semRegistros=true;break}
    estavel=vazioAtual&&!marca?'vazio':marca
-  }while(Date.now()<limite)
+  }while(Date.now()<fimLista)
   for(const item of filtrados)busca.filtrados.add(item.id)
   let parcialCulturas=false
   if(busca.filtrados.size){
@@ -1550,7 +1568,7 @@ export async function limparFiltroCulturas(ctx:RevisaoPortal){
 
 // A ficha foi aberta e conferida pelo laboratório. A leitura das culturas
 // tem prazo e marcadores próprios e nunca conclui uma ordem de rotina.
-export async function consultarCulturasGuamaP6(tela:Frame,p:PacientePortal,limite:number,anterior?:ConsultaCulturasP6){
+export async function consultarCulturasGuamaP6(tela:Frame,p:PacientePortal,limite:number,anterior?:ConsultaCulturasP6,rotina?:BuscaCulturas){
  const inicio=Date.now(),busca=new BuscaCulturas('2694778')
  const lote=anterior?.continuacao&&inicio-anterior.continuacao.inicio<60*60*1000?anterior.continuacao:undefined
  const metricasCulturas={ordens:0,listaMudou:false,selecionadas:0,grades:0,rotina:0,vazio:false}
@@ -1558,6 +1576,8 @@ export async function consultarCulturasGuamaP6(tela:Frame,p:PacientePortal,limit
   anteriores:new Set(lote?.concluidos),concluidos:new Set(lote?.concluidos)}
  let parcial=true,limpo=false,divergencia=false
  try{
+  if(Date.now()+8500>limite)throw Error('tempo')
+  if(rotina)await fecharModalProcedimentosShift(tela.locator('input[id=control_71]:visible').first())
   const r=await lerCulturasDaFicha(tela,p,()=>{},limite,ctx,busca)
   divergencia=['nome','nascimento','cabecalho','unidade'].some(c=>ctx.falhas.has(c))
   parcial=!!(r.historicoParcial||ctx.falhas.size||busca.parcial||!busca.filtro||!busca.listaVisivel||
@@ -1567,6 +1587,14 @@ export async function consultarCulturasGuamaP6(tela:Frame,p:PacientePortal,limit
   ctx.falhas.add('consulta')
  }finally{
   limpo=await limparFiltroCulturas(ctx).catch(()=>false)
+ }
+ // As ordens da rotina só entram após as conferências habituais da OS,
+ // da unidade e do paciente. A busca filtrada pode acrescentar dias antigos.
+ if(rotina&&!divergencia){
+  for(const [id,a] of rotina.amostras){
+   if(!busca.amostras.has(id))busca.amostras.set(id,a)
+  }
+  parcial||=rotina.parcial
  }
  const consultadoEm=Date.now()
  // A leitura bruta, cabeçalho, códigos de pedidos e mensagens do portal
@@ -1588,7 +1616,7 @@ export async function consultarCulturasGuamaP6(tela:Frame,p:PacientePortal,limit
   culturas.continuacao={inicio:lote?.inicio||inicio,concluidos:[...ctx.concluidos]}
  }
  const falha=['abrirFiltros','campoProcedimento','valorProcedimento','envioProcedimento','retornoProcedimento','abertura','leitura','tempo','troca','consulta','lista'].find(c=>ctx.falhas.has(c))
- console.info(JSON.stringify({evento:'p6-culturas',...metricasCulturas,filtro:busca.filtro,lista:busca.listaVisivel,limpo,parcial,
+ console.info(JSON.stringify({evento:'p6-culturas',naRotina:rotina?.amostras.size||0,...metricasCulturas,filtro:busca.filtro,lista:busca.listaVisivel,limpo,parcial,
   falha:divergencia?'identificacao':falha||'',liberadas:novos.filter(a=>a.estado==='Resultado disponível').length,
   pendentes:novos.filter(a=>a.estado==='Pendente').length,conferir:novos.filter(a=>a.estado==='Conferir').length,duracaoMs:consultadoEm-inicio}))
  return {culturas,limpo:limpo&&!divergencia&&!tela.isDetached()}

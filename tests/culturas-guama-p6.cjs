@@ -80,7 +80,7 @@ test('DGS simulado no Chromium abre o filtro, verifica a OS e o laudo, limpa o f
  await assert.rejects(()=>consultar(),/divergente/)
 })
 
-test('a ficha com links de OS consulta culturas e retorna à lista do laboratório na mesma página',{skip:!process.env.P6_BROWSER_EXECUTABLE},async t=>{
+test('a ficha com links de OS lê o laboratório e depois culturas sem realce da OS, na mesma página',{skip:!process.env.P6_BROWSER_EXECUTABLE},async t=>{
  const portal=await load('lib/mobilemed-server').abrirPortal('dgs.shiftcloud.com.br')
  t.after(async()=>{await portal.fechar();await portal.browser.close()})
  const {page}=portal
@@ -92,33 +92,32 @@ test('a ficha com links de OS consulta culturas e retorna à lista do laboratór
  <div id="filtro" hidden><input id="procedimento" placeholder="Procedimento" onkeydown="if(event.key==='Enter'){
   rotina.hidden=!!this.value;cult.hidden=!this.value
  }"></div>
- <div id="cult" hidden><a id="campo_1" onclick="this.className='osMarcada';os.hidden=false;teste.innerText='Urocultura'">241-11223-001 02/04/24</a></div>
+ <div id="cult" hidden><a id="campo_1" onclick="os.hidden=false;teste.innerText='Urocultura';titulo.innerText='Informações da Ordem de Serviço O.S.: 241-11223-001'">241-11223-001 02/04/24</a></div>
  <div id="rotina"><a id="campo_2" onclick="this.className='osMarcada';os.hidden=false;teste.innerText='Hemograma'">241-11223-002 03/04/24</a></div>
- <div id="os" hidden>
+ <div id="os" hidden><p id="titulo"></p>
  <table><thead><tr><th>Procedimento</th><th>Status</th></tr></thead>
  <tbody><tr><td id="teste"></td><td>Em processamento</td></tr></tbody></table>
  <input id="control_71" type="button" value="Fechar" onclick="os.hidden=true">
  </div></div>`
  await page.route('**/*',r=>r.fulfill({contentType:'text/html; charset=utf-8',body}))
- let cultura
- const ctx={falhas:new Set(),limite:Date.now()+18000,naFicha:async tela=>{
-  const r=await consultarCulturasGuamaP6(tela,p,Date.now()+9000)
-  cultura=r.culturas;return r.limpo
- }}
+ let ficha
+ const rotina=new BuscaCulturas('2694778')
+ const ctx={falhas:new Set(),culturasRotina:rotina,limite:Date.now()+18000,naFicha:async tela=>{ficha=tela;return true}}
  const r=await load('lib/diagnogest-server').lerDiagnogest(page,{},p,'2694778',()=>{},ctx)
- assert.equal(cultura?.itens.length,1)
- assert.equal(cultura.itens[0].tipo,'Urocultura')
- assert.equal(cultura.itens[0].estado,'Pendente')
- assert.equal(cultura.parcial,false)
  assert.equal(r.estado,'pendente')
  assert.equal(r.pendentes,1)
  assert.equal(ctx.falhas.size,0)
  assert.equal(await page.locator('#teste').innerText(),'Hemograma')
+ const {culturas:cultura}=await consultarCulturasGuamaP6(ficha,p,Date.now()+10000,undefined,rotina)
+ assert.equal(cultura?.itens.length,1)
+ assert.equal(cultura.itens[0].tipo,'Urocultura')
+ assert.equal(cultura.itens[0].estado,'Pendente')
+ assert.equal(cultura.parcial,false)
  // Há fichas em que o DGS mantém cartões de rotina mesmo com o filtro.
  await page.route('**/*',r=>r.fulfill({contentType:'text/html; charset=utf-8',body:body.replace('Urocultura','Hemograma')}))
  await page.goto('https://dgs.shiftcloud.com.br/sintetico')
  await page.locator('#input_97').press('Enter')
- const semCulturas=await consultarCulturasGuamaP6(page.mainFrame(),p,Date.now()+7500)
+ const semCulturas=await consultarCulturasGuamaP6(page.mainFrame(),p,Date.now()+10000)
  assert.equal(semCulturas.limpo,true)
  assert.equal(semCulturas.culturas.parcial,false)
  assert.deepEqual(semCulturas.culturas.itens,[])

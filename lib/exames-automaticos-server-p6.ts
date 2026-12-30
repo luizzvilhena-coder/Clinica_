@@ -215,6 +215,7 @@ export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGl
    let final:ConsultaAutomaticaP6
    if(tipo==='laboratorio'){
     const ctx:RevisaoPortal={falhas:new Set(),conferidos:consulta.retomar?(consulta.laboratorio||[]).map(b=>({...b,horaColeta:b.horaColeta,rotulos:b.rotulos,pendencias:b.pendencias,gasometrias:b.gasometrias?.map((g,i)=>({...g,id:g.id||b.id+':g:'+i}))})):[],anteriores:new Set(consulta.retomar?consulta.concluidos||[]:[]),concluidos:new Set(consulta.retomar?consulta.concluidos||[]:[]),limite:fim,entrada:estado?.entrada}
+    let lerCulturas:(()=>Promise<void>)|undefined
     if(unidadeConta==='2694778'){
      const anterior=consulta.culturasDgs
      // Reusar a sessão e a reserva. Retomadas imediatas do laboratório não
@@ -222,13 +223,19 @@ export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGl
      const intervalo=anterior?.parcial||anterior?.itens.length?INTERVALO_EXAMES_P6:2*INTERVALO_EXAMES_P6
      const manual=consulta.prioridade&&(!consulta.retomar||!anterior||Date.now()-anterior.consultadoEm>=60000)
      if(!anterior||Date.now()-anterior.consultadoEm>=intervalo||manual){
+      const {BuscaCulturas}=await import('./culturas-diagnogest')
+      const rotina=ctx.culturasRotina=new BuscaCulturas(unidadeConta)
       ctx.naFicha=async tela=>{
-       const limite=Math.min(fim-45000,Date.now()+30000)
-       if(limite<Date.now()+10000)return true
-       const {consultarCulturasGuamaP6}=await import('./diagnogest-server')
-       const r=await consultarCulturasGuamaP6(tela,inicio,limite,anterior)
-       progresso.culturasDgs=r.culturas
-       return r.limpo
+       // Primeiro o laboratório habitual, sem filtro. Só então usar o tempo
+       // restante para conferir as outras ordens desta mesma ficha.
+       lerCulturas=async()=>{
+        const limite=Math.min(fim-12000,Date.now()+26000)
+        if(limite<Date.now()+8500&&!rotina.amostras.size)return
+        const {consultarCulturasGuamaP6}=await import('./diagnogest-server')
+        const r=await consultarCulturasGuamaP6(tela,inicio,limite,anterior,rotina)
+        progresso.culturasDgs=r.culturas
+       }
+       return true
       }
      }
     }else delete progresso.culturasDgs
@@ -247,6 +254,10 @@ export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGl
     const parcial=!!ctx.falhas.size||('historicoParcial' in r&&!!r.historicoParcial)||('incompletos' in r&&!!r.incompletos)
     const errado=['nome','nascimento','cabecalho','nomeCadastro','nascimentoCadastro','duplicado','unidade'].includes(r.estado)
     if(errado||r.estado==='cadastro-ausente')delete progresso.culturasDgs
+    else if(lerCulturas)await lerCulturas().catch(()=>{
+     // Uma falha na etapa opcional nunca reabre nem descarta o laboratório.
+     progresso.culturasDgs={consultadoEm:Date.now(),parcial:true,itens:consulta.culturasDgs?.itens||[]}
+    })
     if(medmais){
      const pendentes='pendentes' in r&&!!r.pendentes
      const revisar='revisar' in r&&r.revisar||blocos.some(b=>b.pendencias?.some(x=>!x.endsWith(' (contagem absoluta)')))
