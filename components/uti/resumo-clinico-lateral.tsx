@@ -2,7 +2,6 @@
 import {coletasUltimoDiaP6} from '@/lib/laboratorio-gasometria-p6'
 import {laboratoriosSelecionadosResumoP6} from '@/lib/selecao-resumo-laboratorio-p6'
 import {laboratorioResumoPorDataP6} from '@/lib/laboratorio-resumo-por-data-p6'
-import {HorariosResumoLabP6} from './horarios-resumo-lab-p6'
 import {nomeAntibioticoCardP6} from '@/lib/antibioticos-alias-p6'
 import { ResumoGasometria, ResumoSuportes } from './cartoes-resumo-clinico'
 import { rotuloLeitoP6 } from '@/lib/setores-p6'
@@ -127,7 +126,7 @@ function CartaoLaboratorio({s,mobile=false}:{s:LeitoState;mobile?:boolean}){
  }
  const valor=(item:typeof registros[number],key:typeof ordem[number])=>key==='clcr'?clcr(item.values.creat):item.values[key]||''
  const campos=ordem.filter(key=>registros.some(item=>!!valor(item,key)))
- const temExtras=registros.some(item=>item.values.outrosExames?.length||item.porHorario.length)
+ const temExtras=registros.some(item=>item.values.outrosExames?.length)
  const rotulo=(key:string)=>key==='clcr'?'ClCr':LAB_FIELDS.find(([campo])=>campo===key)?.[1]||key.toUpperCase()
  const compacto=(key:string,entrada:unknown)=>{
   const valor=textoSeguro(entrada)
@@ -143,17 +142,16 @@ function CartaoLaboratorio({s,mobile=false}:{s:LeitoState;mobile?:boolean}){
   {(campos.length||temExtras)?<div className="min-w-0 overflow-auto pb-0.5" role="region" aria-label="Coletas da última data" tabIndex={0}>
    <div className="min-w-max space-y-1.5 text-[12.96px] leading-[1] tabular-nums sm:text-[14.4px]">
     {registros.map((item,indice)=><div key={item.date} className="flex items-start gap-1.5 rounded border border-border/70 bg-card/30 p-1">
-      <div className="w-[5.5rem] shrink-0 whitespace-nowrap rounded bg-primary/10 px-1.5 py-1 font-bold text-primary">Exame<br/><span className="text-[12px]">{dataBr(item.date)||'Atual'}</span></div>
+      <div className="w-[5.5rem] shrink-0 whitespace-nowrap rounded bg-primary/10 px-1.5 py-1 font-bold text-primary">Exame<br/><span className="text-[12px]">{dataBr(item.date)||'Atual'}{item.horaColeta&&<><br/>{item.horaColeta}</>}</span></div>
       <div className="flex min-w-0 flex-1 flex-wrap gap-x-2 gap-y-1">
        {campos.map(key=>{
         const atual=valor(item,key)
-        if(!atual&&item.porHorario.length)return null
+        const doDia=key==='clcr'?clcr(item.anteriores.creat):item.anteriores[key]
         const proximo=registros.slice(indice+1).find(registro=>!!valor(registro,key))
-        const anterior=proximo?valor(proximo,key):''
+        const anterior=doDia||(proximo?valor(proximo,key):'')
         const tendencia=atual&&anterior?labTrend(atual,anterior):null
         return <div key={key} className="flex shrink-0 flex-col whitespace-nowrap leading-tight"><span className="font-bold text-foreground/75">{rotulo(key)}</span><span className={indice===0?'font-extrabold':'font-semibold text-muted-foreground'}>{compacto(key,atual)}{tendencia&&<span className="ml-0.5" aria-label={tendencia==='up'?'Aumentou':tendencia==='down'?'Diminuiu':'Sem alteração'}>{tendencia==='up'?'↑':tendencia==='down'?'↓':'→'}</span>}</span></div>
        })}{(item.values.outrosExames||[]).map((extra,i)=><div key={'extra-'+i} className="flex shrink-0 flex-col whitespace-nowrap leading-tight"><span className="font-bold text-foreground/75">{extra.nome}</span><span className={indice===0?'font-extrabold':'font-semibold text-muted-foreground'}>{extra.valor}</span></div>)}
-       <HorariosResumoLabP6 linhas={item.porHorario}/>
       </div>
      </div>)}
    </div>

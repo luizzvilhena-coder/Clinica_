@@ -46,7 +46,8 @@ test('horários diferentes e valores divergentes continuam separados no históri
  assert.equal(agrupar([rotina,p('outra','10:00',rotina.values)],'historico').length,2)
  assert.equal(agrupar([rotina,p('divergente','08:32',{hb:'7,1'})],'historico').length,2)
  const dia=porData([rotina,p('controle','10:00',{hb:'7,1'})])[0]
- assert.deepEqual(dia.porHorario,[{hora:'10:00',exames:['HB 7,1']},{hora:'08:32',exames:['HB 8,5']}])
+ assert.equal(dia.values.hb,'7,1')
+ assert.equal(dia.anteriores.hb,'8,5')
 })
 test('extras repetidos do mesmo painel aparecem uma única vez',()=>{
  const e={nome:'TROPONINA',valor:'0,02'},g=agrupar([p('a','08:32',{outrosExames:[e]}),p('b','08:32',{outrosExames:[{nome:'troponina',valor:'0.020'}]})],'historico')
