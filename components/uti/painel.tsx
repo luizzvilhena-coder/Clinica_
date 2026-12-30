@@ -1,6 +1,7 @@
 'use client'
 import {laboratorioResumoPorDataP6} from '@/lib/laboratorio-resumo-por-data-p6'
-import {laboratoriosSelecionadosResumoP6,valoresPadraoResumoLabP6} from '@/lib/selecao-resumo-laboratorio-p6'
+import {HorariosResumoLabP6} from './horarios-resumo-lab-p6'
+import {laboratoriosSelecionadosResumoP6} from '@/lib/selecao-resumo-laboratorio-p6'
 import {topicosDoSetorP6,previaNeuroEnfermariaP6,previaOxigenioEnfermariaP6} from '@/lib/avaliacao-enfermaria-p6'
 import {acompanharGravacoesP6} from '@/lib/avisos-leitos-cliente-p6'
 import {FuncoesEliminacoesP6} from './funcoes-eliminacoes-p6'
@@ -51,7 +52,7 @@ import {lerLocalPlantao} from '@/lib/local-plantao'
 import {plantaoAtual,CHAVE_CONFIRMACAO_PLANTAO} from '@/lib/plantao-atual'
 import {ConfirmacaoPlantaoP6} from './confirmacao-plantao-p6'
 import { linhasHistoricoLabP6,coletasUltimoDiaP6 } from '@/lib/laboratorio-gasometria-p6'
-import { currentLab, LAB_FIELDS, labTrend, parseLabText, type LabSnapshot } from '@/lib/lab-history'
+import { currentLab, LAB_FIELDS, labTrend, type LabValues } from '@/lib/lab-history'
 import {dataUltimaAlteracaoResumoP6} from '@/lib/carimbos-resumo-p6'
 import { Activity, X, Search } from 'lucide-react'
 import { consultarLeitosP6, observarLeituraLeitosP6, invalidarLeitosEmLoteP6 } from '@/lib/leitura-leitos-em-lote-p6'
@@ -205,9 +206,7 @@ function dataAtbP6(v?:string){
 }
 /** Datas clínicas dos registros, não o carimbo de edição do prontuário. */
 // Filtro exclusivo da exibição no Resumo dos Leitos.
-function examesResumoLeitos(coleta:LabSnapshot,manual=false){
- const lidos=Object.keys(coleta.values||{}).length?coleta.values:parseLabText(coleta.text||'')
- const values=manual?lidos:valoresPadraoResumoLabP6(lidos)
+function examesResumoLeitos(values:LabValues){
  return {values,campos:LAB_FIELDS.filter(([key])=>values[key]),extras:values.outrosExames||[]}
 }
 
@@ -253,11 +252,12 @@ function badgesTopicoP6(s:LeitoState|undefined,id:string,setor?:string):BadgeCli
   const escolhidos=laboratoriosSelecionadosResumoP6(s.labHistory||[],s.laboratorioSelecaoResumoP6)
   const coletas=escolhidos??coletasUltimoDiaP6(s.labHistory||[])
   const linhas=coletas.length||escolhidos!==null?coletas:[{date:'',horaColeta:'',values:currentLab(s),text:''}]
-  return laboratorioResumoPorDataP6(linhas).flatMap(c=>{
-   const {values,campos,extras}=examesResumoLeitos(c,escolhidos!==null)
+  return laboratorioResumoPorDataP6(linhas,escolhidos!==null).flatMap(c=>{
+   const {values,campos,extras}=examesResumoLeitos(c.values)
    const resultados=[...campos.map(([key,label])=>key==='sorologias'?values[key]:label+' '+values[key]),...extras.map(e=>e.nome+' '+e.valor)].join(' / ')
    const data=c.date?dataAtbP6(c.date):dataUltimaAlteracaoResumoP6(s.datasUltimaAlteracaoTopicosP6?.laboratorio)
-   return resultados?[{label:[data,c.horaColeta,resultados].filter(Boolean).join(' | '),kind:'laboratorio' as const}]:[]
+   const linhas=[resultados,...c.porHorario.map(({hora,exames})=>hora+' — '+exames.join(' / '))]
+   return linhas.filter(Boolean).map(linha=>({label:[data,linha].filter(Boolean).join(' | '),kind:'laboratorio' as const}))
   })
  }
  if(id==='17')return (s.examesImagem||[]).filter(x=>x?.tipo?.trim()||x?.laudo?.trim()).slice(-4).map(x=>({label:[x.tipo||'Imagem',x.data?dataAtbP6(x.data):''].filter(Boolean).join(' — '),kind:'imagem' as const}))
@@ -1624,15 +1624,15 @@ export function Painel({ setor }: { setor: string }) {
   const {coletasExibidasResumo,labManual}=useMemo(()=>{
     const escolhidas=laboratoriosSelecionadosResumoP6(resumo?.labHistory||[],resumo?.laboratorioSelecaoResumoP6)
     const coletas=escolhidas??coletasResumo.filter(c=>c.date===coletasResumo[0]?.date)
-    return {coletasExibidasResumo:laboratorioResumoPorDataP6(coletas),labManual:escolhidas!==null}
+    return {coletasExibidasResumo:laboratorioResumoPorDataP6(coletas,escolhidas!==null),labManual:escolhidas!==null}
   },[resumo,coletasResumo])
   const conteudoResumoEstavel=useMemo(()=>navegador?(leitoSelecionado && resumo ? <div className="p6-resumo-sections space-y-1.5" data-p6-zoom-resumo={escalaResumo} style={{zoom:escalaResumo/100,'--p6-zoom-conteudo':escalaResumo/100,'--p6-resumo-escala':1,'--p6-resumo-fonte':'18px','--p6-resumo-conteudo-fonte':'14px','--p6-resumo-titulo':'21px','--p6-resumo-espaco':'9px','--p6-resumo-padding':'8px','--p6-resumo-titulo-card':'16px','--p6-resumo-identidade-titulo':'15px','--p6-resumo-secao-titulo':'13px','--p6-resumo-rx-fonte':'16px','--p6-shortcut-font':'14px','--p6-shortcut-title':'16px'} as CSSProperties}>
               <ResumoLeitosEquilibradoP6 chaveLayout={setor+':'+leitoSelecionado} fixosEsquerda={[
 <CartaoRecolhivelResumoP6 titulo="Sinais vitais" setor={setor} somenteLeitura={somenteLeitura} onEditar={()=>{if(leitoSelecionado)window.dispatchEvent(new CustomEvent('uti:editar-card-resumo',{detail:{numero:leitoSelecionado,setor,topico:'7',escala:escalaResumo,identidade:identidadeCondutas(leitoSelecionado,setor,resumo)}}))}} classeCorpo="p6-resumo-sinais-card"><div className="p6-resumo-sinais-cabecalho"><div className="mt-1 pr-10"><button type="button" disabled={somenteLeitura} aria-pressed={controlesSemAlteracoesAtivo(resumo,hoje)} onClick={()=>{if(!leitoSelecionado)return;const identidade=identidadeCondutas(leitoSelecionado,setor,resumo);setResumo(alternarControlesSemAlteracoes(resumo,hoje));window.dispatchEvent(new CustomEvent('uti:controles-sem-alteracoes',{detail:{numero:leitoSelecionado,setor,identidade}}))}} className={'min-h-9 rounded-md border px-2 py-1 text-[10px] font-bold lg:text-xs '+(controlesSemAlteracoesAtivo(resumo,hoje)?'border-emerald-700 bg-emerald-600 text-white':'border-border bg-card text-primary')}>Sem alterações?</button></div></div><SinaisVitaisResumo s={resumo} pediatria={setor==='Pediatria'} setor={setor}/>{!resumoUtiP6(setor)&&<div className="p6-resumo-eliminacoes mt-2" aria-label="Funções de eliminações"><b className="text-[11px] lg:text-sm uppercase text-primary">Funções de eliminações</b><FuncoesEliminacoesP6 s={resumo} resumo somenteLeitura={somenteLeitura} onChange={alteracao=>{if(!leitoSelecionado||somenteLeitura)return;const identidade=identidadeCondutas(leitoSelecionado,setor,resumo);setResumo(atual=>atual&&leitoSelecionadoRef.current===leitoSelecionado&&identidadeCondutas(leitoSelecionado,setor,atual)===identidade?alterarEliminacoesP6(atual,alteracao):atual);window.dispatchEvent(new CustomEvent('uti:funcoes-eliminacoes',{detail:{numero:leitoSelecionado,setor,identidade,alteracao}}))}}/></div>}<div className="p6-resumo-sinais-foto"><FotoSinaisVitaisResumo key={`${setor}-${leitoSelecionado}`} s={resumo} numero={leitoSelecionado} setor={setor}/></div></CartaoRecolhivelResumoP6>,
 <CartaoRecolhivelResumoP6 titulo="Laboratório" setor={setor} somenteLeitura={somenteLeitura} onEditar={()=>{if(leitoSelecionado)window.dispatchEvent(new CustomEvent('uti:editar-card-resumo',{detail:{numero:leitoSelecionado,setor,topico:'8',escala:escalaResumo,identidade:identidadeCondutas(leitoSelecionado,setor,resumo)}}))}} data={dataTituloResumoLeitosP6(coletasExibidasResumo[0]?.date)} complemento={<span className="p6-laboratorio-comparativo text-muted-foreground" title="Setas comparam cada resultado ao exame anterior disponível">↑ ↓ Comparativo com o anterior</span>}>{
  coletasExibidasResumo.map((latest,indice)=>{
-  const {values,campos,extras}=examesResumoLeitos(latest,labManual)
-  if(!campos.length&&!extras.length&&!(labManual&&values.observacaoHemograma))return null
+  const {values,campos,extras}=examesResumoLeitos(latest.values)
+  if(!campos.length&&!extras.length&&!latest.porHorario.length&&!(labManual&&values.observacaoHemograma))return null
   return <div className="p6-resumo-labs flex flex-wrap text-[11px] lg:text-sm" key={indice}>
    {labManual&&<b className="mr-1">{dataTituloResumoLeitosP6(latest.date)}:</b>}
    {campos.map(([key,label])=>{
@@ -1642,6 +1642,7 @@ export function Painel({ setor }: { setor: string }) {
    })}
    {extras.map((e,i)=><span key={i}>{e.nome} {e.valor}</span>)}
    {labManual&&values.observacaoHemograma&&<span>{values.observacaoHemograma}</span>}
+   <HorariosResumoLabP6 linhas={latest.porHorario}/>
   </div>
  })
 }{labManual&&!coletasExibidasResumo.length&&<p className="text-xs text-muted-foreground">Nenhum exame selecionado para o resumo.</p>}<ClearanceResumoP6 key={identidadeCondutas(leitoSelecionado,setor,resumo)} s={resumo} numero={leitoSelecionado} setor={setor} somenteLeitura={somenteLeitura} onLaboratorio={()=>window.dispatchEvent(new CustomEvent('uti:editar-card-resumo',{detail:{numero:leitoSelecionado,setor,topico:'8',escala:escalaResumo,identidade:identidadeCondutas(leitoSelecionado,setor,resumo)}}))}/><ResumoGasometria s={resumo} className="mt-2 rounded border p-1"/></CartaoRecolhivelResumoP6>,
