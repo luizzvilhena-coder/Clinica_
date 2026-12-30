@@ -114,4 +114,12 @@ test('a ficha com links de OS consulta culturas e retorna à lista do laboratór
  assert.equal(r.pendentes,1)
  assert.equal(ctx.falhas.size,0)
  assert.equal(await page.locator('#teste').innerText(),'Hemograma')
+ // Há fichas em que o DGS mantém cartões de rotina mesmo com o filtro.
+ await page.route('**/*',r=>r.fulfill({contentType:'text/html; charset=utf-8',body:body.replace('Urocultura','Hemograma')}))
+ await page.goto('https://dgs.shiftcloud.com.br/sintetico')
+ await page.locator('#input_97').press('Enter')
+ const semCulturas=await consultarCulturasGuamaP6(page.mainFrame(),p,Date.now()+7500)
+ assert.equal(semCulturas.limpo,true)
+ assert.equal(semCulturas.culturas.parcial,false)
+ assert.deepEqual(semCulturas.culturas.itens,[])
 })
