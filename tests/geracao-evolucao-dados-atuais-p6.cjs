@@ -75,7 +75,7 @@ function cenario(origem,numero=1){
  await ctx.gerar(true)
  assert.equal(ctx.previa.identidade,ctx.identidade)
  assert.equal(ctx.previa.texto,evolutionText(ctx.stateRef.current,data,'UTI','achados'))
- assert.match(ctx.previa.texto,/AO LABORATÓRIO, ANEMIA \(Hb 12 g\/dL\)/)
+ assert.match(ctx.previa.texto,/AO LABORATÓRIO, ANEMIA \(HB 12 g\/dL\)/)
  assert.doesNotMatch(ctx.previa.texto,/Hb 10|HB 10|HEMOGRAMA:/)
  assert.doesNotMatch(ctx.previa.texto,/#|TEXTO MANUAL FICTÍCIO/)
  assert.equal(ctx.textoAtual.current,manual);assert.equal(ctx.enviou,undefined)

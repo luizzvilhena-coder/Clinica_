@@ -129,7 +129,7 @@ export function narrativaAutomaticaP6(s:LeitoState,data:string,setor:string){
   return evolutionText(s,data,setor,'achados')
 }
 
-export function evolutionText(s: LeitoState, dataPlantao: string, setor='UTI', formatoLaboratorio:'padrao'|'achados'='padrao') {
+export function evolutionText(s: LeitoState, dataPlantao: string, setor='UTI', formatoLaboratorio:'padrao'|'achados'='achados') {
   const sections: string[] = []
 
   const estado=estadoGeralTexto(s)
