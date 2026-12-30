@@ -1,17 +1,18 @@
 import {createHash} from 'node:crypto'
-import {MEDICAMENTOS,prescricaoAuto,createLeito,type LeitoState} from './uti'
-import {somenteNomeAntibioticoP6,antibioticoNoInicioP6} from './antibioticos-alias-p6'
+import {createLeito,type LeitoState} from './uti'
+import {somenteNomeAntibioticoP6} from './antibioticos-alias-p6'
 import {lerBlocoLabGasoP6,textoResumoLabGasoP6} from './laboratorio-gasometria-p6'
 import {numeroClinicoP6} from './numero-clinico-p6'
-import {espelharTopicosPlanilha,classificarItensPrescricaoPlanilha,itensHistoricoPrescricaoPlanilha} from './planilha-clinica-prescricao'
+import {espelharTopicosPlanilha,classificarItensPrescricaoPlanilha} from './planilha-clinica-prescricao'
+import {avisoDataPrescricao,avisoPrescricaoPlanilha,sincronizarPrescricaoPlanilha,type ControlePrescricaoPlanilha} from './sincronizar-prescricao-planilha'
 import {mesmaImagemPlanilhaP6,imagemExcluidaPlanilhaP6} from './imagens-planilha-p6'
 
 export const PLANILHA_CLINICA_ID=process.env.ECLINIC_PLANILHA_ID||''
 export const PLANILHA_CLINICA_GID=process.env.ECLINIC_PLANILHA_ABA_ID||''
 export const PLANILHA_CLINICA_URL=`https://docs.google.com/spreadsheets/d/${PLANILHA_CLINICA_ID}/edit#gid=${PLANILHA_CLINICA_GID}`
 export type RegistroPlanilha={id:string;celula:string;grupo:string;rotulo:string;valor:string}
-export const VERSAO_MAPEAMENTO_PLANILHA=5
-export type PlanilhaPaciente={versaoMapeamento?:number;idadeCalculada?:string;fonte:string;hash:string;sincronizadoEm:string;linha:number;leitoOrigem:string;registros:RegistroPlanilha[];atuais:string[];divergencias:string[]}
+export const VERSAO_MAPEAMENTO_PLANILHA=6
+export type PlanilhaPaciente={versaoMapeamento?:number;prescricao?:ControlePrescricaoPlanilha;idadeCalculada?:string;fonte:string;hash:string;sincronizadoEm:string;linha:number;leitoOrigem:string;registros:RegistroPlanilha[];atuais:string[];divergencias:string[]}
 export type PacienteFonte={linha:number;leito:string;nome:string;nascimento:string;prontuario:string;admissao:string;celulas:string[];registros:RegistroPlanilha[];hash:string}
 export type LeitoPlanilha={setor:string;numero:number;dados:LeitoState;versao:number;saved_at?:number}
 type Dados=LeitoState&Record<string,any>&{planilhaClinicaP6?:PlanilhaPaciente}
@@ -113,8 +114,22 @@ export function complementarPacientePlanilha(base:LeitoState,p:PacienteFonte,ago
   dados:{...dados,idade,planilhaClinicaP6:{...fonte,idadeCalculada:idade,sincronizadoEm:agora}}}
 }
 function importarCamposPlanilha(base:LeitoState,p:PacienteFonte,agora:string,novaFicha:boolean){
- if(base.planilhaClinicaP6?.hash===p.hash&&base.planilhaClinicaP6.versaoMapeamento===VERSAO_MAPEAMENTO_PLANILHA)return {dados:base,adicionados:[] as string[],divergencias:base.planilhaClinicaP6.divergencias,alterado:false}
- // For an unchanged source, migrate only the classification. Previously
+ const anteriorIgual=base.planilhaClinicaP6?.hash===p.hash?base.planilhaClinicaP6:undefined
+ if(anteriorIgual?.versaoMapeamento===VERSAO_MAPEAMENTO_PLANILHA){
+  // Uma prescrição preparada na véspera pode tornar-se válida sem mudar a linha.
+  const reavaliar=p.celulas[14]&&anteriorIgual.divergencias.includes(avisoDataPrescricao)&&dataPlanilha(p.celulas[14],true)
+  if(!reavaliar)return {dados:base,adicionados:[] as string[],divergencias:anteriorIgual.divergencias,alterado:false}
+ }
+ // A versão 5 podia deixar a dose antiga ativa mesmo com a cópia de hoje no
+ // histórico. Corrigir apenas a prescrição quando a linha não mudou.
+ if(anteriorIgual&&(anteriorIgual.versaoMapeamento||0)>=5){
+  const anterior=anteriorIgual
+  const rx=sincronizarPrescricaoPlanilha(base,p.celulas,dataPlanilha(p.celulas[14],true))
+  const divergencias=[...new Set([...anterior.divergencias.filter(d=>!avisoPrescricaoPlanilha(d)),...rx.divergencias])].sort()
+  const dados={...rx.dados,planilhaClinicaP6:{...anterior,...(rx.controle?{prescricao:rx.controle}:{}),versaoMapeamento:VERSAO_MAPEAMENTO_PLANILHA,sincronizadoEm:agora,divergencias}}
+  return {dados,adicionados:rx.adicionados,divergencias,alterado:true}
+ }
+ // For older sources, migrate only the classification. Previously
  // imported clinical fields or orders may have been deliberately cleared.
  if(base.planilhaClinicaP6?.hash===p.hash){
   const grupos=classificarItensPrescricaoPlanilha(base,p.celulas)
@@ -124,7 +139,8 @@ function importarCamposPlanilha(base:LeitoState,p:PacienteFonte,agora:string,nov
   const dados={...espelho.dados,planilhaClinicaP6:{...anterior,versaoMapeamento:VERSAO_MAPEAMENTO_PLANILHA,sincronizadoEm:agora,divergencias}}
   return {dados,adicionados:[...grupos.adicionados,...espelho.adicionados],divergencias,alterado:true}
  }
- const next=structuredClone(base) as Dados,c=p.celulas,adicionados:string[]=[],divergencias=new Set<string>()
+ let next=structuredClone(base) as Dados
+ const c=p.celulas,adicionados:string[]=[],divergencias=new Set<string>()
  const scalar=(key:string,value:string,rotulo=key)=>{
   if(!value)return
   if(vazio(next[key])){next[key]=value;adicionados.push(rotulo)}
@@ -261,28 +277,13 @@ function importarCamposPlanilha(base:LeitoState,p:PacienteFonte,agora:string,nov
   lista('atbs',[{nome,data,conc:'',vazao:''}],x=>normalPlanilha(x.nome),'Antimicrobianos atuais')
   next.atbSim=true
  }
- // Preservar doses/aprazamentos existentes. Ordens de igual medicamento com
- // conteúdo diferente são divergências, nunca uma segunda dose automática.
- const dataPrescricao=dataPlanilha(c[14],true),ordens=c.slice(16,66).filter(Boolean)
- if(dataPrescricao&&ordens.length){
-  const nomes=[...MEDICAMENTOS].sort((a,b)=>b.length-a.length)
-  const chaveOrdem=(valor:string)=>{const t=valor.replace(/^\s*CUIDADOS?\s*:\s*/i,'');return /^\s*dieta\b/i.test(t)?'DIETA':antibioticoNoInicioP6(t)?.nome||nomes.find(n=>normalPlanilha(t).startsWith(normalPlanilha(n)))||normalPlanilha(t).split(/\d|[+\n]/)[0].trim()}
-  const antigas=[...(next.prescManual||[]),...(novaFicha?[]:prescricaoAuto(next))].filter(Boolean),novas:string[]=[]
-  for(let i=16;i<66;i++){
-   const ordem=c[i];if(!ordem)continue
-   const comparar=(t:string)=>textual(i>=63?t.replace(/^\s*CUIDADOS?\s*:\s*/i,''):t)
-   if(antigas.some((x:string)=>comparar(x)===comparar(ordem)))continue
-   if(!novaFicha&&(i>=21&&i<=25&&base.atbSim===false||i>=31&&i<=34&&base.sedoSim===false||i>=40&&i<=41&&base.dvaSim===false)){divergencias.add('Prescrição · '+chaveOrdem(ordem));continue}
-   const semelhantes=antigas.filter((x:string)=>chaveOrdem(x)&&igual(chaveOrdem(x),chaveOrdem(ordem)))
-   if(semelhantes.length){divergencias.add('Prescrição · '+chaveOrdem(ordem));continue}
-   novas.push(ordem);antigas.push(ordem)
-  }
-  if(novas.length){const manuais=[...(next.prescManual||[])];if(manuais.at(-1)==='')manuais.pop();next.prescManual=[...manuais,...novas,''];adicionados.push('Prescrição')}
-  const grupos=classificarItensPrescricaoPlanilha(next,c)
-  Object.assign(next,grupos.dados);adicionados.push(...grupos.adicionados);grupos.divergencias.forEach(d=>divergencias.add(d))
-  const espelho=espelharTopicosPlanilha(next,ordens)
-  Object.assign(next,espelho.dados);adicionados.push(...espelho.adicionados);espelho.divergencias.forEach(d=>divergencias.add(d))
-  registroDated('prescricaoHistorico',{id:registroId('prescricao',[dataPrescricao,ordens]),data:dataPrescricao,profissional:c[15],itens:itensHistoricoPrescricaoPlanilha(c),antibioticos:[]},x=>x.data,'Histórico de prescrições')
+ let prescricao=base.planilhaClinicaP6?.prescricao
+ if(c[14]||c.slice(16,66).some(Boolean)||prescricao){
+  const rx=sincronizarPrescricaoPlanilha(next,c,dataPlanilha(c[14],true))
+  next=rx.dados as Dados
+  prescricao=rx.controle
+  adicionados.push(...rx.adicionados)
+  rx.divergencias.forEach(d=>divergencias.add(d))
  }
  if(c[68]&&c.slice(70,80).some(Boolean)){
   const data=dataPlanilha(c[68],true),itens=c.slice(70,80).filter(Boolean)
@@ -295,7 +296,7 @@ function importarCamposPlanilha(base:LeitoState,p:PacienteFonte,agora:string,nov
  for(const r of p.registros)if(!registros.has(r.id))registros.set(r.id,r)
  const atuais=p.registros.map(r=>r.id),divs=[...divergencias].sort()
  if(anterior?.versaoMapeamento!==VERSAO_MAPEAMENTO_PLANILHA||anterior?.hash!==p.hash||JSON.stringify(anterior?.divergencias)!==JSON.stringify(divs)){
-  next.planilhaClinicaP6={versaoMapeamento:VERSAO_MAPEAMENTO_PLANILHA,fonte:PLANILHA_CLINICA_URL,hash:p.hash,sincronizadoEm:agora,linha:p.linha,leitoOrigem:p.leito,registros:[...registros.values()],atuais,divergencias:divs}
+  next.planilhaClinicaP6={versaoMapeamento:VERSAO_MAPEAMENTO_PLANILHA,...(prescricao?{prescricao}:{}),fonte:PLANILHA_CLINICA_URL,hash:p.hash,sincronizadoEm:agora,linha:p.linha,leitoOrigem:p.leito,registros:[...registros.values()],atuais,divergencias:divs}
   adicionados.push('Cópia integral da planilha')
  }
  return {dados:next as LeitoState,adicionados:[...new Set(adicionados)],divergencias:divs,alterado:JSON.stringify(next)!==JSON.stringify(base)}
