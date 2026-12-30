@@ -138,6 +138,7 @@ export async function solicitarExamesP6(a:AlvoExamesP6,tipo:TipoPortalP6,forcar=
  }
  const retomar=!!(mesmo&&!leituraLaboratorioAntiga(anterior,tipo)&&['parcial','erro','consultando'].includes(anterior.estado))
  const consulta:ConsultaAutomaticaP6={identidade,unidade:a.unidade,estado:pacienteValido(r)?'fila':'identificacao',solicitadoEm:Date.now(),tentativas:mesmo?anterior.tentativas:0,retomar,...(tipo==='laboratorio'||a.setor==='Sala Vermelha'?{versaoLeitor:versaoLeitor(a.setor)}:{}),...(mesmo?{laboratorio:anterior.laboratorio,imagens:anterior.imagens,concluidos:anterior.concluidos,...(tipo==='laboratorio'?{unidadeConsultada:leituraLaboratorioAntiga(anterior,tipo)?undefined:anterior.unidadeConsultada,unidadesTentadas:retomar?anterior.unidadesTentadas:[]}:{} )}:{})}
+ if(mesmo&&tipo==='laboratorio'&&consulta.unidadeConsultada==='2694778')consulta.culturasDgs=anterior.culturasDgs
  consulta.prioridade=!!(forcar&&!identidadeEsperada||retomar&&anterior?.prioridade)
  if(consulta.estado==='identificacao')consulta.aviso='Confira nome completo e data de nascimento na identificação do paciente.'
  return await gravarConsulta(a,tipo,consulta,anterior)?consulta:estadoExamesP6(a,tipo)
@@ -214,6 +215,23 @@ export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGl
    let final:ConsultaAutomaticaP6
    if(tipo==='laboratorio'){
     const ctx:RevisaoPortal={falhas:new Set(),conferidos:consulta.retomar?(consulta.laboratorio||[]).map(b=>({...b,horaColeta:b.horaColeta,rotulos:b.rotulos,pendencias:b.pendencias,gasometrias:b.gasometrias?.map((g,i)=>({...g,id:g.id||b.id+':g:'+i}))})):[],anteriores:new Set(consulta.retomar?consulta.concluidos||[]:[]),concluidos:new Set(consulta.retomar?consulta.concluidos||[]:[]),limite:fim,entrada:estado?.entrada}
+    if(unidadeConta==='2694778'){
+     const anterior=consulta.culturasDgs
+     // Reusar a sessão e a reserva. Retomadas imediatas do laboratório não
+     // precisam refazer a busca de culturas que acabou de terminar.
+     const intervalo=anterior?.parcial||anterior?.itens.length?INTERVALO_EXAMES_P6:2*INTERVALO_EXAMES_P6
+     const manual=consulta.prioridade&&(!consulta.retomar||!anterior||Date.now()-anterior.consultadoEm>=60000)
+     if(!anterior||Date.now()-anterior.consultadoEm>=intervalo||manual){
+      ctx.naFicha=async tela=>{
+       const limite=Math.min(fim-45000,Date.now()+30000)
+       if(limite<Date.now()+10000)return true
+       const {consultarCulturasGuamaP6}=await import('./diagnogest-server')
+       const r=await consultarCulturasGuamaP6(tela,inicio,limite,anterior)
+       progresso.culturasDgs=r.culturas
+       return r.limpo
+      }
+     }
+    }else delete progresso.culturasDgs
     let ultimaPublicacao=0
     ctx.publicar=async()=>{
      laboratorioParcial=resultadosDisponiveisLaboratorioP6(ctx.conferidos||[])
@@ -228,6 +246,7 @@ export async function processarExameP6(a:AlvoExamesP6,tipo:TipoPortalP6,limiteGl
     const blocos=resultadosDisponiveisLaboratorioP6([...new Map([...(ctx.conferidos||[]),...(r.blocos||[])].map(b=>[b.id,b])).values()])
     const parcial=!!ctx.falhas.size||('historicoParcial' in r&&!!r.historicoParcial)||('incompletos' in r&&!!r.incompletos)
     const errado=['nome','nascimento','cabecalho','nomeCadastro','nascimentoCadastro','duplicado','unidade'].includes(r.estado)
+    if(errado||r.estado==='cadastro-ausente')delete progresso.culturasDgs
     if(medmais){
      const pendentes='pendentes' in r&&!!r.pendentes
      const revisar='revisar' in r&&r.revisar||blocos.some(b=>b.pendencias?.some(x=>!x.endsWith(' (contagem absoluta)')))

@@ -4,10 +4,19 @@ import type {LeitoState} from './uti'
 import {resultadosDisponiveisLaboratorioP6} from './datas-disponiveis-laboratorio-p6'
 
 export type TipoPortalP6='laboratorio'|'imagem'
+export type CulturaDgsP6={
+ id:string;tipo:string;material:string;amostra:string;data:string;hora:string;solicitacao?:string;resultadoData:string
+ estado:'Pendente'|'Resultado disponível'|'Conferir';amostraPendente?:boolean;detalhe?:string;sensibilidade?:string
+ verificadaEm:number
+}
+export type ConsultaCulturasP6={
+ consultadoEm:number;parcial:boolean;itens:CulturaDgsP6[]
+ continuacao?:{inicio:number;concluidos:string[]}
+}
 export type ConsultaAutomaticaP6={
  identidade:string;unidade:UnidadeImagem;estado:'fila'|'consultando'|'atualizado'|'parcial'|'sem-exames'|'identificacao'|'pendente'|'erro';
  solicitadoEm:number;terminadoEm?:number;tentarEm?:number;tentativas:number;retomar?:boolean;etapa?:string;aviso?:string;
- laboratorio?:BlocoLabGasoP6[];imagens?:Estudo[];concluidos?:string[];
+ laboratorio?:BlocoLabGasoP6[];culturasDgs?:ConsultaCulturasP6;imagens?:Estudo[];concluidos?:string[];
  unidadeConsultada?:UnidadeImagem;unidadesTentadas?:UnidadeImagem[];versaoLeitor?:number;prioridade?:boolean
 }
 export type DadosExamesP6=LeitoState&{examesAutomaticosP6?:Partial<Record<TipoPortalP6,ConsultaAutomaticaP6>>}

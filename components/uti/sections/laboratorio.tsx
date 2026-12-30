@@ -1,5 +1,5 @@
 'use client'
-import {ExamesAutomaticosP6} from '../exames-automaticos-p6'
+import {CulturasGuamaP6,ExamesAutomaticosP6} from '../exames-automaticos-p6'
 import {InclusaoRegistroP6} from '../inclusao-registro-p6'
 import {selecaoVigenteResumoLabP6,iniciarSelecaoResumoLabP6,alterarSelecaoResumoLabP6,estadoSelecaoResumoLabP6,chaveExtraResumoLabP6,mesmaSelecaoResumoLabP6,type SelecaoResumoLabP6} from '@/lib/selecao-resumo-laboratorio-p6'
 import {FaixaCartoesP6} from '../faixa-cartoes-p6'
@@ -177,6 +177,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
             <PainelCulturas data-p6-lab-compacto data-p6-frame={parte==='culturas'?'none':undefined} className={'order-2 rounded-lg border border-teal-500/40 bg-teal-500/10 p-3 '+(parte==='separado'?'hidden':'')}>
         {parte!=='culturas'&&<summary className="cursor-pointer text-base font-extrabold">Culturas <span className="ml-2 text-sm font-medium text-muted-foreground">{[...culturasEmUso,...outrasEmUso].join(' · ')||'Não informado'}</span></summary>}
         <div className="mt-1 space-y-3">
+          {parte!=='separado'&&<CulturasGuamaP6 s={s} numero={numero} setor={setor} hospital={hospital}/>}
           <InclusaoRegistroP6 rotulo="Adicionar cultura"  desabilitado={!culturaSelecionada||(culturaSelecionada==='outra'&&!culturaPersonalizada.trim())||salvando} onAdicionar={()=>{
               const tipo=culturaSelecionada==='outra'?culturaPersonalizada.trim():culturaSelecionada;
               const id=crypto.randomUUID();

@@ -2,7 +2,8 @@ import {resultadosDisponiveisLaboratorioP6,consultarDataLaboratorioP6} from './d
 import {pesquisarNomesPacienteP6} from './pesquisa-paciente-portal-p6'
 import {historicoLaboratorioForaPeriodoP6,gradeProcedimentosLaboratorioP6,cabecalhoProcedimentosLaboratorioP6} from './situacao-historico-laboratorio-p6'
 import {paginasCulturasDgs,gruposPdfCulturas} from './culturas-pdf-dgs'
-import {procedimentoCultura,culturasFaltantes,type BuscaCulturas} from './culturas-diagnogest'
+import {procedimentoCultura,culturasFaltantes,BuscaCulturas} from './culturas-diagnogest'
+import type {ConsultaCulturasP6,CulturaDgsP6} from './exames-automaticos-p6'
 import {createHash} from 'node:crypto'
 import type {Page,Frame,Locator} from 'playwright-core'
 import {normalizar,dataValida,type PacientePortal,type UnidadeImagem} from './portal-imagem'
@@ -232,9 +233,10 @@ async function filtrarCulturas(tela:Frame,ctx:RevisaoPortal){
  if(!campo)return 'campoProcedimento'
  if(!tela.url().startsWith(origem+'/'))throw Error('origem')
  ctx.filtroAtivo=tela
- await preencherEntrada(campo,'CULT','nome')
+ const termo=await campo.evaluate(el=>el instanceof HTMLInputElement&&el.maxLength>0&&el.maxLength<7?'CULT':'CULTURA')
+ await preencherEntrada(campo,termo,'nome')
  const atual=await caixaProcedimento(tela)
- if(!atual||normalizar(await atual.inputValue({timeout:1000}))!=='CULT')return 'valorProcedimento'
+ if(!atual||normalizar(await atual.inputValue({timeout:1000}))!==termo)return 'valorProcedimento'
  campo=atual
  await campo.press('Enter',{timeout:2000})
  return ''
@@ -654,7 +656,12 @@ async function lerOrdensShift(tela:Frame,p:PacientePortal,hoje:string,etapa:Etap
   }finally{if(nova)await nova.close().catch(()=>{})}
  }
  if(busca){
-  await voltar().catch(()=>{})
+  if(painel.modal)await fecharModalProcedimentosShift(tela.locator('input[id=control_71]:visible').first()).catch(()=>{})
+  else if(await procedimentos.isVisible())await voltar().catch(()=>{})
+  if(!ordensNoPeriodo&&ordensListadas&&p.admissaoHospital&&painel.itens.every(o=>o.ordem.slice(0,10)<p.admissaoHospital!)&&!ctx.falhas.size){
+   busca.listaVisivel=true
+   return {blocos:[],pendentes,incompletos,estado:'sem-exames',historicoParcial:false}
+  }
   busca.listaVisivel=!!(busca.filtrados.size||busca.amostras.size||ctx.retomados)
  }
  const lidos=busca?busca.amostras.size:blocos.length
@@ -1145,7 +1152,7 @@ export async function lerDiagnogest(page:Page,acesso:AcessoPortal,p:PacientePort
   tela=retorno.tela
   await controles(tela).pronto.waitFor({timeout:5000}).catch(()=>{})
   const campo=await caixaProcedimento(tela)
-  if(campo&&normalizar(await campo.inputValue({timeout:1200}))==='CULT'&&!await limparFiltroCulturas({filtroAtivo:tela,falhas:new Set()})){
+  if(campo&&/^CULT(?:URA)?$/.test(normalizar(await campo.inputValue({timeout:1200})))&&!await limparFiltroCulturas({filtroAtivo:tela,falhas:new Set()})){
    ctx.falhas.add('lista')
    return {blocos:[],estado:'conferir',historicoParcial:true}
   }
@@ -1520,3 +1527,47 @@ export async function limparFiltroCulturas(ctx:RevisaoPortal){
 }
 
 
+// A ficha foi aberta e conferida pelo laboratório. A leitura das culturas
+// tem prazo e marcadores próprios e nunca conclui uma ordem de rotina.
+export async function consultarCulturasGuamaP6(tela:Frame,p:PacientePortal,limite:number,anterior?:ConsultaCulturasP6){
+ const inicio=Date.now(),busca=new BuscaCulturas('2694778')
+ const lote=anterior?.continuacao&&inicio-anterior.continuacao.inicio<60*60*1000?anterior.continuacao:undefined
+ const ctx:RevisaoPortal={culturas:busca,cnes:'2694778',falhas:new Set(),limite,
+  anteriores:new Set(lote?.concluidos),concluidos:new Set(lote?.concluidos)}
+ let parcial=true,limpo=false,divergencia=false
+ try{
+  const r=await lerCulturasDaFicha(tela,p,()=>{},limite,ctx,busca)
+  divergencia=['nome','nascimento','cabecalho','unidade'].some(c=>ctx.falhas.has(c))
+  parcial=!!(r.historicoParcial||ctx.falhas.size||busca.parcial||!busca.filtro||!busca.listaVisivel||
+   !busca.amostras.size&&!ctx.retomados&&r.estado!=='sem-exames')
+ }catch(e){
+  if(e instanceof Error&&['origem','ambiguo','divergente'].includes(e.message))throw e
+  ctx.falhas.add('consulta')
+ }finally{
+  limpo=await limparFiltroCulturas(ctx).catch(()=>false)
+ }
+ const consultadoEm=Date.now()
+ // A leitura bruta, cabeçalho, códigos de pedidos e mensagens do portal
+ // permanecem no navegador/servidor. Só o resumo conferido vai para o painel.
+ const novos:CulturaDgsP6[]=divergencia?[]:busca.resultados().map(a=>({
+  id:a.id,tipo:a.tipo,material:a.material,amostra:a.amostra,data:a.data,hora:a.hora,
+  solicitacao:a.solicitacao,resultadoData:a.resultadoData,estado:a.estado,
+  amostraPendente:a.amostraPendente,verificadaEm:consultadoEm,
+  ...(a.estado==='Resultado disponível'?{detalhe:a.detalhe,sensibilidade:a.sensibilidade}:{})
+ }))
+ const itens=new Map<string,CulturaDgsP6>()
+ for(const a of anterior?.itens||[]){
+  if(parcial||ctx.retomados&&lote&&a.verificadaEm>=lote.inicio)itens.set(a.id,a)
+ }
+ for(const a of novos)itens.set(a.id,a)
+ const culturas:ConsultaCulturasP6={consultadoEm,parcial,itens:[...itens.values()].sort((a,b)=>
+  ((b.data||b.solicitacao||'')+b.hora).localeCompare((a.data||a.solicitacao||'')+a.hora))}
+ if(parcial&&!divergencia&&ctx.concluidos?.size&&(ctx.continuarCulturas||ctx.falhas.has('tempo'))){
+  culturas.continuacao={inicio:lote?.inicio||inicio,concluidos:[...ctx.concluidos]}
+ }
+ const falha=['abrirFiltros','campoProcedimento','valorProcedimento','envioProcedimento','retornoProcedimento','lista','abertura','leitura','tempo','troca','consulta'].find(c=>ctx.falhas.has(c))
+ console.info(JSON.stringify({evento:'p6-culturas',filtro:busca.filtro,lista:busca.listaVisivel,limpo,parcial,
+  falha:divergencia?'identificacao':falha||'',liberadas:novos.filter(a=>a.estado==='Resultado disponível').length,
+  pendentes:novos.filter(a=>a.estado==='Pendente').length,conferir:novos.filter(a=>a.estado==='Conferir').length,duracaoMs:consultadoEm-inicio}))
+ return {culturas,limpo:limpo&&!divergencia&&!tela.isDetached()}
+}

@@ -53,7 +53,11 @@ function simular(consulta=fila){
   sim.aberturas++
   return {page:{context:()=>({storageState:async()=>({})}),frames:()=>[],url:()=>''},fechar:async()=>{}}
  },falhaPortal:()=>({codigo:'erro_sintetico'})}
- const lab={lerDiagnogest:async(page,acesso,p,unidade,etapa,ctx)=>{
+ const lab={consultarCulturasGuamaP6:async()=>{
+  sim.culturas=(sim.culturas||0)+1
+  return {limpo:true,culturas:{consultadoEm:Date.now(),parcial:false,itens:[]}}
+ },lerDiagnogest:async(page,acesso,p,unidade,etapa,ctx)=>{
+  if(ctx.naFicha)await ctx.naFicha({})
   sim.retomados=Array.from(ctx.anteriores);sim.unidade=unidade
   if(sim.durante)await sim.durante()
   return {estado:'liberado',blocos:[bloco]}
@@ -162,4 +166,31 @@ test('Sala Vermelha troca a fila antiga pelo MED+ e respeita uma escolha nova',a
  const planos=f.planejarFila({...s.triagem,fila:[{setor:s.setor,numero:1,tipo:'laboratorio'},
   {...velha,numero:2,versaoLeitor:c.versaoLeitor},{...velha,numero:3,...c}]},Date.now())
  assert.deepEqual(planos.jobs.laboratorio.map(j=>[j.alvo.numero,j.alvo.unidade]).sort(),[[1,'4635612'],[2,'2694778']])
+})
+test('culturas usam a mesma sessão do Guamá, evitam repetição e aceitam atualização manual',async()=>{
+ const sim=simular(),f=sim.instancia()
+ await f.processarExameP6(alvo,'laboratorio')
+ const primeira=sim.dados.examesAutomaticosP6.laboratorio
+ assert.equal(sim.aberturas,1)
+ assert.equal(sim.culturas,1)
+ assert.equal(primeira.culturasDgs.parcial,false)
+ assert.equal(primeira.laboratorio[0].id,bloco.id)
+ primeira.tentarEm=0
+ await f.solicitarExamesP6(alvo,'laboratorio')
+ await f.processarExameP6(alvo,'laboratorio')
+ assert.equal(sim.culturas,1)
+ assert.deepEqual(sim.dados.examesAutomaticosP6.laboratorio.culturasDgs,primeira.culturasDgs)
+ await f.solicitarExamesP6(alvo,'laboratorio',true)
+ await f.processarExameP6(alvo,'laboratorio')
+ assert.equal(sim.culturas,2)
+ assert.equal(sim.aberturas,3)
+})
+test('a sessão do Pinotti não pesquisa nem reaproveita culturas do Guamá',async()=>{
+ process.env.ECLINIC_LAB_PINOTTI_USUARIO='PINOTTI SINTETICO'
+ process.env.ECLINIC_LAB_PINOTTI_SENHA='SENHA SINTETICA'
+ const s=simular({...fila,unidadeConsultada:'2337339',culturasDgs:{itens:[],consultadoEm:1}})
+ await s.instancia().processarExameP6(alvo,'laboratorio')
+ assert.equal(s.unidade,'2337339')
+ assert.equal(s.culturas,undefined)
+ assert.equal(s.dados.examesAutomaticosP6.laboratorio.culturasDgs,undefined)
 })
