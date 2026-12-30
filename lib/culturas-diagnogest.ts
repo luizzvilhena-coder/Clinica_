@@ -170,11 +170,11 @@ export class BuscaCulturas {
    }
    const detalhe=resultado.filter(Boolean).join(' · ')
    const sensibilidade=sens.join('\n')
-   const incerto=/PRELIMINAR|PARCIAL|PROVISORIO|CANCELAD[AO]|RECOLETA|AMOSTRA REJEITADA/.test(normalizar(texto))||tipo.includes('conferir')||tipo==='Antibiograma separado'
+   const incerto=/PRELIMINAR|PARCIAL|PROVISORIO|CANCELAD[AO]|RECOLETA|AMOSTRA REJEITADA/.test(normalizar(texto))||tipo.includes('conferir')
    const amostraPendente=!!lista?.amostraPendente||/\b(?:AMOSTRA PENDENTE|AGUARDANDO COLETA|NAO COLETAD[AO]|A COLETAR)\b/.test(normalizar(texto))
    const espera=amostraPendente||!!lista?.situacao||pendente.test(normalizar(texto))
    const liberado=!!resultadoData||/\b(?:RESULTADO LIBERADO|LIBERADO EM|LAUDO FINAL)\b/.test(normalizar(texto))
-   const estado:AmostraPortal['estado']=incerto?'Conferir':espera?'Pendente':liberado&&(detalhe||sensibilidade)?'Resultado disponível':'Conferir'
+   const estado:AmostraPortal['estado']=incerto?'Conferir':espera?'Pendente':tipo==='Antibiograma separado'?'Conferir':liberado&&(detalhe||sensibilidade)?'Resultado disponível':'Conferir'
    const situacao=amostraPendente?'Amostra pendente':estado==='Pendente'?'Resultado pendente':estado==='Resultado disponível'?'Resultado liberado':'Conferir leitura'
    const base=[pedidoPortal,amostraPortal,tipo].join('|')
    const ordem=(ocorrencias.get(base)||0)+1

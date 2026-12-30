@@ -437,9 +437,20 @@ async function voltarProcedimentosShift(procedimentos:Locator,visualizar:Locator
  await pronta.waitFor({state:'visible',timeout:3000})
  await carregando.waitFor({state:'hidden',timeout:2000})
 }
-async function fecharModalProcedimentosShift(fechar:Locator){
+async function acionarControleCultura(controle:Locator){
+ // No Shift os controles da janela podem ficar sob a faixa fixa de filtros.
+ // Acionar só o controle visível e habilitado da ficha de origem.
+ await controle.evaluate((el,host)=>{
+  if(location.origin!==host||!(el instanceof HTMLElement)||!el.isConnected||
+    !el.getClientRects().length||getComputedStyle(el).visibility==='hidden'||
+    el.matches(':disabled,[aria-disabled=true],.disabled,[disabled]')||el.closest('[inert],[hidden]'))throw Error('controle')
+  el.click()
+ },origem,{timeout:1800})
+}
+async function fecharModalProcedimentosShift(fechar:Locator,culturas=false){
  if(!await fechar.isVisible())return
- await fechar.click({timeout:2000})
+ if(culturas)await acionarControleCultura(fechar)
+ else await fechar.click({timeout:2000})
  await fechar.waitFor({state:'hidden',timeout:2000})
 }
 type PainelShift=Awaited<ReturnType<typeof ordensShift>>
@@ -518,7 +529,7 @@ async function lerOrdensShift(tela:Frame,p:PacientePortal,hoje:string,etapa:Etap
    const modal=painel.modal||atual.modal
    if(modal){
     passo='fechar-modal-anterior'
-    await fecharModalProcedimentosShift(tela.locator('input[id=control_71]:visible').first())
+    await fecharModalProcedimentosShift(tela.locator('input[id=control_71]:visible').first(),!!busca)
     atual=await ordensShift(tela,!!busca)
    }else if(await procedimentos.isVisible()||await laudo.isVisible()){
     await voltar()
@@ -600,13 +611,19 @@ async function lerOrdensShift(tela:Frame,p:PacientePortal,hoje:string,etapa:Etap
     passo='marcar-procedimentos'
     for(const item of selecao){
      const caixa=item.linha.locator('input[type=checkbox]:visible:enabled').first()
-     if(await caixa.isVisible()&&!await caixa.isChecked())await caixa.check({timeout:1200})
+     if(await caixa.isVisible()&&!await caixa.isChecked()){
+      if(busca){
+       await acionarControleCultura(caixa)
+       if(!await caixa.isChecked({timeout:1000}))throw Error('selecao')
+      }else await caixa.check({timeout:1200})
+     }
     }
     if((await ordensShift(tela,!!busca,!!busca)).ativa!==os.codigo){falha='troca';throw Error(falha)}
     etapa('resultado')
     passo='clicar-visualizar-resultados'
     const abertas=new Set(tela.page().context().pages())
-    await visualizar.click({timeout:2000})
+    if(busca)await acionarControleCultura(visualizar)
+    else await visualizar.click({timeout:2000})
     let documento:Frame|undefined
     const fim=Math.min(limite,Date.now()+6200)
     passo='aguardar-laudo'
@@ -615,6 +632,23 @@ async function lerOrdensShift(tela:Frame,p:PacientePortal,hoje:string,etapa:Etap
      nova=tela.page().context().pages().find(pg=>!abertas.has(pg)&&!pg.isClosed())
      for(const f of (nova||tela.page()).frames()){
       if(f.isDetached()||!f.url().startsWith(origem+'/'))continue
+      if(busca){
+       const paginas=await paginasCulturasDgs(f,fim).catch(e=>{
+        if(f.isDetached()||/execution context was destroyed/i.test(String(e)))return null
+        throw e
+       })
+       if(paginas){
+        const grupos=gruposPdfCulturas(paginas,p,os.codigo,texto=>{
+         const local=identificarUnidade(texto)
+         if(local&&local!==ctx.cnes)throw Error('divergente')
+        })
+        if(!grupos.length)throw Error('leitura')
+        const unica=selecao.length===1?selecao[0]:undefined
+        busca.ler(grupos,p,hoje,'',{pedido:os.codigo,solicitacao,material:unica?.material,codigoAmostra:unica?.codigoAmostra,procedimento:unica?.procedimento})
+        return {blocos:[],estado:'conferir',pendentes:0,incompletos:0}
+       }
+       if(await f.locator('#viewer.pdfViewer,.pdfViewer .textLayer').count())continue
+      }
       const retorno=f.getByText(/^\s*visualizar procedimentos?\s*$/i).filter({visible:true}).or(f.locator('input[value^="Visualizar procedimento" i]:visible,[title^="Visualizar procedimento" i]:visible')).first()
       if(await f.locator('.scrollHzProcedimento:visible .estiloLinha').count()&&(nova||await retorno.isVisible())){documento=f;break}
       if(await f.getByText(/coleta\s*:?\s*\d{2}\/\d{2}/i).first().isVisible()&&
@@ -693,7 +727,7 @@ async function lerOrdensShift(tela:Frame,p:PacientePortal,hoje:string,etapa:Etap
   }finally{if(nova)await nova.close().catch(()=>{})}
  }
  if(busca){
-  if(painel.modal)await fecharModalProcedimentosShift(tela.locator('input[id=control_71]:visible').first()).catch(()=>{})
+  if(painel.modal)await fecharModalProcedimentosShift(tela.locator('input[id=control_71]:visible').first(),!!busca).catch(()=>{})
   else if(await procedimentos.isVisible())await voltar().catch(()=>{})
   const anteriores=!!p.admissaoHospital&&ordensListadas>0&&painel.itens.every(o=>o.ordem.slice(0,10)<p.admissaoHospital!)
   if((!ordensNoPeriodo&&anteriores||ordensDeRotina>0&&ordensDeRotina===ordensNoPeriodo)&&!ctx.falhas.size&&!ctx.continuarCulturas&&!incompletos){
@@ -1626,7 +1660,7 @@ export async function consultarCulturasGuamaP6(tela:Frame,p:PacientePortal,limit
  let parcial=true,limpo=false,divergencia=false
  try{
   if(Date.now()+8500>limite)throw Error('tempo')
-  if(rotina)await fecharModalProcedimentosShift(tela.locator('input[id=control_71]:visible').first())
+  if(rotina)await fecharModalProcedimentosShift(tela.locator('input[id=control_71]:visible').first(),true)
   const r=await lerCulturasDaFicha(tela,p,()=>{},limite,ctx,busca)
   divergencia=['nome','nascimento','cabecalho','unidade'].some(c=>ctx.falhas.has(c))
   parcial=!!(r.historicoParcial||ctx.falhas.size||busca.parcial||!busca.filtro||!busca.listaVisivel||
@@ -1666,7 +1700,7 @@ export async function consultarCulturasGuamaP6(tela:Frame,p:PacientePortal,limit
  }
  const falha=['abrirFiltros','campoProcedimento','valorProcedimento','envioProcedimento','retornoProcedimento','abertura','leitura','tempo','troca','consulta','lista'].find(c=>ctx.falhas.has(c))
  const etapas=['fechar-modal-anterior','selecionar-ordem','aguardar-grade-da-ordem','conferir-identificacao','marcar-procedimentos','clicar-visualizar-resultados','aguardar-laudo','conferir-ordem-do-laudo','ler-documento']
- const etapa=etapas.find(e=>ctx.errosNavegacao?.some(a=>a.etapa===e))||''
+ const etapa=etapas.filter(e=>ctx.errosNavegacao?.some(a=>a.etapa===e)).join(',')
  console.info(JSON.stringify({evento:'p6-culturas',etapa,naRotina:rotina?.amostras.size||0,...metricasCulturas,filtro:busca.filtro,lista:busca.listaVisivel,limpo,parcial,
   falha:divergencia?'identificacao':falha||'',liberadas:novos.filter(a=>a.estado==='Resultado disponível').length,
   pendentes:novos.filter(a=>a.estado==='Pendente').length,conferir:novos.filter(a=>a.estado==='Conferir').length,duracaoMs:consultadoEm-inicio}))

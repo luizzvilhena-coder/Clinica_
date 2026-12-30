@@ -132,3 +132,42 @@ test('a ficha com links de OS lê o laboratório e depois culturas sem realce da
  assert.equal(reaberta.culturas.itens[0].amostra,'Amostra 2')
  assert.equal(reaberta.culturas.itens[0].estado,'Pendente')
 })
+
+test('duas OS no carrossel, laudo PDF e antibiograma pendente em janelas consecutivas',{skip:!process.env.P6_BROWSER_EXECUTABLE},async t=>{
+ const portal=await load('lib/mobilemed-server').abrirPortal('dgs.shiftcloud.com.br')
+ t.after(async()=>{await portal.fechar();await portal.browser.close()})
+ const {page}=portal
+ const body=`<p>Paciente: Paciente Sintético</p><p>Nascimento: 10/03/1980</p>
+ <button onclick="filtro.hidden=false">Exibir filtros</button>
+ <div id="filtro" hidden><input placeholder="Procedimento" id="procedimento"></div>
+ <a id="campo_1" onclick="abrir(this,true)">240-11003-001 03/04/24</a>
+ <a id="campo_2" onclick="abrir(this,false)">240-11003-002 02/04/24</a>
+ <div hidden id="ordem">
+ <table><thead><tr><th>Procedimento</th><th>Status</th></tr></thead>
+ <tbody><tr><td id="tipo"></td><td id="situacao"></td></tr></tbody></table>
+ <button style="position:absolute;left:-1400px" onclick="laudo()">Visualizar resultados</button>
+ <input style="position:absolute;left:-1000px" id="control_71" type="button" onclick="ordem.hidden=true;window.PDFViewerApplication=null" value="Fechar">
+ </div>
+ <script>
+ function abrir(link,primeiro){
+  document.querySelectorAll('a').forEach(a=>a.className='')
+  link.className='osMarcada';ordem.hidden=false
+  tipo.innerText=primeiro?'Urocultura':'Antibiograma'
+  situacao.innerText=primeiro?'Liberado':'Aguardando coleta'
+ }
+ function laudo(){
+  const linhas=['Paciente: Paciente Sintético','O.S.: 240-11003-001','Nascimento: 10/03/1980','UROCULTURA','Coleta: 03/04/2024','Resultado: Negativo','Liberação: 04/04/2024']
+  window.PDFViewerApplication={pdfDocument:{numPages:1,getPage:async()=>({getTextContent:async()=>({items:linhas.map((str,i)=>({str,transform:[1,0,0,1,0,1000-i*20]}))})})}}
+ }
+ </script>`
+ await page.route('**/*',r=>r.fulfill({contentType:'text/html; charset=utf-8',body}))
+ await page.goto('https://dgs.shiftcloud.com.br/sintetico')
+ const {culturas}=await consultarCulturasGuamaP6(page.mainFrame(),p,Date.now()+17000)
+ assert.equal(culturas.itens.length,2)
+ assert.equal(culturas.parcial,false)
+ assert.equal(culturas.itens[0].estado,'Resultado disponível')
+ assert.equal(culturas.itens[0].detalhe,'Negativo')
+ assert.equal(culturas.itens[1].estado,'Pendente')
+ assert.equal(culturas.itens[1].amostraPendente,true)
+ assert.equal(await page.locator('#ordem').isVisible(),false)
+})
