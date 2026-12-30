@@ -1,7 +1,7 @@
 'use client'
 import {laboratorioEvolucaoAParteP6} from '@/lib/laboratorio-evolucao-aparte-p6'
 import {linhasHistoricoLabP6,coletasUltimoDiaP6,resultadosEmLinhaLabP6} from '@/lib/laboratorio-gasometria-p6'
-import {sedoanalgesiaInativaP6,viaUrinariaEvolucaoP6,medidaDiureseP6,diureseSvdEvolucaoP6,sondaDigestivaP6,infusoesDvaControleP6,linhasDispositivosEvolucaoP6,medidaControleP6,textoHemodialiseControlesP6} from '@/lib/controles-dispositivos-p6'
+import {sedoanalgesiaInativaP6,viaUrinariaEvolucaoP6,unidadeDiureseP6,medidaDiureseP6,diureseSvdEvolucaoP6,sondaDigestivaP6,infusoesDvaControleP6,linhasDispositivosEvolucaoP6,medidaControleP6,textoHemodialiseControlesP6} from '@/lib/controles-dispositivos-p6'
 import {linhasEliminacoesP6} from '@/lib/funcoes-eliminacoes-p6'
 import {escalaNeurologica} from '@/lib/escala-neurologica'
 import { nomeSetorP6, rotuloLeitoP6 } from '@/lib/setores-p6'
@@ -177,17 +177,18 @@ export function evolutionText(s: LeitoState, dataPlantao: string, setor='UTI', f
   const alertasHidricos=alertaRestricaoHidrica(s)
   if(alertasHidricos.length)sections.push(alertasHidricos.join('; ').toUpperCase())
 
-  const svd=diureseSvdEvolucaoP6(s)
+  const diurese=medidaDiureseP6(s)
+  const svd=diureseSvdEvolucaoP6(s,diurese)
   const via=viaUrinariaEvolucaoP6(s)||(s.diureseSemSvd==='fralda'?'Fralda':'')
   const padrao=(s.p6Integracoes?.padraoUrinario||'').trim()
   const aspecto=(s.p6Integracoes?.aspectoUrinario||s.svdAspecto||'').trim()
-  const {medida,horas}=medidaDiureseP6(s)
+  const {medida,horas,presente}=diurese
   const anuria=s.diureseSemSvd==='anurico'||padrao==='Anúria'
   let urine='DIURESE NÃO INFORMADA'
   if(svd)urine=svd
   else if(medida){
     const forma=via==='Fralda'?' EM FRALDA':via&&via!=='Não quantificada'?' '+via.toUpperCase():''
-    urine='DIURESE'+forma+' DE '+medida
+    urine=(presente?'DIURESE PRESENTE':'DIURESE')+forma+' DE '+medida
     if(anuria)urine+=', ANÚRIA REGISTRADA'
   }else if(anuria)urine='DIURESE AUSENTE (ANÚRIA)'
   else if(via==='Fralda')urine='DIURESE EM FRALDA'
@@ -223,7 +224,7 @@ export function evolutionText(s: LeitoState, dataPlantao: string, setor='UTI', f
   const fim=concordancia(sections.slice(posicaoDispositivos).join('. '),s.sexo)
   // As unidades têm caixa própria (g/dL, mEq/L) e não passam por concordancia().
   const achados=formatoLaboratorio==='achados'?laboratorioEvolucaoAParteP6(s,dataPlantao,setor):''
-  return [inicio,...dispositivos,hemodialise,fim,achados].filter(Boolean).join('. ')+'.'
+  return [unidadeDiureseP6(inicio),...dispositivos,hemodialise,fim,achados].filter(Boolean).join('. ')+'.'
 }
 
 function adicionarLaboratorioPadrao(s:LeitoState,dataPlantao:string,sections:string[]){

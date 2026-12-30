@@ -2,7 +2,7 @@ import {rotuloPressaoArterialP6} from '@/lib/classificacao-vitais-p6'
 import {setorEhUtiP6} from '@/lib/setores-p6'
 import type {LeitoState} from '@/lib/uti'
 import {previaGlicemiaAtualP6,resumoIntegradoGlicemiaP6} from '@/lib/revisao-glicemia-p6'
-import {dispositivosDebitoControlesP6,medidaControleP6,rotuloDispositivoControleP6} from '@/lib/controles-dispositivos-p6'
+import {medidaDiureseP6,dispositivosDebitoControlesP6,medidaControleP6,rotuloDispositivoControleP6} from '@/lib/controles-dispositivos-p6'
 const texto=(v:unknown)=>String(v??'').trim()
 const data=(v:unknown)=>texto(v).replace(/^(\d{4})-(\d{2})-(\d{2})$/,'$3/$2/$1')
 export function resumoUtiP6(setor:string){
@@ -24,7 +24,7 @@ export function SinaisVitaisResumo({s,pediatria=false,setor='UTI'}:{s:LeitoState
   {id:'temp',nome:'Temperatura',valor:texto(s.tempStatus).replace(/^Febre$/, 'Febril')||(s.febreSim?'Febril':s.hipotermiaSim?'Hipotermia':''),min:numero(v.tempMin),max:numero(v.tempMax),unidade:'°C',atual:numero(s.temp)},
   {id:'gc',nome:'Glicemia',valor:pediatria?texto(s.glicemia):glic.status,min:'',max:'',unidade:'mg/dL',atual:afericoes.length?'':pediatria?numero(s.glicemiaValor):glic.valor===null?'':String(glic.valor)},
  ]
- const du=texto(s.svdDebito)?`${s.svdDebito} mL${s.p6Integracoes?.diureseHoras?' / '+s.p6Integracoes.diureseHoras+'h':''}`:s.diureseSemSvd==='anurico'?'Anúrico':s.diureseSemSvd==='fralda'?'Em fralda':''
+ const du=medidaDiureseP6(s).resumo||(s.diureseSemSvd==='anurico'?'Anúrico':s.diureseSemSvd==='fralda'?'Em fralda':'')
  const bh=texto(s.balanco),bhNumero=Number(bh.replace(',','.'))
  const hd=s.hdSim?[(texto(s.hdTxt)?s.hdTxt+(numero(s.hdTxt)?' mL':''):'Em hemodiálise'),data(s.p6Integracoes?.hdData)].filter(Boolean).join(' · '):s.confirmacoes?.hd?'Não':''
  const evac=s.evac==='sim'?['Sim',texto(s.evacAspecto)].filter(Boolean).join(', '):s.evac==='nao'?'Não'+(s.evacUltima?' / última '+data(s.evacUltima):''):''

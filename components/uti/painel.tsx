@@ -15,6 +15,7 @@ import {FotosResumoPersistentes} from './foto-sinais-vitais-resumo'
 import {TextoComparativoP6} from './texto-comparativo-p6'
 import {previaGlicemiaAtualP6,controleRecenteParaPreviaP6} from '@/lib/revisao-glicemia-p6'
 import {checkpointAntesDeSair} from './checkpoint-edicoes'
+import {medidaDiureseP6} from '@/lib/controles-dispositivos-p6'
 import {resumoUtiP6,SinaisVitaisResumo} from './sinais-vitais-resumo'
 import {CabecalhoResumo} from './cabecalho-resumo'
 import {NavegacaoResumos} from './navegacao-resumos'
@@ -244,8 +245,8 @@ function badgesTopicoP6(s:LeitoState|undefined,id:string,setor?:string):BadgeCli
   if(temperatura||temp||s.temp)out.push({label:temperatura||'T '+(temp||s.temp),kind:'controles'})
   if(setor==='Pediatria'?(s.glicemia||s.glicemiaValor):glicemia.label)out.push({label:setor==='Pediatria'?(s.glicemia||'Glicemia '+s.glicemiaValor):'Glicemia '+glicemia.label,kind:'controles'})
   if(spo||s.spo2)out.push({label:'SpO₂ '+(spo||s.spo2),kind:'controles'})
-  const du=s.svdDebito||s.p6Integracoes?.diureseMl
-  if(du||s.balanco)out.push({label:[du?'DU '+du+(s.p6Integracoes?.diureseHoras?' / '+s.p6Integracoes.diureseHoras+'h':''):'',s.balanco?'BH '+s.balanco:''].filter(Boolean).join(' · '),kind:'controles'})
+  const du=medidaDiureseP6(s).resumo
+  if(du||s.balanco)out.push({label:[du?'DU '+du:'',s.balanco?'BH '+s.balanco:''].filter(Boolean).join(' · '),kind:'controles'})
   return out.slice(0,8)
  }
  if(id==='8'){

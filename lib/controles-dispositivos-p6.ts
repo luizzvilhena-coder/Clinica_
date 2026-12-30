@@ -132,22 +132,39 @@ export function viaUrinariaEvolucaoP6(s:LeitoState) {
   return ativa?'SVD':''
 }
 
+const formatarTaxa = new Intl.NumberFormat('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})
+
+// Manter a unidade ao converter o restante do texto gerado para maiúsculas.
+export function unidadeDiureseP6(texto:string){
+  return texto.replace(/(\(<?[\d.]+,\d{2}) ML\/KG\/H\)/g,'$1 mL/kg/h)')
+}
+
 // O campo "Diurese medida" grava svdDebito para todas as vias, inclusive sem sonda.
 export function medidaDiureseP6(s:LeitoState) {
   const x=s.p6Integracoes
   const svd=viaUrinariaEvolucaoP6(s)==='SVD'?x?.dispositivos?.find(d=>!d.retirado&&chaveNome(d.nome)==='svd'):undefined
-  const volume=medidaControleP6(s.svdDebito)||medidaControleP6(x?.diureseMl)||medidaControleP6(svd?.debito)
-  const horas=medidaControleP6(x?.diureseHoras||svd?.debitoHoras||x?.controlesHoras,Number.MIN_VALUE)
-  return {volume,horas,medida:volume?volume+' ML'+(horas?' EM '+horas+' H':''):''}
+  const informado=[s.svdDebito,x?.diureseMl,svd?.debito].map(v=>String(v??'').trim()).find(Boolean)||''
+  const ml=numeroClinicoP6(informado.replace(/\s*ml$/i,''))
+  const h=numeroClinicoP6(String(x?.diureseHoras||svd?.debitoHoras||x?.controlesHoras||'').replace(/\s*h$/i,''))
+  const kg=numeroClinicoP6(String(s.peso??'').trim().replace(/\s*kg$/i,''))
+  const volume=Number.isFinite(ml)&&ml>=0?formatar.format(ml):''
+  const horas=Number.isFinite(h)&&h>0?formatar.format(h):''
+  const valor=volume&&horas&&Number.isFinite(kg)&&kg>0?ml/(kg*h):NaN
+  const taxa=Number.isFinite(valor)?(valor>0&&valor<0.005?'<0,01':formatarTaxa.format(valor))+' mL/kg/h':''
+  const sufixo=taxa?' ('+taxa+')':''
+  const medida=volume?volume+' ML'+(horas?' EM '+horas+' H':'')+sufixo:''
+  const resumo=volume?informado.replace(/\s*ml$/i,'')+' mL'+(horas?' / '+horas+'h':'')+sufixo:informado
+  const presente=!!taxa&&ml>0&&s.diureseSemSvd!=='anurico'&&x?.padraoUrinario!=='Anúria'&&s.diureseEnfermariaP6!=='ausente'
+  return {volume,horas,medida,taxa,resumo,presente}
 }
 
-export function diureseSvdEvolucaoP6(s:LeitoState) {
+export function diureseSvdEvolucaoP6(s:LeitoState,diurese=medidaDiureseP6(s)) {
   if(viaUrinariaEvolucaoP6(s)!=='SVD')return ''
   const x=s.p6Integracoes
-  const {medida}=medidaDiureseP6(s)
+  const {medida,presente}=diurese
   const anuria=x?.padraoUrinario==='Anúria'||s.diureseSemSvd==='anurico'
   const debito=medida?'DÉBITO DE '+medida:anuria?'':'DÉBITO NÃO INFORMADO'
-  return ['DIURESE POR SVD',debito,anuria?'ANÚRIA':''].filter(Boolean).join(', ')
+  return [presente?'DIURESE PRESENTE POR SVD':'DIURESE POR SVD',debito,anuria?'ANÚRIA':''].filter(Boolean).join(', ')
 }
 
 export function sondaDigestivaP6(nome:string){

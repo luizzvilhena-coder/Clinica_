@@ -1,5 +1,5 @@
 'use client'
-import {dispositivoEvolucaoP6,viaUrinariaEvolucaoP6,medidaDiureseP6,diureseSvdEvolucaoP6,sedoanalgesiaInativaP6,sondaDigestivaP6,linhasDispositivosEvolucaoP6,textoHemodialiseControlesP6} from '@/lib/controles-dispositivos-p6'
+import {dispositivoEvolucaoP6,viaUrinariaEvolucaoP6,unidadeDiureseP6,medidaDiureseP6,diureseSvdEvolucaoP6,sedoanalgesiaInativaP6,sondaDigestivaP6,linhasDispositivosEvolucaoP6,textoHemodialiseControlesP6} from '@/lib/controles-dispositivos-p6'
 import {linhasEliminacoesP6} from '@/lib/funcoes-eliminacoes-p6'
 import {linhasBundleEvolucaoP6} from '@/lib/bundle-evolucao-p6'
 import type {LeitoState} from '@/lib/uti'
@@ -37,7 +37,7 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
   const itens=corrido?values.map(v=>String(v??'').split(/\r?\n/)
     .map(l=>l.trim().replace(/^[-•*]\s*/, '')).join('\n').trim())
     .filter(Boolean).map(upper):linhas(...values)
-  secoes.push({heading:upper(heading),lines:itens.map(t=>'- '+t)})
+  secoes.push({heading:upper(heading),lines:itens.map(t=>'- '+(t.startsWith('DIURESE')?unidadeDiureseP6(t):t))})
  }
  const fmtDate=(date:string)=>/^\d{4}-\d{2}-\d{2}$/.test(date)?date.split('-').reverse().join('/'):date
  const line=(label:string,value:unknown)=>String(value??'').trim()?label+': '+String(value).trim():''
@@ -120,16 +120,19 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  const hidroOral=s.hidroVia==='oral_gavagem'||s.hidroVia==='ambas'||hidratacao.some(t=>/\b(?:ORAL|GAVAGEM)\b/.test(tipoOrdem(t)))
  add('HIDRATAÇÃO:',...(hidroOral?['VIA ORAL/GAVAGEM']:[]),...hidroEv)
  add('PRESCRIÇÃO:',...ordens.filter(t=>t.origem==='adicionada'&&!/^(?:DIETA|HIDRATACAO|ANTIBIOTICO)\b/.test(tipoOrdem(t))).map(t=>t.texto))
- const svd=_setor==='Enfermaria'&&s.diureseEnfermariaP6==='ausente'?'':diureseSvdEvolucaoP6(s)
+ const afericao=medidaDiureseP6(s)
+ const svd=_setor==='Enfermaria'&&s.diureseEnfermariaP6==='ausente'?'':diureseSvdEvolucaoP6(s,afericao)
  const eliminacoes=_setor==='Enfermaria'?linhasEliminacoesP6(s,svd).filter(l=>l!==svd):[]
  add('SINAIS VITAIS:',line('FC',faixa(vitais.fcMin,vitais.fcMax)||classeVital(s.fc)||(s.fcAfericoes||[]).join(' — ')||leituras(controle?.fcAfericoes)),line('PA',faixa(s.pasMin&&s.padMin?s.pasMin+'/'+s.padMin:'',s.pasMax&&s.padMax?s.pasMax+'/'+s.padMax:'')||classeVital(s.pa)||(s.paAfericoes||[]).map(a=>a.pas+'/'+a.pad).join(' — ')||controle?.paAfericoes?.map(a=>a.pas+'/'+a.pad).join(' — ')),line('FR',s.fr||leituras(controle?.frAfericoes)),line('SPO2',[faixa(s.spo2Min,s.spo2Max)||s.spo2||leituras(controle?.spo2Afericoes),vitais.spo2Status].filter(Boolean).join(' — ')),line('TEMPERATURA',[vitais.tempStatus,s.temp||leituras(controle?.tempAfericoes)].filter(Boolean).join(' — ')),line('GLICEMIA',[s.glicemia,faixa(vitais.glicemiaMin,vitais.glicemiaMax)||s.glicemiaValor||leituras(controle?.glicemiaAfericoes)].filter(Boolean).join(' — ')),...(_setor==='Enfermaria'?[...eliminacoes,line('BALANÇO HÍDRICO',s.balanco)]:[]))
- const linhaSvd=svd&&!narrativa.includes(svd)?svd:''
+ const linhaSvd=svd&&!narrativa.includes(upper(svd))?svd:''
  const ocultarDiurese=ocultos.has('DIURESE E BALANCO HIDRICO/DIURESE')
  // Na configuração padrão o bloco de controles fica fechado. A SVD já aparecia em Dispositivos.
  const emDispositivos=_setor==='Enfermaria'||(ocultarDiurese&&ocultos.has('DIURESE E BALANCO HIDRICO/BALANCO HIDRICO'))
  if(_setor!=='Enfermaria'){
-  const {volume,horas}=medidaDiureseP6(s)
-  const diurese=svd?linhaSvd:line('DIURESE',[volume?volume+' ML':leituras(controle?.diureseAfericoes),horas?horas+' H':'',viaUrinariaEvolucaoP6(s),s.diureseSemSvd].filter(Boolean).join(' — '))
+  const {volume,horas,taxa,medida}=afericao
+  const valores=taxa?[medida]:[volume?volume+' ML':leituras(controle?.diureseAfericoes),horas?horas+' H':'']
+  const jaDescrita=taxa&&narrativa.includes(upper(medida))
+  const diurese=svd?linhaSvd:jaDescrita?'':line('DIURESE',[...valores,viaUrinariaEvolucaoP6(s),s.diureseSemSvd].filter(Boolean).join(' — '))
   add('DIURESE E BALANÇO HÍDRICO:',ocultarDiurese?'':diurese,line('BALANÇO HÍDRICO',s.balanco))
  }
  if(!opcoes.controlesNoTextoCorrido||dispositivosPrevios.length||(emDispositivos&&linhaSvd))
